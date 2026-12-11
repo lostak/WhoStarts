@@ -175,3 +175,94 @@ fun Matchup.winShareDescription(): String {
     val percents = winPercentages()
     return "Win share: " + percents.indices.joinToString(", ") { i -> "${teamName(i + 1)} ${percents[i]}%" }
 }
+
+/**
+ * Running win count per team after each game, for the "Cumulative wins" chart.
+ * One list per team (index 0 = team 1), each starting at 0 before the first game,
+ * so every list has `history.size + 1` points.
+ */
+fun Matchup.cumulativeWins(): List<List<Int>> {
+    val running = IntArray(teamCount)
+    val out = List(teamCount) { mutableListOf(0) }
+    for (r in history) {
+        if (r.winnerTeam in 1..teamCount) running[r.winnerTeam - 1]++
+        for (t in 0 until teamCount) out[t].add(running[t])
+    }
+    return out
+}
+
+/**
+ * Head-to-head momentum: the running win differential (team 1 minus team 2)
+ * after each game. Positive means team 1 is ahead, negative team 2.
+ */
+fun Matchup.momentum(): List<Int> {
+    var running = 0
+    return history.map { r -> running += if (r.winnerTeam == 1) 1 else -1; running }
+}
+
+private fun gamesLabel(n: Int) = if (n == 1) "1 game" else "$n games"
+
+/**
+ * Spoken summary of the head-to-head momentum chart for screen readers, e.g.
+ * "Momentum chart, 8 games: Ann ahead by 2. Biggest leads: Ann by 3 at game 5, Bo by 1 at game 2".
+ */
+fun Matchup.momentumDescription(): String {
+    val diffs = momentum()
+    if (diffs.isEmpty()) return "No games recorded yet"
+    val now = diffs.last()
+    val standing = when {
+        now > 0 -> "${teamName(1)} ahead by $now"
+        now < 0 -> "${teamName(2)} ahead by ${-now}"
+        else -> "level"
+    }
+    // Each side's biggest lead, and the first game it reached it.
+    val leads = listOf(1, 2).mapNotNull { team ->
+        val signed = diffs.map { if (team == 1) it else -it }
+        val best = signed.maxOrNull() ?: 0
+        if (best <= 0) null else "${teamName(team)} by $best at game ${signed.indexOf(best) + 1}"
+    }
+    val leadText = when (leads.size) {
+        0 -> ""
+        1 -> ". Biggest lead: ${leads[0]}"
+        else -> ". Biggest leads: ${leads.joinToString(", ")}"
+    }
+    return "Momentum chart, ${gamesLabel(diffs.size)}: $standing$leadText"
+}
+
+/**
+ * Spoken summary of the cumulative wins chart for screen readers: every team's
+ * total, most wins first, and how long the current leader has been in front, e.g.
+ * "Cumulative wins chart, 9 games: Ann 4, Bo 3, Cy 2. Ann has led since game 6".
+ */
+fun Matchup.cumulativeWinsDescription(): String {
+    if (history.isEmpty()) return "No games recorded yet"
+    val series = cumulativeWins()
+    val totals = series.map { it.last() }
+    val ranked = totals.indices.sortedWith(compareByDescending<Int> { totals[it] }.thenBy { it })
+    val tally = ranked.joinToString(", ") { "${teamName(it + 1)} ${totals[it]}" }
+
+    // Who is alone at the top after game g (1-based), or null when tied.
+    fun soleLeader(g: Int): Int? {
+        val counts = series.map { it[g] }
+        val top = counts.maxOrNull() ?: return null
+        return if (counts.count { it == top } == 1) counts.indexOf(top) else null
+    }
+    val leader = soleLeader(history.size)
+    val leadText = if (leader == null) {
+        val tied = totals.indices.filter { totals[it] == totals.max() }.map { teamName(it + 1) }
+        ". " + if (tied.size == totals.size) "All level" else "${joinNames(tied)} tied for the lead"
+    } else {
+        var since = history.size
+        while (since > 1 && soleLeader(since - 1) == leader) since--
+        if (since == 1) ". ${teamName(leader + 1)} has led from the start"
+        else ". ${teamName(leader + 1)} has led since game $since"
+    }
+    return "Cumulative wins chart, ${gamesLabel(history.size)}: $tally$leadText"
+}
+
+/** "Ann", "Ann and Bo", "Ann, Bo and Cy". */
+private fun joinNames(names: List<String>): String = when (names.size) {
+    0 -> ""
+    1 -> names[0]
+    else -> names.dropLast(1).joinToString(", ") + " and " + names.last()
+}
