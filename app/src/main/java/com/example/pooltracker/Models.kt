@@ -125,3 +125,53 @@ fun Matchup.lastWinnerLabel(): String {
     return if (streak.length >= 2) "Last winner: $name · ${streak.length} in a row"
     else "Last winner: $name"
 }
+
+/**
+ * Short labels for the "Recent form" circles, one per team (index 0 = team 1).
+ * Normally the first letter of the team name ("A"), but when two teams start
+ * with the same letter they get two letters ("Al" / "Ad") so the circles aren't
+ * told apart by colour alone. If even that clashes, the team number is appended.
+ */
+fun Matchup.formBadges(): List<String> {
+    val names = teams.map { it.displayName().trim() }
+    fun prefix(name: String, len: Int): String {
+        val letters = name.filter { it.isLetterOrDigit() }.ifEmpty { "?" }
+        val p = letters.take(len)
+        return p.take(1).uppercase() + p.drop(1).lowercase()
+    }
+    val single = names.map { prefix(it, 1) }
+    val double = names.map { prefix(it, 2) }
+    return names.indices.map { i ->
+        when {
+            single.count { it == single[i] } == 1 -> single[i]
+            double.count { it == double[i] } == 1 -> double[i]
+            else -> single[i] + (i + 1)
+        }
+    }
+}
+
+/**
+ * Spoken description of the last [count] results for screen readers, with
+ * back-to-back wins grouped: "Last 5 games, oldest first: Ann, Bo 3 times, Ann".
+ */
+fun Matchup.recentFormDescription(count: Int = 12): String {
+    val recent = history.takeLast(count)
+    if (recent.isEmpty()) return "No games recorded yet"
+    val runs = mutableListOf<Streak>()
+    for (r in recent) {
+        val last = runs.lastOrNull()
+        if (last != null && last.team == r.winnerTeam) runs[runs.lastIndex] = last.copy(length = last.length + 1)
+        else runs.add(Streak(r.winnerTeam, 1))
+    }
+    val parts = runs.joinToString(", ") { s ->
+        if (s.length == 1) teamName(s.team) else "${teamName(s.team)} ${s.length} times"
+    }
+    val games = if (recent.size == 1) "Last game" else "Last ${recent.size} games, oldest first"
+    return "$games: $parts"
+}
+
+/** Spoken description of the win-share bar: "Win share: Ann 67%, Bo 33%". */
+fun Matchup.winShareDescription(): String {
+    val percents = winPercentages()
+    return "Win share: " + percents.indices.joinToString(", ") { i -> "${teamName(i + 1)} ${percents[i]}%" }
+}
