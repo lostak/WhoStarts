@@ -7,6 +7,8 @@ A simple Android app to track who won the last game of pool.
 - Add a new matchup by entering comma-separated player names for each team
 - A switch on each matchup row marks who won the last game
 - Tap "History" on a matchup to see every past result and the overall win count
+- Mis-tapped a result? Hit **Undo** on the "X won" bar that pops up right after saving
+- Each card shows the current winning streak ("3 in a row"), and History shows every team's best streak and win share (percentages always add up to 100)
 
 ## How data is stored
 Everything is saved locally on-device using SharedPreferences (JSON), so it
@@ -31,7 +33,7 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 ## Project structure
 - `MainActivity.kt` — the whole UI (Jetpack Compose): matchup list, add-matchup
   dialog, history dialog, and the win-toggle switch.
-- `Models.kt` — `Matchup` and `GameResult` data classes.
+- `Models.kt` — `Matchup`, `Team` and `GameResult` data classes, plus the plain-Kotlin stats (streaks, win percentages, undo) covered by the JVM unit tests in `app/src/test`.
 - `Storage.kt` — saves/loads matchups as JSON in SharedPreferences.
 - `PoolViewModel.kt` — holds app state and talks to `Storage`.
 

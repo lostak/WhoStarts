@@ -53,17 +53,33 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         persist()
     }
 
-    /** Record who won the most recent game. [team] is a 1-based team index. */
-    fun recordResult(matchup: Matchup, team: Int) {
+    /**
+     * Record who won the most recent game. [team] is a 1-based team index.
+     * Returns the saved result (so it can be undone), or null if nothing was saved.
+     */
+    fun recordResult(matchup: Matchup, team: Int): GameResult? {
         val idx = matchups.indexOfFirst { it.id == matchup.id }
-        if (idx == -1) return
+        if (idx == -1) return null
         val current = matchups[idx]
-        if (team !in 1..current.teams.size) return
+        if (team !in 1..current.teams.size) return null
         // Build a brand-new history list (not a mutated in-place reference) so the
         // new Matchup is structurally *different* from the old one. Compose (and
         // SnapshotStateList) can otherwise decide nothing changed and skip redrawing.
-        val newHistory = (current.history + GameResult(System.currentTimeMillis(), team)).toMutableList()
+        val result = GameResult(System.currentTimeMillis(), team)
+        val newHistory = (current.history + result).toMutableList()
         matchups[idx] = current.copy(history = newHistory)
+        persist()
+        return result
+    }
+
+    /** Take back a result recorded by [recordResult], e.g. from the snackbar's Undo. */
+    fun undoResult(matchupId: String, result: GameResult) {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1) return
+        val current = matchups[idx]
+        val updated = current.withoutResult(result)
+        if (updated === current) return
+        matchups[idx] = updated
         persist()
     }
 }

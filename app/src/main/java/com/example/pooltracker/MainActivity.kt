@@ -126,9 +126,12 @@ fun contrastingTextColor(bg: Color): Color =
 fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showAddDialog by remember { mutableStateOf(false) }
     var historyTarget by remember { mutableStateOf<Matchup?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -196,7 +199,25 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     MatchupRow(
                         matchup = matchup,
                         knownPlayers = viewModel.knownPlayers,
-                        onToggle = { team -> viewModel.recordResult(matchup, team) },
+                        onToggle = { team ->
+                            val saved = viewModel.recordResult(matchup, team)
+                            if (saved != null) {
+                                val winnerName = matchup.teamName(team)
+                                scope.launch {
+                                    // Replace any earlier "won" message so Undo always
+                                    // refers to the result the player just saved.
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    val action = snackbarHostState.showSnackbar(
+                                        message = "$winnerName won",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (action == SnackbarResult.ActionPerformed) {
+                                        viewModel.undoResult(matchup.id, saved)
+                                    }
+                                }
+                            }
+                        },
                         onHistoryClick = { historyTarget = matchup },
                         onDelete = { viewModel.removeMatchup(matchup) },
                         onUpdateTeams = { teams, solidsTeam ->
@@ -430,8 +451,7 @@ fun MatchupRow(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (lastWinner != null) "Last winner: ${matchup.teamName(lastWinner)}"
-                            else "No games recorded yet",
+                            text = matchup.lastWinnerLabel(),
                             style = MaterialTheme.typography.bodySmall,
                             color = OnSurfaceMuted
                         )
@@ -1598,7 +1618,8 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
     val formatter = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
     val colors = matchup.teamColors()
     val wins = (1..matchup.teamCount).map { matchup.winsFor(it) }
-    val total = max(wins.sum(), 1)
+    val percents = matchup.winPercentages()
+    val bestStreaks = (1..matchup.teamCount).map { matchup.longestStreakFor(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1630,9 +1651,18 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
                                     .background(colors[i])
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(team.displayName(), color = CueCream, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(team.displayName(), color = CueCream, fontSize = 14.sp)
+                                if (bestStreaks[i] >= 2) {
+                                    Text(
+                                        "Best streak: ${bestStreaks[i]} in a row",
+                                        color = OnSurfaceMuted,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
                             Text(
-                                "${wins[i]}  ·  ${((wins[i].toFloat() / total) * 100).toInt()}%",
+                                "${wins[i]}  ·  ${percents[i]}%",
                                 color = colors[i],
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
