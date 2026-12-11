@@ -26,6 +26,9 @@ jobs:
           fi
           chmod +x gradlew
 
+      - name: Unit tests (matchup model)
+        run: ./gradlew testFreeDebugUnitTest
+
       - name: Build debug APKs
         run: ./gradlew assembleFreeDebug assembleProDebug
 
