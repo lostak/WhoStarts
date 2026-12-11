@@ -3,28 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WhoStarts</title>
-<meta name="description" content="WhoStarts: a pool game tracker for Android.">
+<title>WhoStarts: Pool Game Tracker for Android</title>
+<meta name="description" content="Track pool wins, call solids or stripes, and flip a coin to settle who breaks. No account, no internet, everything stays on your phone.">
+<meta name="theme-color" content="#0b2f22">
+<meta property="og:title" content="WhoStarts: Pool Game Tracker">
+<meta property="og:description" content="Track pool wins, call solids or stripes, and flip a coin to settle who breaks.">
+<meta property="og:image" content="https://raw.githubusercontent.com/lostak/WhoStarts/master/launch/graphics/feature-graphic-free.png">
 <link rel="icon" href="icon.png">
 <style>
+  :root { --felt: #0b2f22; --cream: #f3efe2; --brass: #c9a24b; --gold: #e0c070; }
+  * { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(ellipse at 40% 45%, #1c5a3d, #0b2f22 70%); color: #f3efe2;
-    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 16px;
-    box-sizing: border-box;
+    margin: 0; color: var(--cream);
+    background: radial-gradient(ellipse at 50% 0%, #1c5a3d, var(--felt) 60%) fixed, var(--felt);
+    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  img { width: 96px; height: 96px; border-radius: 24px; }
-  h1 { margin: 14px 0 4px; font-size: 34px; }
-  p { margin: 0 0 22px; color: #e0c070; }
-  a { color: #f3efe2; text-decoration: none; border: 2px solid #c9a24b; border-radius: 999px; padding: 8px 18px; display: inline-block; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 20px 32px; }
+  header { text-align: center; }
+  header img { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  h1 { margin: 14px 0 4px; font-size: clamp(30px, 6vw, 42px); letter-spacing: -.5px; }
+  .tagline { margin: 0 0 8px; color: var(--gold); font-size: 19px; }
+  .sub { margin: 0 auto 26px; max-width: 34em; opacity: .85; }
+  .badge {
+    display: inline-block; padding: 10px 22px; border-radius: 999px; background: var(--brass);
+    color: #15231c; font-weight: 700; text-decoration: none;
+  }
+  .shots {
+    display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory;
+    padding: 36px 4px 12px; margin: 0 -4px;
+  }
+  .shots figure { margin: 0; flex: 0 0 auto; width: min(62vw, 230px); scroll-snap-align: center; text-align: center; }
+  .shots img {
+    width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 18px; display: block; background: #123d2c;
+    box-shadow: 0 10px 28px rgba(0,0,0,.4);
+  }
+  .shots figcaption { font-size: 14px; margin-top: 10px; opacity: .85; }
+  @media (min-width: 1000px) { .shots { justify-content: center; overflow: visible; } }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 28px 0; }
+  .card { background: rgba(255,255,255,.05); border: 1px solid rgba(201,162,75,.35); border-radius: 16px; padding: 18px 20px; }
+  .card h2 { margin: 0 0 6px; font-size: 17px; color: var(--gold); }
+  .card p { margin: 0; font-size: 15px; opacity: .9; }
+  footer { text-align: center; font-size: 14px; opacity: .75; padding: 8px 0 32px; }
+  footer a { color: var(--cream); }
 </style>
 </head>
 <body>
-<div>
-  <img src="icon.png" alt="WhoStarts icon">
-  <h1>WhoStarts</h1>
-  <p>Track the rivalry. Flip for the break.</p>
-  <a href="privacy.html">Privacy policy</a>
-</div>
+<main>
+  <header>
+    <img src="icon.png" alt="">
+    <h1>WhoStarts</h1>
+    <p class="tagline">Track the rivalry. Flip for the break.</p>
+    <p class="sub">A pool scoreboard for the bar, the basement and league night. Set up your regular matchups once, then record every game with a single tap.</p>
+    <span class="badge">Coming soon to Google Play</span>
+  </header>
+
+  <section class="shots" aria-label="Screenshots">
+    <figure>
+      <img src="https://raw.githubusercontent.com/lostak/WhoStarts/master/store/screenshots/phone/1-matchups.png" width="1080" height="1920" loading="lazy" alt="Matchups list showing each rivalry, the last winner and their streak">
+      <figcaption>Every rivalry, one tap away</figcaption>
+    </figure>
+    <figure>
+      <img src="https://raw.githubusercontent.com/lostak/WhoStarts/master/store/screenshots/phone/2-history.png" width="1080" height="1920" loading="lazy" alt="History screen with win share, momentum chart and recent form">
+      <figcaption>See who's really on top</figcaption>
+    </figure>
+    <figure>
+      <img src="https://raw.githubusercontent.com/lostak/WhoStarts/master/store/screenshots/phone/3-coin-flip.png" width="1080" height="1920" loading="lazy" alt="3D coin flip deciding which team breaks">
+      <figcaption>Settle the break with a coin flip</figcaption>
+    </figure>
+    <figure>
+      <img src="https://raw.githubusercontent.com/lostak/WhoStarts/master/store/screenshots/phone/4-wheel-spin.png" width="1080" height="1920" loading="lazy" alt="Spinning wheel picking a breaker from several teams">
+      <figcaption>A whole crew? Spin the wheel</figcaption>
+    </figure>
+  </section>
+
+  <section class="features" aria-label="Features">
+    <div class="card"><h2>Every rivalry</h2><p>One-on-one, doubles, or up to 8 teams. Name your teams, pick their colors, and record a win with a tap. Mis-tapped? Undo it.</p></div>
+    <div class="card"><h2>Settle the break</h2><p>Flip a coin head-to-head or spin the wheel for a crowd. Tiebreakers never count as a game.</p></div>
+    <div class="card"><h2>Know who's on top</h2><p>Win share, winning streaks, a momentum chart, recent form and a full timestamped history.</p></div>
+    <div class="card"><h2>Private by design</h2><p>Everything stays on your phone. No account, no tracking, works with no signal in the back of the bar.</p></div>
+  </section>
+</main>
+<footer>
+  <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/lostak/WhoStarts">Source on GitHub</a>
+</footer>
 </body>
 </html>
