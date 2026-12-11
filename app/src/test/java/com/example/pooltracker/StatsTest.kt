@@ -65,4 +65,32 @@ class StatsTest {
         assertEquals("Last winner: Bo", played(1, 2).lastWinnerLabel())
         assertEquals("Last winner: Ann · 3 in a row", played(2, 1, 1, 1).lastWinnerLabel())
     }
+
+    @Test fun formBadgesUseOneLetterUnlessTeamsShareIt() {
+        assertEquals(listOf("A", "B"), played().formBadges())
+        val clash = Matchup(teams = listOf(Team(name = "alice"), Team(name = "Adam"), Team(name = "Cy")))
+        assertEquals(listOf("Al", "Ad", "C"), clash.formBadges())
+        // Two letters still clash: fall back to the team number.
+        val twins = Matchup(teams = listOf(Team(name = "Alice"), Team(name = "Alicia")))
+        assertEquals(listOf("A1", "A2"), twins.formBadges())
+        // Player-only teams and punctuation-led names still get a letter.
+        val odd = Matchup(teams = listOf(Team(players = listOf("Zed", "Kim")), Team(name = "#1 Seed")))
+        assertEquals(listOf("Z", "1"), odd.formBadges())
+    }
+
+    @Test fun recentFormDescriptionGroupsBackToBackWins() {
+        assertEquals("No games recorded yet", played().recentFormDescription())
+        assertEquals("Last game: Bo", played(2).recentFormDescription())
+        assertEquals(
+            "Last 5 games, oldest first: Ann, Bo 3 times, Ann",
+            played(1, 2, 2, 2, 1).recentFormDescription()
+        )
+        // Only the last [count] games are described.
+        assertEquals("Last 2 games, oldest first: Bo 2 times", played(1, 1, 2, 2).recentFormDescription(count = 2))
+    }
+
+    @Test fun winShareDescriptionNamesEveryTeam() {
+        assertEquals("Win share: Ann 67%, Bo 33%", played(1, 1, 2).winShareDescription())
+        assertEquals("Win share: Ann 0%, Bo 0%, Cy 100%", played(3, teams = listOf(a, b, c)).winShareDescription())
+    }
 }

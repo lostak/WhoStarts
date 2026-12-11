@@ -9,6 +9,7 @@ A simple Android app to track who won the last game of pool.
 - Tap "History" on a matchup to see every past result and the overall win count
 - Mis-tapped a result? Hit **Undo** on the "X won" bar that pops up right after saving
 - Each card shows the current winning streak ("3 in a row"), and History shows every team's best streak and win share (percentages always add up to 100)
+- Screen-reader friendly History: TalkBack reads "Recent form" as one sentence ("Last 5 games, oldest first: Ann, Bo 3 times, Ann") and announces the win-share bar; teams that start with the same letter get two-letter badges ("Al" / "Ad") so recent form never relies on colour alone
 
 ## How data is stored
 Everything is saved locally on-device using SharedPreferences (JSON), so it

@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -1673,11 +1675,13 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // Weighted win-share bar.
+                    val winShareText = matchup.winShareDescription()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(14.dp)
                             .clip(RoundedCornerShape(7.dp))
+                            .clearAndSetSemantics { contentDescription = winShareText }
                     ) {
                         wins.forEachIndexed { i, w ->
                             Box(
@@ -1722,15 +1726,19 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
                     Text("Recent form", style = MaterialTheme.typography.labelMedium, color = OnSurfaceMuted)
                     Spacer(modifier = Modifier.height(6.dp))
 
+                    // TalkBack reads the whole strip as one sentence instead of a run of bare letters.
+                    val formText = matchup.recentFormDescription(12)
+                    val badges = matchup.formBadges()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .horizontalScroll(rememberScrollState())
+                            .clearAndSetSemantics { contentDescription = formText },
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         matchup.history.takeLast(12).forEach { result ->
                             val c = colors.getOrElse(result.winnerTeam - 1) { Brass }
-                            val initial = matchup.teamName(result.winnerTeam).trim().firstOrNull()?.uppercase() ?: "?"
+                            val initial = badges.getOrElse(result.winnerTeam - 1) { "?" }
                             Box(
                                 modifier = Modifier
                                     .size(26.dp)
@@ -1740,7 +1748,7 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
                             ) {
                                 Text(
                                     text = initial,
-                                    fontSize = 12.sp,
+                                    fontSize = if (initial.length > 1) 10.sp else 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = contrastingTextColor(c)
                                 )
