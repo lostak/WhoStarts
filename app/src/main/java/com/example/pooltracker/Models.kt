@@ -266,3 +266,18 @@ private fun joinNames(names: List<String>): String = when (names.size) {
     1 -> names[0]
     else -> names.dropLast(1).joinToString(", ") + " and " + names.last()
 }
+
+/**
+ * Screen-reader state for one segment of the "who won" tile ([team] is 1-based):
+ * whether it's staged and waiting for confirmation, and whether that team won
+ * the last game (with their streak once it's two or more). Null when neither.
+ */
+fun Matchup.winnerSegmentState(team: Int, pendingTeam: Int?): String? {
+    val parts = mutableListOf<String>()
+    if (pendingTeam == team) parts += "Picked, confirm below to save"
+    val streak = currentStreak()
+    if (streak != null && streak.team == team) {
+        parts += if (streak.length >= 2) "Won the last ${streak.length} games" else "Won the last game"
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(". ")
+}

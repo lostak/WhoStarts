@@ -93,4 +93,17 @@ class StatsTest {
         assertEquals("Win share: Ann 67%, Bo 33%", played(1, 1, 2).winShareDescription())
         assertEquals("Win share: Ann 0%, Bo 0%, Cy 100%", played(3, teams = listOf(a, b, c)).winShareDescription())
     }
+
+    @Test fun winnerSegmentStateDescribesPendingPickAndLastWinner() {
+        assertNull(played().winnerSegmentState(1, pendingTeam = null))
+        assertEquals("Picked, confirm below to save", played().winnerSegmentState(2, pendingTeam = 2))
+        val m = played(2, 1, 1, 1)
+        assertEquals("Won the last 3 games", m.winnerSegmentState(1, pendingTeam = null))
+        assertNull(m.winnerSegmentState(2, pendingTeam = null))
+        assertEquals(
+            "Picked, confirm below to save. Won the last 3 games",
+            m.winnerSegmentState(1, pendingTeam = 1)
+        )
+        assertEquals("Won the last game", played(1, 2).winnerSegmentState(2, pendingTeam = 1))
+    }
 }

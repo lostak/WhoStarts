@@ -57,16 +57,22 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -369,6 +375,7 @@ fun MatchupRow(
 
                     WinnerTile(
                         teamNames = matchup.teams.map { it.displayName() },
+                        segmentStates = (1..matchup.teamCount).map { matchup.winnerSegmentState(it, pendingWinner) },
                         colors = colors,
                         lastWinner = lastWinner,
                         pendingWinner = pendingWinner,
@@ -514,6 +521,7 @@ fun MatchupRow(
 @Composable
 fun WinnerTile(
     teamNames: List<String>,
+    segmentStates: List<String?>,
     colors: List<Color>,
     lastWinner: Int?,
     pendingWinner: Int?,
@@ -627,6 +635,7 @@ fun WinnerTile(
                     }
                     TeamSegment(
                         name = name,
+                        stateText = segmentStates.getOrNull(i),
                         isWinner = lastWinner == i + 1,
                         isPending = pendingWinner == i + 1,
                         winnerTextColor = contrastingTextColor(colors.getOrElse(i) { Brass }),
@@ -644,10 +653,16 @@ fun WinnerTile(
     }
 }
 
-/** One tappable segment of the winner tile. */
+/**
+ * One tappable segment of the winner tile. Besides the raw tap (which reports
+ * where the finger landed, for the burst), it exposes a proper click action so
+ * TalkBack and Switch Access users can pick a winner too; [stateText] is read
+ * out after the team name ("Won the last 3 games").
+ */
 @Composable
 fun TeamSegment(
     name: String,
+    stateText: String?,
     isWinner: Boolean,
     isPending: Boolean,
     winnerTextColor: Color,
@@ -661,6 +676,7 @@ fun TeamSegment(
         animationSpec = tween(180),
         label = "pendingBorder"
     )
+    var segSize by remember { mutableStateOf(IntSize.Zero) }
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -671,6 +687,16 @@ fun TeamSegment(
                 color = pendingColor.copy(alpha = pendingBorderAlpha),
                 shape = RoundedCornerShape(16.dp)
             )
+            .onSizeChanged { segSize = it }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (stateText != null) stateDescription = stateText
+                // A screen-reader activation has no finger position: burst from the centre.
+                onClick(label = if (isPending) "un-pick" else "pick as winner") {
+                    onTap(Offset(segSize.width / 2f, segSize.height / 2f), segSize.width.toFloat())
+                    true
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures { offset -> onTap(offset, size.width.toFloat()) }
             },
