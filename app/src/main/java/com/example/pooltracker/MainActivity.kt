@@ -59,6 +59,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -1505,20 +1507,10 @@ fun PlayerInputRow(
  */
 @Composable
 fun CumulativeWinsChart(
-    history: List<GameResult>,
-    teamCount: Int,
+    series: List<List<Int>>,
     colors: List<Color>,
     modifier: Modifier = Modifier
 ) {
-    val series = remember(history, teamCount) {
-        val running = IntArray(teamCount)
-        val out = List(teamCount) { mutableListOf(0) }
-        history.forEach { r ->
-            if (r.winnerTeam in 1..teamCount) running[r.winnerTeam - 1]++
-            for (t in 0 until teamCount) out[t].add(running[t])
-        }
-        out.map { it.toList() }
-    }
     val maxWins = max(series.maxOfOrNull { s -> s.maxOrNull() ?: 0 } ?: 1, 1)
 
     Canvas(modifier = modifier) {
@@ -1567,14 +1559,11 @@ fun CumulativeWinsChart(
 @Composable
 fun MomentumLineChart(
     history: List<GameResult>,
+    diffs: List<Int>,
     colorA: Color,
     colorB: Color,
     modifier: Modifier = Modifier
 ) {
-    val diffs = remember(history) {
-        var running = 0
-        history.map { r -> running += if (r.winnerTeam == 1) 1 else -1; running }
-    }
     val maxAbs = (diffs.maxOfOrNull { abs(it) } ?: 1).coerceAtLeast(1)
 
     Canvas(modifier = modifier) {
@@ -1698,32 +1687,43 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
                         Text(
                             if (matchup.isHeadToHead) "Momentum" else "Cumulative wins",
                             style = MaterialTheme.typography.labelMedium,
-                            color = OnSurfaceMuted
+                            color = OnSurfaceMuted,
+                            modifier = Modifier.semantics { heading() }
                         )
                         Spacer(modifier = Modifier.height(6.dp))
+                        // The charts are pure drawing, so give TalkBack a spoken summary of each.
                         if (matchup.isHeadToHead) {
+                            val momentumText = matchup.momentumDescription()
                             MomentumLineChart(
                                 history = matchup.history,
+                                diffs = matchup.momentum(),
                                 colorA = colors[0],
                                 colorB = colors[1],
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(90.dp)
+                                    .clearAndSetSemantics { contentDescription = momentumText }
                             )
                         } else {
+                            val cumulativeText = matchup.cumulativeWinsDescription()
                             CumulativeWinsChart(
-                                history = matchup.history,
-                                teamCount = matchup.teamCount,
+                                series = matchup.cumulativeWins(),
                                 colors = colors,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(110.dp)
+                                    .clearAndSetSemantics { contentDescription = cumulativeText }
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Recent form", style = MaterialTheme.typography.labelMedium, color = OnSurfaceMuted)
+                    Text(
+                        "Recent form",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OnSurfaceMuted,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
 
                     // TalkBack reads the whole strip as one sentence instead of a run of bare letters.
@@ -1757,7 +1757,12 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Full history", style = MaterialTheme.typography.labelMedium, color = OnSurfaceMuted)
+                    Text(
+                        "Full history",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OnSurfaceMuted,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
 
                     matchup.history.reversed().forEach { result ->
