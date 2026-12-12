@@ -67,7 +67,12 @@ data class Matchup(
      */
     val rackStartedAt: Long? = null,
     /** Put away from the home screen; its games still count on the leaderboard. */
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    /**
+     * Races (sets: first to N games) played here, by when each began. Scores
+     * aren't stored: they're worked out from the history; see [raceStates].
+     */
+    val races: List<Race> = emptyList()
 ) {
     val teamCount: Int get() = teams.size
 

@@ -110,6 +110,45 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         return current
     }
 
+    /**
+     * Start a race to [target] (first to win that many games) from [now]. A race
+     * still going is replaced. Returns the updated matchup (for the "Race to 5 ·
+     * Ann breaks" message), or null when nothing changed.
+     */
+    fun startRace(matchupId: String, target: Int, now: Long = System.currentTimeMillis()): Matchup? {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1) return null
+        val updated = matchups[idx].withRaceStarted(target, now)
+        if (updated === matchups[idx]) return null
+        matchups[idx] = updated
+        persist()
+        return updated
+    }
+
+    /**
+     * Stop the race being played; its games stay in the history. Returns the
+     * races as they were (so the bar's Undo can put it back), or null if there
+     * was no race going.
+     */
+    fun stopRace(matchupId: String): List<Race>? {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1) return null
+        val current = matchups[idx]
+        val updated = current.withRaceStopped()
+        if (updated === current) return null
+        matchups[idx] = updated
+        persist()
+        return current.races
+    }
+
+    /** Put a matchup's races back as they were (Undo after stopping one). */
+    fun restoreRaces(matchupId: String, races: List<Race>) {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1 || matchups[idx].races == races) return
+        matchups[idx] = matchups[idx].copy(races = races)
+        persist()
+    }
+
     /** Move a matchup off the home screen (or back). Its games still count everywhere else. */
     fun setArchived(matchupId: String, archived: Boolean) {
         val idx = matchups.indexOfFirst { it.id == matchupId }

@@ -62,6 +62,11 @@ object Storage {
             if (m.firstBreaker != null) obj.put("firstBreakerTeamId", m.firstBreakerId)
             if (m.rackStartedAt != null) obj.put("rackStartedAt", m.rackStartedAt)
             if (m.archived) obj.put("archived", true)
+            if (m.races.isNotEmpty()) {
+                val racesArr = JSONArray()
+                for (r in m.races) racesArr.put(JSONObject().put("target", r.target).put("startedAt", r.startedAt))
+                obj.put("races", racesArr)
+            }
             arr.put(obj)
         }
         return arr.toString()
@@ -127,7 +132,8 @@ object Storage {
                     breakRule = breakRule,
                     firstBreakerId = firstBreakerId,
                     rackStartedAt = if (obj.has("rackStartedAt") && !obj.isNull("rackStartedAt")) obj.getLong("rackStartedAt") else null,
-                    archived = obj.optBoolean("archived", false)
+                    archived = obj.optBoolean("archived", false),
+                    races = parseRaces(obj.optJSONArray("races"))
                 )
             )
         }
@@ -148,6 +154,19 @@ object Storage {
     fun firstBreakerTeamId(teams: List<Team>, savedId: String?, legacyPosition: Int?): String? {
         if (savedId != null) return savedId.takeIf { id -> teams.any { it.id == id } }
         return legacyPosition?.let { teams.getOrNull(it - 1)?.id }
+    }
+
+    /** Saved races; missing in older saves, and any with a nonsense length are skipped. */
+    private fun parseRaces(arr: JSONArray?): List<Race> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<Race>()
+        for (i in 0 until arr.length()) {
+            val r = arr.optJSONObject(i) ?: continue
+            val target = r.optInt("target", 0)
+            if (target !in RACE_TARGET_RANGE || !r.has("startedAt")) continue
+            out.add(Race(target, r.getLong("startedAt")))
+        }
+        return out
     }
 
     private fun teamToJson(team: Team): JSONObject {

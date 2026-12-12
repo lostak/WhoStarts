@@ -206,6 +206,32 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         }
     }
 
+    // Races (first to N): "Race to 5 · Ann breaks" when one starts; stopping one has Undo.
+    val startRace: (String, Int) -> Unit = { matchupId, target ->
+        val started = viewModel.startRace(matchupId, target)
+        if (started != null) {
+            if (viewModel.hapticsOn) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(started.raceStartedMessage(), duration = SnackbarDuration.Short)
+            }
+        }
+    }
+    val stopRace: (String) -> Unit = { matchupId ->
+        val before = viewModel.stopRace(matchupId)
+        if (before != null) {
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val action = snackbarHostState.showSnackbar(
+                    message = "Race stopped · its games stay in History",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Short
+                )
+                if (action == SnackbarResult.ActionPerformed) viewModel.restoreRaces(matchupId, before)
+            }
+        }
+    }
+
     // Archive: off the home screen, with Undo. Its games still count on the leaderboard.
     val archiveMatchup: (Matchup) -> Unit = { m ->
         viewModel.setArchived(m.id, true)
@@ -379,6 +405,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         now = now,
                         onRematch = { startRematch(matchup.id) },
                         onArchive = { archiveMatchup(matchup) },
+                        onStartRace = { target -> startRace(matchup.id, target) },
+                        onStopRace = { stopRace(matchup.id) },
                         onToggle = { team ->
                             val saved = viewModel.recordResult(matchup, team)
                             if (saved != null) {
@@ -565,9 +593,15 @@ fun MatchupRow(
     onFirstBreaker: (Int) -> Unit = {},
     now: Long = System.currentTimeMillis(),
     onRematch: () -> Unit = {},
-    onArchive: () -> Unit = {}
+    onArchive: () -> Unit = {},
+    onStartRace: (Int) -> Unit = {},
+    onStopRace: () -> Unit = {}
 ) {
     val lastWinner = matchup.lastWinner
+    // The race being played, or one just won (until the next game).
+    val race = matchup.currentRace() ?: matchup.justFinishedRace(now)
+    val racing = race != null && !race.isOver
+    var showStartRace by remember { mutableStateOf(false) }
     val colors = matchup.teamColors()
     var showTiebreaker by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -630,6 +664,10 @@ fun MatchupRow(
                                         if (matchup.canRematch) {
                                             add(CustomAccessibilityAction(matchup.rematchDescription(now)) { onRematch(); true })
                                         }
+                                        add(
+                                            if (racing) CustomAccessibilityAction("Stop race") { onStopRace(); true }
+                                            else CustomAccessibilityAction("Start a race") { showStartRace = true; true }
+                                        )
                                         add(CustomAccessibilityAction("Archive matchup") { onArchive(); true })
                                     }
                                 }
@@ -655,6 +693,18 @@ fun MatchupRow(
                     // Who breaks the next rack, under this table's house rule.
                     Spacer(modifier = Modifier.height(6.dp))
                     NextBreakRow(matchup = matchup, colors = colors, now = now, onSetRule = onSetBreakRule)
+
+                    // First to N: the score, or who just won the race.
+                    if (race != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        RaceRow(
+                            matchup = matchup,
+                            state = race,
+                            colors = colors,
+                            onRaceAgain = { onStartRace(race.target) },
+                            onStop = onStopRace
+                        )
+                    }
 
                     // Solids/stripes only makes sense head-to-head.
                     if (matchup.isHeadToHead) {
@@ -762,8 +812,19 @@ fun MatchupRow(
                         Text(
                             text = matchup.lastWinnerLabel(),
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceMuted
+                            color = OnSurfaceMuted,
+                            modifier = Modifier.weight(1f)
                         )
+                        if (!racing) {
+                            TextButton(
+                                onClick = { showStartRace = true },
+                                modifier = Modifier.semantics { contentDescription = "Start a race" }
+                            ) {
+                                Icon(FlagIcon, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Race", color = ChalkBlue)
+                            }
+                        }
                         TextButton(onClick = onHistoryClick) {
                             Text("History (${matchup.history.size})", color = ChalkBlue)
                         }
@@ -779,6 +840,8 @@ fun MatchupRow(
                     now = now,
                     onDismiss = { quickMenuOpen = false },
                     onRematch = onRematch,
+                    onStartRace = { showStartRace = true },
+                    onStopRace = onStopRace,
                     onFlipCoin = { showTiebreaker = true },
                     onHistory = onHistoryClick,
                     onSettings = { showSettings = true },
@@ -798,6 +861,17 @@ fun MatchupRow(
                 modifier = Modifier.matchParentSize()
             )
         }
+    }
+
+    if (showStartRace) {
+        StartRaceDialog(
+            matchup = matchup,
+            onStart = { target ->
+                showStartRace = false
+                onStartRace(target)
+            },
+            onDismiss = { showStartRace = false }
+        )
     }
 
     if (showTiebreaker) {
@@ -2304,6 +2378,12 @@ fun HistoryDialog(
                     }
 
                     BreakStatsSection(matchup = shown, colors = colors, scope = scope)
+
+                    // Races are worked out on the full history, then kept if they began in the period.
+                    val races = matchup.racesSince(period.start(now, zone))
+                    if (races.isNotEmpty()) {
+                        RacesSection(matchup = matchup, states = races, colors = colors, scope = scope, zone = zone)
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
