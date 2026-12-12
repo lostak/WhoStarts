@@ -101,4 +101,13 @@ class CalloutsTest {
         fun m(id: String, t: Long) = Matchup(id = id, teams = listOf(ann, bo), history = mutableListOf(GameResult(t, 1)))
         assertEquals(listOf("a", "b", "c"), homeOrder(listOf(m("a", 5), m("b", 5), m("c", 1))))
     }
+
+    @Test fun aBigResultBuzzesTwiceAnOrdinaryOneOnce() {
+        assertEquals(ResultFeel.ORDINARY, played("1").resultFeel())
+        assertEquals(ResultFeel.ORDINARY, played("1212").resultFeel())
+        assertEquals(ResultFeel.BIG, played("111").resultFeel())      // 3 in a row
+        assertEquals(ResultFeel.BIG, played("1112").resultFeel())     // ends a run
+        assertEquals(1, ResultFeel.ORDINARY.pulses)
+        assertEquals(2, ResultFeel.BIG.pulses)
+    }
 }

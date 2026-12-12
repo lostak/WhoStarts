@@ -21,7 +21,8 @@ data class Partnership(val partner: String, val games: Int, val wins: Int) {
  *
  * [recentForm] is their latest games in time order, oldest first (true = won).
  * [currentRun] is how many games in a row they've won (positive) or lost
- * (negative) up to now, 0 before their first game.
+ * (negative) up to now, 0 before their first game. [timeline] is every game
+ * they've played, oldest first, for the card's highlights.
  */
 data class PlayerProfile(
     val name: String,
@@ -30,7 +31,8 @@ data class PlayerProfile(
     val rivals: List<Rivalry>,
     val partners: List<Partnership>,
     val recentForm: List<Boolean>,
-    val currentRun: Int
+    val currentRun: Int,
+    val timeline: List<Boolean> = recentForm
 ) {
     val losses: Int get() = games - wins
 }
@@ -91,7 +93,8 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
         rivals = rivals.values.sortedWith(byGamesThenName).map { Rivalry(it.name, it.games, it.wins, it.losses) },
         partners = partners.values.sortedWith(byGamesThenName).map { Partnership(it.name, it.games, it.wins) },
         recentForm = timeline.takeLast(formLength),
-        currentRun = if (last == true) runLength else -runLength
+        currentRun = if (last == true) runLength else -runLength,
+        timeline = timeline
     )
 }
 

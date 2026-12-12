@@ -1,7 +1,10 @@
 package com.example.pooltracker
 
 import android.app.Application
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 
 class PoolViewModel(app: Application) : AndroidViewModel(app) {
@@ -16,8 +19,19 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
             .distinctBy { it.lowercase() }
             .sorted()
 
+    /** Vibrate when a result is saved (More options > Vibrate on results). */
+    var hapticsOn by mutableStateOf(true)
+        private set
+
     init {
         matchups.addAll(Storage.load(app))
+        hapticsOn = Storage.loadHaptics(app)
+    }
+
+    fun setHaptics(on: Boolean) {
+        if (hapticsOn == on) return
+        hapticsOn = on
+        Storage.saveHaptics(getApplication(), on)
     }
 
     private fun persist() {
