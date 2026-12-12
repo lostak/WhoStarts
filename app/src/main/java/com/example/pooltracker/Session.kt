@@ -43,9 +43,7 @@ fun currentSession(
         if (start - t > gapMs) break
         start = t
     }
-    val played = matchups
-        .map { m -> m.copy(history = m.history.filter { it.timestamp >= start }.toMutableList()) }
-        .filter { it.history.isNotEmpty() }
+    val played = matchups.playedSince(start)
     return Session(
         start = start,
         end = end,

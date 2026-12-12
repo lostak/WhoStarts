@@ -42,7 +42,11 @@ data class Matchup(
      * Which team is playing solids, 1-based. Only meaningful in a two-team
      * matchup; ignored when [teams] has more than two entries.
      */
-    val solidsTeam: Int? = null
+    val solidsTeam: Int? = null,
+    /** House rule for who breaks the next game; see [nextBreaker]. */
+    val breakRule: BreakRule = BreakRule.WINNER,
+    /** Who broke the first game (1-based), from the coin toss or wheel. Null if nobody tossed. */
+    val firstBreaker: Int? = null
 ) {
     val teamCount: Int get() = teams.size
     val isHeadToHead: Boolean get() = teams.size == 2

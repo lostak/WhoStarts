@@ -48,7 +48,8 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         matchups[idx] = current.copy(
             teams = teams,
             history = prunedHistory,
-            solidsTeam = solidsTeam?.takeIf { teams.size == 2 && it in 1..2 }
+            solidsTeam = solidsTeam?.takeIf { teams.size == 2 && it in 1..2 },
+            firstBreaker = current.firstBreaker?.takeIf { it in 1..teams.size }
         )
         persist()
     }
@@ -70,6 +71,22 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         matchups[idx] = current.copy(history = newHistory)
         persist()
         return result
+    }
+
+    /** Change a matchup's house rule for who breaks next. */
+    fun setBreakRule(matchupId: String, rule: BreakRule) {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1 || matchups[idx].breakRule == rule) return
+        matchups[idx] = matchups[idx].copy(breakRule = rule)
+        persist()
+    }
+
+    /** Remember who won the toss for the first break ([team] is 1-based). */
+    fun setFirstBreaker(matchupId: String, team: Int) {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1 || team !in 1..matchups[idx].teamCount || matchups[idx].firstBreaker == team) return
+        matchups[idx] = matchups[idx].copy(firstBreaker = team)
+        persist()
     }
 
     /** Everyone's record across all matchups, best first, for the leaderboard. */
