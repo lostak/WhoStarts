@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -161,6 +162,14 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val zone = remember { ZoneId.systemDefault() }
     val session = currentSession(viewModel.matchups, maxOf(clock, System.currentTimeMillis()))
 
+    // Most recently played first (new, unplayed matchups on top). The order is worked
+    // out when the screen opens or a matchup is added or removed, not after every
+    // result, so a card never jumps out from under your finger mid-game.
+    val matchupIds = viewModel.matchups.map { it.id }.toSet()
+    val homeIds = rememberSaveable(matchupIds) { ArrayList(homeOrder(viewModel.matchups)) }
+    val byId = viewModel.matchups.associateBy { it.id }
+    val orderedMatchups = homeIds.mapNotNull { byId[it] }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -229,7 +238,22 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     EightBallMark(size = 56.dp)
                     Spacer(modifier = Modifier.height(12.dp))
                     Text("No matchups yet", color = OnSurfaceMuted, fontWeight = FontWeight.SemiBold)
-                    Text("Tap + to rack one up", color = OnSurfaceMuted, fontSize = 13.sp)
+                    Text(
+                        "Add who's playing, then tap the winner after each game",
+                        color = OnSurfaceMuted,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 32.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = { showAddDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color(0xFF241A00))
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Add your first matchup", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         } else {
@@ -249,20 +273,23 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         )
                     }
                 }
-                items(viewModel.matchups, key = { it.id }) { matchup ->
+                items(orderedMatchups, key = { it.id }) { matchup ->
                     MatchupRow(
                         matchup = matchup,
                         knownPlayers = viewModel.knownPlayers,
                         onToggle = { team ->
                             val saved = viewModel.recordResult(matchup, team)
                             if (saved != null) {
-                                val winnerName = matchup.teamName(team)
+                                // "Ann won", plus anything notable: "· ends Bo's 4-game run",
+                                // "· 50th win". The snackbar is announced by TalkBack too.
+                                val message = viewModel.matchups.find { it.id == matchup.id }?.resultMessage()
+                                    ?: "${matchup.teamName(team)} won"
                                 scope.launch {
                                     // Replace any earlier "won" message so Undo always
                                     // refers to the result the player just saved.
                                     snackbarHostState.currentSnackbarData?.dismiss()
                                     val action = snackbarHostState.showSnackbar(
-                                        message = "$winnerName won",
+                                        message = message,
                                         actionLabel = "Undo",
                                         duration = SnackbarDuration.Short
                                     )

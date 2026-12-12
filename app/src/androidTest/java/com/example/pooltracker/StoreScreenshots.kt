@@ -29,8 +29,12 @@ class StoreScreenshots {
         (0xFF shl 24) or ((it.red * 255).toInt() shl 16) or ((it.green * 255).toInt() shl 8) or (it.blue * 255).toInt()
     }
 
-    /** Builds a history where results follow [pattern] (1-based winners), spread over recent weeks. */
-    private fun history(pattern: String): MutableList<GameResult> {
+    /**
+     * Builds a history where results follow [pattern] (1-based winners), spread over recent
+     * weeks, the last game [endedMinutesAgo] minutes ago. The home screen lists the most
+     * recently played matchup first, so this sets the order the screenshots show.
+     */
+    private fun history(pattern: String, endedMinutesAgo: Long = 20): MutableList<GameResult> {
         val now = System.currentTimeMillis()
         val hour = 3_600_000L
         val n = pattern.length
@@ -38,7 +42,7 @@ class StoreScreenshots {
             // Sessions of ~5 games, a few days apart, the latest one tonight.
             val session = (n - 1 - i) / 5
             val inSession = (n - 1 - i) % 5
-            GameResult(now - session * 72 * hour - inSession * hour / 3 - 20 * 60_000L, c.digitToInt())
+            GameResult(now - session * 72 * hour - inSession * hour / 3 - endedMinutesAgo * 60_000L, c.digitToInt())
         }.toMutableList()
     }
 
@@ -55,7 +59,7 @@ class StoreScreenshots {
             Team(name = "The Sharks", players = listOf("Jess", "Tony"), colorArgb = argb(3)),
             Team(name = "Corner Pocket", players = listOf("Sam", "Rico"), colorArgb = argb(6))
         ),
-        history = history("21122121221"),
+        history = history("21122121221", endedMinutesAgo = 25),
         solidsTeam = 2
     )
     private val threeWay = Matchup(
@@ -64,7 +68,7 @@ class StoreScreenshots {
             Team(players = listOf("Luis"), colorArgb = argb(5)),
             Team(players = listOf("Andre"), colorArgb = argb(8))
         ),
-        history = history("1323121332213")
+        history = history("1323121332213", endedMinutesAgo = 30)
     )
 
     private fun shoot(name: String, seed: List<Matchup>, action: () -> Unit = {}) {
