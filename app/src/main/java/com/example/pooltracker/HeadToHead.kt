@@ -25,6 +25,8 @@ data class Partnership(val partner: String, val games: Int, val wins: Int) {
  * they've played, oldest first, for the card's highlights. [breaks] is how many
  * games their team broke (where who broke is known) and [breakWins] how many of
  * those they won; doubles breaks count for both partners, like wins.
+ * [raceResults] is every finished race they played, oldest first (true = their
+ * team took it), counted the same way.
  */
 data class PlayerProfile(
     val name: String,
@@ -36,9 +38,12 @@ data class PlayerProfile(
     val currentRun: Int,
     val timeline: List<Boolean> = recentForm,
     val breaks: Int = 0,
-    val breakWins: Int = 0
+    val breakWins: Int = 0,
+    val raceResults: List<Boolean> = emptyList()
 ) {
     val losses: Int get() = games - wins
+    val races: Int get() = raceResults.size
+    val racesWon: Int get() = raceResults.count { it }
 }
 
 /**
@@ -58,6 +63,7 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
     val rivals = LinkedHashMap<String, Tally>()
     val partners = LinkedHashMap<String, Tally>()
     val played = mutableListOf<Pair<Long, Boolean>>()
+    val raced = mutableListOf<Pair<Long, Boolean>>()
 
     for (m in matchups) {
         val seats = m.seats()
@@ -72,6 +78,10 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
                 if (won) breakWins++
             }
             played += r.timestamp to won
+        }
+        for (race in m.raceStates()) {
+            val ended = race.endedAt ?: continue
+            raced += ended to (race.winner in mine.teams)
         }
         for ((key, seat) in seats) {
             if (key == me) continue
@@ -106,7 +116,8 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
         currentRun = if (last == true) runLength else -runLength,
         timeline = timeline,
         breaks = breaks,
-        breakWins = breakWins
+        breakWins = breakWins,
+        raceResults = raced.sortedBy { it.first }.map { it.second }
     )
 }
 

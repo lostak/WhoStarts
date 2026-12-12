@@ -2838,6 +2838,9 @@ fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
                 }
             }
             Text(standing.recordLabel(), color = OnSurfaceMuted, fontSize = 12.sp)
+            standing.raceLabel()?.let { line ->
+                Text(line, color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
             if (standing.games > 0) {
                 Spacer(modifier = Modifier.height(4.dp))
                 // Win-rate bar: filled share is wins out of games played.
@@ -2919,6 +2922,10 @@ fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(session.headline(), color = CueCream, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            session.raceLine()?.let { line ->
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(line, color = BrassLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),

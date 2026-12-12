@@ -3,7 +3,7 @@ package com.example.pooltracker
 import kotlin.math.roundToInt
 
 /** Which highlight a [Highlight] is, so the card can colour and order them. */
-enum class HighlightKind { BEST_RUN, HEATING_UP, COOLING_OFF, FAVOURITE_OPPONENT, TOUGHEST_OPPONENT, BEST_PARTNER, ON_THE_BREAK }
+enum class HighlightKind { BEST_RUN, RACES, HEATING_UP, COOLING_OFF, FAVOURITE_OPPONENT, TOUGHEST_OPPONENT, BEST_PARTNER, ON_THE_BREAK }
 
 /**
  * One tile in the "Highlights" section of a player card: a short [title]
@@ -53,6 +53,8 @@ private val Partnership.rate: Double get() = if (games == 0) 0.0 else wins.toDou
  *
  * - **Best run**: their longest winning streak across every matchup (2 or more),
  *   with "still going" when they're on it now.
+ * - **Races won**: how many of their finished races (first to N) they took,
+ *   once they've finished one (see [raceHighlight]).
  * - **Heating up / Cooling off**: their last [TREND_WINDOW] games against the
  *   games before, once there are [TREND_MIN_EARLIER] of those, when the win
  *   rate has moved by [TREND_MIN_SWING] points or more.
@@ -83,6 +85,7 @@ fun PlayerProfile.highlights(): List<Highlight> {
         )
     }
 
+    raceHighlight()?.let { out += it }
     trendHighlight()?.let { out += it }
     breakHighlight()?.let { out += it }
 
@@ -143,6 +146,24 @@ fun PlayerProfile.highlights(): List<Highlight> {
             }
     }
     return out
+}
+
+/**
+ * "Races won · 3 of 4", plus "· last 2 straight" while they've won their latest
+ * two or more in a row. Null before their first finished race. Not good news
+ * when they've lost more races than they've won.
+ */
+fun PlayerProfile.raceHighlight(): Highlight? {
+    if (races == 0) return null
+    val streak = if (raceResults.last()) raceResults.asReversed().takeWhile { it }.size else 0
+    val ofRaces = if (races == 1) "1 race" else "$races races"
+    return Highlight(
+        HighlightKind.RACES,
+        title = "Races won",
+        value = "$racesWon of $races" + if (streak >= 2) " · last $streak straight" else "",
+        spoken = "Races won: $racesWon of $ofRaces" + if (streak >= 2) ", including the last $streak in a row" else "",
+        good = racesWon >= races - racesWon
+    )
 }
 
 /** "Heating up · 8 of last 10, 50% before", or null when form is steady or there's too little to go on. */
