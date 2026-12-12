@@ -94,3 +94,14 @@ fun homeOrder(matchups: List<Matchup>): List<String> {
     return fresh.asReversed().map { it.id } +
         played.sortedByDescending { m -> m.history.maxOf { it.timestamp } }.map { it.id }
 }
+
+/**
+ * How a saved result should feel in the hand: a single click for an ordinary
+ * game, a double pulse when the "X won" bar has something to call out (a run
+ * ended, the lead changed, a round number). [pulses] is how many buzzes to play.
+ */
+enum class ResultFeel(val pulses: Int) { ORDINARY(1), BIG(2) }
+
+/** The feel for the game just recorded; ordinary when there's nothing to call out. */
+fun Matchup.resultFeel(): ResultFeel =
+    if (latestResultCallouts().isNotEmpty()) ResultFeel.BIG else ResultFeel.ORDINARY

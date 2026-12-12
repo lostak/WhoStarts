@@ -1,6 +1,9 @@
 package com.example.pooltracker
 
+import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -40,6 +43,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -77,6 +81,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -159,6 +165,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var historyPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val view = LocalView.current
 
     // Tick once a minute so the session card disappears once the night is over.
     var clock by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -209,6 +216,22 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 menuOpen = false
                                 leaderboardForSession = false
                                 showLeaderboard = true
+                            }
+                        )
+                        val haptics = viewModel.hapticsOn
+                        DropdownMenuItem(
+                            text = { Text("Vibrate on results") },
+                            trailingIcon = {
+                                Switch(
+                                    checked = haptics,
+                                    onCheckedChange = null,
+                                    modifier = Modifier.clearAndSetSemantics { }
+                                )
+                            },
+                            onClick = { viewModel.setHaptics(!haptics) },
+                            modifier = Modifier.semantics {
+                                role = Role.Switch
+                                toggleableState = ToggleableState(haptics)
                             }
                         )
                         DropdownMenuItem(
@@ -289,6 +312,11 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         onToggle = { team ->
                             val saved = viewModel.recordResult(matchup, team)
                             if (saved != null) {
+                                if (viewModel.hapticsOn) {
+                                    val feel = viewModel.matchups.find { it.id == matchup.id }?.resultFeel()
+                                        ?: ResultFeel.ORDINARY
+                                    scope.launch { view.playResultHaptic(feel) }
+                                }
                                 // "Ann won", plus anything notable: "· ends Bo's 4-game run",
                                 // "· 50th win". The snackbar is announced by TalkBack too.
                                 // Under "loser breaks" or "take turns" it also says who breaks next.
@@ -372,6 +400,20 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 onDismiss = { showLeaderboard = false }
             )
         }
+    }
+}
+
+/**
+ * Buzz for a saved result: a confirm click, and a second, firmer pulse when the
+ * result was a big one ([ResultFeel.BIG]). Uses the view's haptics, so it needs
+ * no vibrate permission and follows the phone's own touch-feedback setting.
+ */
+suspend fun View.playResultHaptic(feel: ResultFeel) {
+    val click = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+    else HapticFeedbackConstants.VIRTUAL_KEY
+    repeat(feel.pulses) { i ->
+        if (i > 0) delay(140)
+        performHapticFeedback(if (i == 0) click else HapticFeedbackConstants.LONG_PRESS)
     }
 }
 
@@ -2568,6 +2610,35 @@ private fun RecordRow(name: String, record: String, wins: Int, losses: Int, othe
 }
 
 /**
+ * One highlight on a player card ("Best run" / "6 in a row"). Good news gets a
+ * brass edge; the rest (toughest opponent, cooling off) stay neutral. TalkBack
+ * reads the whole tile as one sentence.
+ */
+@Composable
+private fun HighlightTile(highlight: Highlight, modifier: Modifier = Modifier) {
+    val accent = if (highlight.good) Brass else LossRed
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(FeltGreenDark)
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .clearAndSetSemantics { contentDescription = highlight.spoken }
+    ) {
+        Text(highlight.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            highlight.value,
+            color = CueCream,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
  * A player's card, opened from the leaderboard: their current run, recent form,
  * record against each opponent, and how they do with each partner.
  */
@@ -2635,6 +2706,22 @@ fun PlayerProfileDialog(profile: PlayerProfile, scopeLabel: String, onDismiss: (
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
+                            }
+                        }
+                    }
+
+                    val highlights = profile.highlights()
+                    if (highlights.isNotEmpty()) {
+                        DialogSectionHeading("Highlights")
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            highlights.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    pair.forEach { h -> HighlightTile(h, Modifier.weight(1f)) }
+                                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }

@@ -19,6 +19,19 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_HAPTICS = "haptics_on"
+
+    /** Whether recording a result vibrates; on unless the player turned it off. */
+    fun loadHaptics(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HAPTICS, true)
+
+    fun saveHaptics(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_HAPTICS, on)
+            .apply()
+    }
+
     fun load(context: Context): MutableList<Matchup> {
         val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_MATCHUPS, null) ?: return mutableListOf()

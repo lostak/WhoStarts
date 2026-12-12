@@ -20,6 +20,8 @@ A simple Android app to track who won the last game of pool.
 - Record results with TalkBack or Switch Access: each team on the "who won" tile is a button that reads its state ("Ann, Won the last 3 games, double-tap to pick as winner"), then confirm with the "Ann won" button
 - **Tonight card**: while you're playing, the top of the home screen sums up the session across every matchup: "Tonight · 7 games", "Ann leads with 4 wins" and everyone's won–lost ("Ann 4–2", "Bo 2–3"). A break of over 3 hours starts a new session, and the card hides 6 hours after the last game. Tap it for a leaderboard of just tonight's games
 - **Head-to-head player cards**: tap anyone on the leaderboard to see their current run ("Won the last 3 games"), a W/L strip of their last 10 games across all matchups, their record against each opponent ("vs Bo 4–2", with three-way games someone else won shown separately) and with each doubles partner. TalkBack reads each line in full ("Against Bo: 4 wins, 2 losses")
+- **Player highlights**: each player card opens with what's worth knowing at a glance: their **Best run** across every matchup ("6 in a row · still going"), whether they're **Heating up** or **Cooling off** ("8 of last 10 · 50% before", once they've played 20 games and the last 10 differ by 15 points or more), their **Favourite** and **Toughest opponent** ("Bo · 6–1") and **Best partner**. Opponent and partner highlights need at least 3 games and two or more people to choose between, and follow the leaderboard's period. TalkBack reads each tile as a sentence ("Toughest opponent: Cy, 1 win, 4 losses")
+- **Feel each result**: saving a result gives a confirm buzz, and a double pulse when it's a big one (a run ended, the lead changed, a round number). Turn it off under More options > **Vibrate on results**; it also follows the phone's own touch-feedback setting
 
 ## How data is stored
 Everything is saved locally on-device using SharedPreferences (JSON), so it
@@ -47,7 +49,8 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 - `Models.kt` — `Matchup`, `Team` and `GameResult` data classes, plus the plain-Kotlin stats (streaks, win percentages, undo, fixing a past result) covered by the JVM unit tests in `app/src/test`.
 - `Leaderboard.kt` — the cross-matchup player standings and their labels, also unit-tested.
 - `HeadToHead.kt` — a player's card: record against each opponent and partner, recent form and current run.
-- `Callouts.kt` — what the "X won" bar adds after a result (runs, lead changes, round numbers) and the home-screen order.
+- `Highlights.kt` — the player card's highlights: best run, hot/cold trend, favourite and toughest opponent, best partner.
+- `Callouts.kt` — what the "X won" bar adds after a result (runs, lead changes, round numbers), how big a result feels (one buzz or two) and the home-screen order.
 - `Breaks.kt` — the house break rule (winner breaks, loser breaks, take turns) and who breaks next.
 - `Periods.kt` — the All time / This month / This year filter for the leaderboard and each matchup's History.
 - `Session.kt` — finds tonight's session (games with no break over 3 hours) and its headline and standings.
