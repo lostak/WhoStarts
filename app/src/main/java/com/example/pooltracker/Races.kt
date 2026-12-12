@@ -215,9 +215,18 @@ fun Matchup.raceStartedMessage(): String {
 fun Matchup.racesWon(states: List<RaceState>): List<Int> =
     (1..teamCount).map { t -> states.count { it.winner == t } }
 
-/** The races in History's period: those started at or after [start] (all of them when null). */
+/**
+ * Whether every game of [race] was played at or after [start]: none of this
+ * matchup's games fall between the race's start and [start]. A race started
+ * just before [start] (set up before the first game of the night, or at 11:58
+ * on the 31st) still counts once its first game is inside.
+ */
+fun Matchup.racePlayedSince(race: Race, start: Long): Boolean =
+    history.none { it.timestamp >= race.startedAt && it.timestamp < start }
+
+/** The races in History's period: those played wholly at or after [start] (all of them when null). */
 fun Matchup.racesSince(start: Long?): List<RaceState> =
-    raceStates().filter { it.games > 0 && (start == null || it.race.startedAt >= start) }
+    raceStates().filter { it.games > 0 && (start == null || racePlayedSince(it.race, start)) }
 
 /**
  * Spoken summary of History's Races section: "Races: Ann won 3, Bo won 1.

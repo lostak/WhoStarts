@@ -41,12 +41,18 @@ enum class Period(val label: String) {
 /**
  * These matchups trimmed to games played at or after [start], dropping any with
  * no games left, so the leaderboard and player cards can be built straight from
- * them. [start] null keeps everything as it is.
+ * them. A race with games before [start] goes too (as in History's Races
+ * section), so one that straddles the start isn't counted from half its games;
+ * one set up just before the first game stays. [start] null keeps everything.
  */
 fun List<Matchup>.playedSince(start: Long?): List<Matchup> {
     if (start == null) return this
-    return map { m -> m.copy(history = m.history.filter { it.timestamp >= start }.toMutableList()) }
-        .filter { it.history.isNotEmpty() }
+    return map { m ->
+        m.copy(
+            history = m.history.filter { it.timestamp >= start }.toMutableList(),
+            races = m.races.filter { m.racePlayedSince(it, start) }
+        )
+    }.filter { it.history.isNotEmpty() }
 }
 
 /**

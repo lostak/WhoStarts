@@ -83,12 +83,44 @@ fun Session.headline(): String {
 /** Compact won–lost chip for one player this session: "Ann 4–2". */
 fun PlayerStanding.sessionChip(): String = "$name $wins–$losses"
 
+/** The races finished this session, across every matchup, oldest first. */
+private fun Session.finishedRaces(): List<Pair<Matchup, RaceState>> =
+    matchups.flatMap { m -> m.raceStates().filter { it.isOver }.map { m to it } }
+        .sortedBy { it.second.endedAt }
+
+/** Players who won a race this session, most first, then by name. */
+private fun Session.raceWinners(): List<PlayerStanding> =
+    standings.filter { it.racesWon > 0 }
+        .sortedWith(compareByDescending<PlayerStanding> { it.racesWon }.thenBy { it.name.lowercase() })
+
+/**
+ * The session card's race line: the one race finished tonight ("Ann won the
+ * race to 5 · 5–3"), or with more, who won how many ("3 races · Ann 2, Bo 1";
+ * doubles partners each count the race). Null when no race has finished.
+ */
+fun Session.raceLine(): String? {
+    val finished = finishedRaces()
+    if (finished.isEmpty()) return null
+    if (finished.size == 1) return finished[0].let { (m, state) -> m.raceResultLabel(state) }
+    return "${finished.size} races · " + raceWinners().joinToString(", ") { "${it.name} ${it.racesWon}" }
+}
+
+/** Spoken race line: "Ann won the race to 5, 5 games to 3" or "3 races: Ann won 2, Bo won 1". */
+private fun Session.raceDescription(): String? {
+    val finished = finishedRaces()
+    if (finished.isEmpty()) return null
+    if (finished.size == 1) return finished[0].let { (m, state) -> m.raceResultDescription(state) }
+    return "${finished.size} races: " + raceWinners().joinToString(", ") { "${it.name} won ${it.racesWon}" }
+}
+
 /**
  * What TalkBack reads for the session card, e.g. "Tonight, 7 games. Ann leads
- * with 4 wins. Ann 4 won, 2 lost. Bo 2 won, 3 lost."
+ * with 4 wins. Ann won the race to 5, 5 games to 3. Ann 4 won, 2 lost. Bo 2
+ * won, 3 lost."
  */
 fun Session.spokenSummary(zone: ZoneId): String {
     val count = if (games == 1) "1 game" else "$games games"
     val records = standings.joinToString(" ") { "${it.name} ${it.wins} won, ${it.losses} lost." }
-    return "${title(zone)}, $count. ${headline()}. $records".trimEnd()
+    val races = raceDescription()?.let { "$it. " } ?: ""
+    return "${title(zone)}, $count. ${headline()}. $races$records".trimEnd()
 }
