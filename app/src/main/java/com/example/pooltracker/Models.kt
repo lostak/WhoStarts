@@ -55,7 +55,14 @@ data class Matchup(
      * Null if nobody tossed. Kept by id, not position, so removing another team
      * can't hand the toss to the wrong side.
      */
-    val firstBreakerId: String? = null
+    val firstBreakerId: String? = null,
+    /**
+     * When the current rack was started with Rematch, or null. The rack counts as
+     * under way only until the next result is saved; see [rackInProgress].
+     */
+    val rackStartedAt: Long? = null,
+    /** Put away from the home screen; its games still count on the leaderboard. */
+    val archived: Boolean = false
 ) {
     val teamCount: Int get() = teams.size
 

@@ -59,6 +59,8 @@ object Storage {
             obj.put("breakRule", m.breakRule.storageKey)
             // Only while that team is still in the matchup.
             if (m.firstBreaker != null) obj.put("firstBreakerTeamId", m.firstBreakerId)
+            if (m.rackStartedAt != null) obj.put("rackStartedAt", m.rackStartedAt)
+            if (m.archived) obj.put("archived", true)
             arr.put(obj)
         }
         return arr.toString()
@@ -118,7 +120,9 @@ object Storage {
                     history = history,
                     solidsTeam = solidsTeam,
                     breakRule = breakRule,
-                    firstBreakerId = firstBreakerId
+                    firstBreakerId = firstBreakerId,
+                    rackStartedAt = if (obj.has("rackStartedAt") && !obj.isNull("rackStartedAt")) obj.getLong("rackStartedAt") else null,
+                    archived = obj.optBoolean("archived", false)
                 )
             )
         }

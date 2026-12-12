@@ -71,6 +71,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
@@ -90,6 +92,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -157,6 +160,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showAddDialog by remember { mutableStateOf(false) }
     var historyTarget by remember { mutableStateOf<Matchup?>(null) }
     var showLeaderboard by remember { mutableStateOf(false) }
+    var showArchive by remember { mutableStateOf(false) }
     // Whether the leaderboard was opened from the session card (this sitting only).
     var leaderboardForSession by remember { mutableStateOf(false) }
     // All time, this month or this year; kept while the app is open.
@@ -181,14 +185,49 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // Most recently played first (new, unplayed matchups on top). The order is worked
     // out when the screen opens or a matchup is added or removed, not after every
     // result, so a card never jumps out from under your finger mid-game.
-    val matchupIds = viewModel.matchups.map { it.id }.toSet()
+    // Archiving or restoring a matchup counts as removing or adding one here.
+    val matchupIds = viewModel.matchups.filterNot { it.archived }.map { it.id }.toSet()
     val homeIds = rememberSaveable(matchupIds) { ArrayList(homeOrder(viewModel.matchups)) }
     val byId = viewModel.matchups.associateBy { it.id }
-    val orderedMatchups = homeIds.mapNotNull { byId[it] }
+    val orderedMatchups = homeIds.mapNotNull { byId[it] }.filterNot { it.archived }
+    val archived = archivedOrder(viewModel.matchups)
+    val now = maxOf(clock, System.currentTimeMillis())
+
+    // Rematch: start the next rack with the breaker the house rule picks, then say
+    // so ("Game 9 · Bo breaks · open table"). TalkBack reads the bar.
+    val startRematch: (String) -> Unit = { matchupId ->
+        val before = viewModel.rematch(matchupId)
+        if (before != null) {
+            if (viewModel.hapticsOn) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(before.rematchStartedMessage(), duration = SnackbarDuration.Short)
+            }
+        }
+    }
+
+    // Archive: off the home screen, with Undo. Its games still count on the leaderboard.
+    val archiveMatchup: (Matchup) -> Unit = { m ->
+        viewModel.setArchived(m.id, true)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val action = snackbarHostState.showSnackbar(
+                message = m.archivedMessage(),
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (action == SnackbarResult.ActionPerformed) viewModel.setArchived(m.id, false)
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                val visuals = data.visuals
+                if (visuals is ResultSnackbarVisuals) ResultSnackbar(data, visuals) else Snackbar(data)
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -259,7 +298,35 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             }
         }
     ) { padding ->
-        if (viewModel.matchups.isEmpty()) {
+        if (orderedMatchups.isEmpty() && archived.isNotEmpty()) {
+            // Everything's archived: say so rather than pretending there's nothing.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    EightBallMark(size = 56.dp)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Everything's archived", color = OnSurfaceMuted, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Bring a matchup back, or add a new one",
+                        color = OnSurfaceMuted,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 32.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedButton(
+                        onClick = { showArchive = true },
+                        modifier = Modifier.semantics { contentDescription = archiveLinkDescription(archived.size) }
+                    ) {
+                        Text(archiveLinkLabel(archived.size), color = ChalkBlue)
+                    }
+                }
+            }
+        } else if (viewModel.matchups.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -309,6 +376,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     MatchupRow(
                         matchup = matchup,
                         knownPlayers = viewModel.knownPlayers,
+                        now = now,
+                        onRematch = { startRematch(matchup.id) },
+                        onArchive = { archiveMatchup(matchup) },
                         onToggle = { team ->
                             val saved = viewModel.recordResult(matchup, team)
                             if (saved != null) {
@@ -320,16 +390,18 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 // "Ann won", plus anything notable: "· ends Bo's 4-game run",
                                 // "· 50th win". The snackbar is announced by TalkBack too.
                                 // Under "loser breaks" or "take turns" it also says who breaks next.
-                                val message = viewModel.matchups.find { it.id == matchup.id }?.resultMessageWithBreak()
+                                val updated = viewModel.matchups.find { it.id == matchup.id }
+                                val message = updated?.resultMessageWithBreak()
                                     ?: "${matchup.teamName(team)} won"
+                                // Rematch on the same bar: one tap starts the next rack.
+                                val rematch = updated?.takeIf { it.canRematch }
+                                    ?.rematchDescription(System.currentTimeMillis())
                                 scope.launch {
                                     // Replace any earlier "won" message so Undo always
                                     // refers to the result the player just saved.
                                     snackbarHostState.currentSnackbarData?.dismiss()
                                     val action = snackbarHostState.showSnackbar(
-                                        message = message,
-                                        actionLabel = "Undo",
-                                        duration = SnackbarDuration.Short
+                                        ResultSnackbarVisuals(message, rematch) { startRematch(matchup.id) }
                                     )
                                     if (action == SnackbarResult.ActionPerformed) {
                                         viewModel.undoResult(matchup.id, saved)
@@ -345,8 +417,42 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         onFirstBreaker = { team -> viewModel.setFirstBreaker(matchup.id, team) }
                     )
                 }
+                if (archived.isNotEmpty()) {
+                    item(key = "archive") {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            TextButton(
+                                onClick = { showArchive = true },
+                                modifier = Modifier.semantics { contentDescription = archiveLinkDescription(archived.size) }
+                            ) {
+                                Icon(ArchiveIcon, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(archiveLinkLabel(archived.size), color = OnSurfaceMuted)
+                            }
+                        }
+                    }
+                }
+                // Room for the last card's buttons above the floating + button.
+                item(key = "fab-space") { Spacer(modifier = Modifier.height(64.dp)) }
             }
         }
+    }
+
+    // Close the archive once the last matchup in it has been brought back.
+    LaunchedEffect(archived.isEmpty()) { if (archived.isEmpty()) showArchive = false }
+    if (showArchive && archived.isNotEmpty()) {
+        ArchiveDialog(
+            matchups = archived,
+            zone = zone,
+            onRestore = { m ->
+                viewModel.setArchived(m.id, false)
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(m.restoredMessage(), duration = SnackbarDuration.Short)
+                }
+            },
+            onHistory = { m -> historyTarget = m },
+            onDismiss = { showArchive = false }
+        )
     }
 
     if (showAddDialog) {
@@ -388,7 +494,6 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 onDismiss = { showLeaderboard = false }
             )
         } else {
-            val now = maxOf(clock, System.currentTimeMillis())
             val period = leaderboardPeriod
             LeaderboardDialog(
                 scopeLabel = periodScopeLabel(viewModel.matchups, period, now, zone),
@@ -457,12 +562,19 @@ fun MatchupRow(
     onUpdateTeams: (List<Team>) -> Unit,
     onSetSolids: (Int?) -> Unit = {},
     onSetBreakRule: (BreakRule) -> Unit = {},
-    onFirstBreaker: (Int) -> Unit = {}
+    onFirstBreaker: (Int) -> Unit = {},
+    now: Long = System.currentTimeMillis(),
+    onRematch: () -> Unit = {},
+    onArchive: () -> Unit = {}
 ) {
     val lastWinner = matchup.lastWinner
     val colors = matchup.teamColors()
     var showTiebreaker by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    // Long-press quick actions, opened where the finger landed.
+    var quickMenuOpen by remember { mutableStateOf(false) }
+    var quickMenuAt by remember { mutableStateOf(Offset.Zero) }
+    val view = LocalView.current
 
     var burstSide by remember { mutableStateOf(1) }
     var burstTrigger by remember { mutableStateOf(0) }
@@ -488,6 +600,15 @@ fun MatchupRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { cardCoords = it }
+                // Long-press anywhere that isn't a button: rematch, history, settings, archive.
+                // TalkBack gets the same actions on the matchup's title (below).
+                .pointerInput(Unit) {
+                    detectTapGestures(onLongPress = { at ->
+                        quickMenuAt = at
+                        quickMenuOpen = true
+                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    })
+                }
         ) {
             Box(
                 modifier = Modifier
@@ -500,7 +621,19 @@ fun MatchupRow(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics(mergeDescendants = true) {
+                                    heading()
+                                    customActions = buildList {
+                                        if (matchup.canRematch) {
+                                            add(CustomAccessibilityAction(matchup.rematchDescription(now)) { onRematch(); true })
+                                        }
+                                        add(CustomAccessibilityAction("Archive matchup") { onArchive(); true })
+                                    }
+                                }
+                        ) {
                             Text(
                                 text = matchup.teams.joinToString("  vs  ") { it.displayName() },
                                 fontWeight = FontWeight.Bold,
@@ -521,7 +654,7 @@ fun MatchupRow(
 
                     // Who breaks the next rack, under this table's house rule.
                     Spacer(modifier = Modifier.height(6.dp))
-                    NextBreakRow(matchup = matchup, colors = colors, onSetRule = onSetBreakRule)
+                    NextBreakRow(matchup = matchup, colors = colors, now = now, onSetRule = onSetBreakRule)
 
                     // Solids/stripes only makes sense head-to-head.
                     if (matchup.isHeadToHead) {
@@ -638,6 +771,21 @@ fun MatchupRow(
                 }
             }
 
+            // The long-press menu, anchored where the finger landed.
+            Box(modifier = Modifier.offset { IntOffset(quickMenuAt.x.roundToInt(), quickMenuAt.y.roundToInt()) }) {
+                MatchupQuickMenu(
+                    expanded = quickMenuOpen,
+                    matchup = matchup,
+                    now = now,
+                    onDismiss = { quickMenuOpen = false },
+                    onRematch = onRematch,
+                    onFlipCoin = { showTiebreaker = true },
+                    onHistory = onHistoryClick,
+                    onSettings = { showSettings = true },
+                    onArchive = onArchive
+                )
+            }
+
             // Explosion overlay spans the entire card so the burst has room to breathe.
             BurstEffect(
                 trigger = burstTrigger,
@@ -673,6 +821,10 @@ fun MatchupRow(
                 onDelete()
                 showSettings = false
             },
+            onArchive = {
+                showSettings = false
+                onArchive()
+            },
             onDismiss = { showSettings = false }
         )
     }
@@ -685,8 +837,10 @@ fun MatchupRow(
  * coin flip lower down the card answers.
  */
 @Composable
-fun NextBreakRow(matchup: Matchup, colors: List<Color>, onSetRule: (BreakRule) -> Unit) {
+fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (BreakRule) -> Unit) {
     val breaker = matchup.nextBreaker()
+    // After Rematch the pill reads "Game 9 · Bo's break" until the result is in.
+    val underWay = matchup.rackInProgress(now)
     val accent = breaker?.let { colors.getOrElse(it - 1) { Brass } } ?: OnSurfaceMuted
     val rule = matchup.effectiveBreakRule
     var menuOpen by remember { mutableStateOf(false) }
@@ -702,21 +856,21 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, onSetRule: (BreakRule) -
                 .clip(RoundedCornerShape(50))
                 .background(accent.copy(alpha = if (breaker != null) 0.2f else 0.08f))
                 .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(50))
-                .clearAndSetSemantics { contentDescription = matchup.nextBreakDescription() }
+                .clearAndSetSemantics { contentDescription = matchup.breakPillDescription(now) }
                 .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // A little cue ball, ringed in the breaker's colour.
+            // A little cue ball, ringed in the breaker's colour (filled in while a game is under way).
             Box(
                 modifier = Modifier
                     .size(14.dp)
                     .clip(CircleShape)
-                    .background(CueCream)
-                    .border(2.dp, accent, CircleShape)
+                    .background(if (underWay) accent else CueCream)
+                    .border(2.dp, if (underWay) CueCream else accent, CircleShape)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                matchup.nextBreakLabel() ?: "Who breaks first?",
+                matchup.breakPillLabel(now) ?: "Who breaks first?",
                 color = if (breaker != null) CueCream else OnSurfaceMuted,
                 fontSize = 14.sp,
                 fontWeight = if (breaker != null) FontWeight.Bold else FontWeight.Medium,
@@ -1614,7 +1768,8 @@ fun MatchupSettingsDialog(
     knownPlayers: List<String>,
     onSave: (List<Team>) -> Unit,
     onDelete: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onArchive: () -> Unit = {}
 ) {
     val drafts = remember {
         mutableStateListOf<TeamDraft>().apply {
@@ -1660,6 +1815,23 @@ fun MatchupSettingsDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (!confirmDelete) {
+                    // Done with a matchup but want to keep its record? Archive it instead.
+                    TextButton(onClick = onArchive) {
+                        Icon(
+                            ArchiveIcon,
+                            contentDescription = null,
+                            tint = ChalkBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Archive matchup", color = ChalkBlue)
+                    }
+                    Text(
+                        "Hides it from the home screen. Its games stay on the leaderboard.",
+                        color = OnSurfaceMuted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)
+                    )
                     TextButton(onClick = { confirmDelete = true }) {
                         Icon(
                             Icons.Default.Delete,

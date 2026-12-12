@@ -1,0 +1,228 @@
+package com.example.pooltracker
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarVisuals
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.ZoneId
+
+/** Material's "archive" box icon (not in the core icon set). */
+val ArchiveIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Archive",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).addPath(
+        pathData = addPathNodes(
+            "M20.54,5.23l-1.39,-1.68C18.88,3.21 18.47,3 18,3H6c-0.47,0 -0.88,0.21 -1.16,0.55L3.46,5.23" +
+                "C3.17,5.57 3,6.02 3,6.5V19c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6.5c0,-0.48 -0.17,-0.93 -0.46,-1.27z" +
+                "M12,17.5L6.5,12H10v-2h4v2h3.5L12,17.5zM5.12,5l0.81,-1h12l0.94,1H5.12z"
+        ),
+        fill = SolidColor(Color.Black)
+    ).build()
+}
+
+/**
+ * The "Ann won" bar after a result: Undo (the snackbar's own action) plus
+ * Rematch, which starts the next rack with the house rule's breaker.
+ * [rematchDescription] is what TalkBack reads for Rematch ("Rematch: start
+ * game 9, Bo breaks"); null hides the button.
+ */
+class ResultSnackbarVisuals(
+    override val message: String,
+    val rematchDescription: String?,
+    val onRematch: () -> Unit
+) : SnackbarVisuals {
+    override val actionLabel: String = "Undo"
+    override val withDismissAction: Boolean = false
+    // Two buttons to choose from: give it a little longer than a plain message.
+    override val duration: SnackbarDuration = SnackbarDuration.Long
+}
+
+@Composable
+fun ResultSnackbar(data: SnackbarData, visuals: ResultSnackbarVisuals) {
+    val buttonColors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
+    val rematch = visuals.rematchDescription
+    Snackbar(
+        modifier = Modifier.padding(12.dp),
+        actionOnNewLine = rematch != null,
+        action = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (rematch != null) {
+                    TextButton(
+                        onClick = {
+                            data.dismiss()
+                            visuals.onRematch()
+                        },
+                        colors = buttonColors,
+                        modifier = Modifier.semantics { contentDescription = rematch }
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
+                        Text("Rematch", fontWeight = FontWeight.Bold)
+                    }
+                }
+                TextButton(onClick = { data.performAction() }, colors = buttonColors) {
+                    Text(visuals.actionLabel)
+                }
+            }
+        }
+    ) {
+        Text(visuals.message)
+    }
+}
+
+/**
+ * The long-press menu on a home card: Rematch with the breaker named ("Rematch ·
+ * Bo breaks"), or the coin flip when nobody can break yet, then History,
+ * settings and Archive.
+ */
+@Composable
+fun MatchupQuickMenu(
+    expanded: Boolean,
+    matchup: Matchup,
+    now: Long,
+    onDismiss: () -> Unit,
+    onRematch: () -> Unit,
+    onFlipCoin: () -> Unit,
+    onHistory: () -> Unit,
+    onSettings: () -> Unit,
+    onArchive: () -> Unit
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (matchup.canRematch) {
+            DropdownMenuItem(
+                text = { Text(matchup.rematchLabel(now), fontWeight = FontWeight.Bold) },
+                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = Brass) },
+                modifier = Modifier.semantics { contentDescription = matchup.rematchDescription(now) },
+                onClick = { onDismiss(); onRematch() }
+            )
+        } else {
+            DropdownMenuItem(
+                text = { Text(if (matchup.isHeadToHead) "Flip a coin to decide who breaks" else "Spin to decide who breaks") },
+                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = Brass) },
+                onClick = { onDismiss(); onFlipCoin() }
+            )
+        }
+        DropdownMenuItem(
+            text = { Text("History (${matchup.history.size})") },
+            leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+            onClick = { onDismiss(); onHistory() }
+        )
+        DropdownMenuItem(
+            text = { Text("Matchup settings") },
+            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
+            onClick = { onDismiss(); onSettings() }
+        )
+        HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
+        DropdownMenuItem(
+            text = { Text("Archive matchup") },
+            leadingIcon = { Icon(ArchiveIcon, contentDescription = null) },
+            onClick = { onDismiss(); onArchive() }
+        )
+    }
+}
+
+/**
+ * The archive: matchups put away from the home screen, most recently played
+ * first, each with its record ("40 games · last played 3 Mar 2026"), History,
+ * and Restore to bring it back.
+ */
+@Composable
+fun ArchiveDialog(
+    matchups: List<Matchup>,
+    zone: ZoneId,
+    onRestore: (Matchup) -> Unit,
+    onHistory: (Matchup) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceVariant,
+        titleContentColor = CueCream,
+        textContentColor = CueCream,
+        title = { Text("Archived matchups", modifier = Modifier.semantics { heading() }) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "Their games still count on the leaderboard. Restore one to play it again.",
+                    color = OnSurfaceMuted,
+                    fontSize = 12.sp
+                )
+                matchups.forEach { m ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = FeltGreenDark)
+                    ) {
+                        Column(modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 2.dp)) {
+                            Column(modifier = Modifier.semantics(mergeDescendants = true) { }) {
+                                Text(m.title(), color = CueCream, fontWeight = FontWeight.Bold)
+                                Text(m.archiveSummary(zone), color = OnSurfaceMuted, fontSize = 12.sp)
+                            }
+                            Row {
+                                Spacer(modifier = Modifier.weight(1f))
+                                TextButton(
+                                    onClick = { onHistory(m) },
+                                    modifier = Modifier.semantics { contentDescription = "History of ${m.title()}" }
+                                ) { Text("History", color = ChalkBlue) }
+                                TextButton(
+                                    onClick = { onRestore(m) },
+                                    modifier = Modifier.semantics { contentDescription = "Restore ${m.title()} to the home screen" }
+                                ) { Text("Restore", color = Brass, fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close", color = Brass, fontWeight = FontWeight.Bold) }
+        }
+    )
+}
