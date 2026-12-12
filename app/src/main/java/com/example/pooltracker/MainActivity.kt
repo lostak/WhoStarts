@@ -477,7 +477,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             onPeriodChange = { historyPeriod = it },
             now = maxOf(clock, System.currentTimeMillis()),
             zone = zone,
-            onChangeWinner = { result, team -> viewModel.changeWinner(matchup.id, result, team) },
+            onFixResult = { result, winner, breaker -> viewModel.fixResult(matchup.id, result, winner, breaker) },
             onDeleteResult = { result -> viewModel.undoResult(matchup.id, result) },
             onDismiss = { historyTarget = null }
         )
@@ -2078,8 +2078,86 @@ fun MomentumLineChart(
 }
 
 /**
- * A matchup's History: score summary, win share, chart, recent form and every
- * game. Chips at the top narrow it all to [period] (this month or this year);
+ * History's "The break" section: how often the breaker wins in these games,
+ * a meter against an even share (50% head-to-head), whether breaking pays off,
+ * and each team's record on its own break and everyone else's. TalkBack reads
+ * the whole section as one summary.
+ */
+@Composable
+fun BreakStatsSection(matchup: Matchup, colors: List<Color>, scope: String?) {
+    val stats = matchup.breakStats()
+    val spoken = matchup.breakStatsDescription(stats, scope)
+    Spacer(modifier = Modifier.height(16.dp))
+    Text(
+        "The break",
+        style = MaterialTheme.typography.labelMedium,
+        color = OnSurfaceMuted,
+        modifier = Modifier.semantics { heading() }
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = spoken }
+    ) {
+        stats.headline()?.let { headline ->
+            Text(headline, color = CueCream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            stats.verdict()?.let { verdict ->
+                Text(verdict, color = Brass, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            // The breaker's win rate, with a tick where an even share would be.
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(OnSurfaceMuted.copy(alpha = 0.2f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(stats.breakerPercent / 100f)
+                        .background(Brass)
+                )
+                Box(
+                    modifier = Modifier
+                        .offset(x = maxWidth * (stats.evenPercent / 100f) - 1.dp)
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(CueCream.copy(alpha = 0.85f))
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            stats.teams.forEach { record ->
+                val line = matchup.breakRecordLabel(record) ?: return@forEach
+                Row(
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(colors.getOrElse(record.team - 1) { Brass })
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(matchup.teamName(record.team), color = CueCream, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(line, color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        stats.coverageNote()?.let { note ->
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(note, color = OnSurfaceMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+/**
+ * A matchup's History: score summary, win share, chart, the break, recent form
+ * and every game. Chips at the top narrow it all to [period] (this month or this year);
  * fixing or deleting a game still works on the full history.
  */
 @Composable
@@ -2089,7 +2167,7 @@ fun HistoryDialog(
     onPeriodChange: (Period) -> Unit,
     now: Long,
     zone: ZoneId,
-    onChangeWinner: (GameResult, Int) -> Unit,
+    onFixResult: (GameResult, Int, Int?) -> Unit,
     onDeleteResult: (GameResult) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -2225,6 +2303,8 @@ fun HistoryDialog(
                         }
                     }
 
+                    BreakStatsSection(matchup = shown, colors = colors, scope = scope)
+
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         "Recent form",
@@ -2272,7 +2352,7 @@ fun HistoryDialog(
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        "Tap a game to fix the winner or delete it.",
+                        "Tap a game to fix the winner or who broke, or delete it.",
                         color = OnSurfaceMuted,
                         fontSize = 11.sp
                     )
@@ -2297,7 +2377,8 @@ fun HistoryDialog(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "${formatter.format(Date(result.timestamp))} — ${matchup.teamName(result.winnerTeam)} won",
+                                "${formatter.format(Date(result.timestamp))} — ${matchup.teamName(result.winnerTeam)} won" +
+                                    (result.breakerTeam?.let { " · ${matchup.teamName(it)} broke" } ?: ""),
                                 fontSize = 13.sp,
                                 color = CueCream,
                                 modifier = Modifier.weight(1f)
@@ -2324,8 +2405,8 @@ fun HistoryDialog(
             matchup = matchup,
             result = result,
             dateText = formatter.format(Date(result.timestamp)),
-            onSave = { team ->
-                onChangeWinner(result, team)
+            onSave = { winner, breaker ->
+                onFixResult(result, winner, breaker)
                 editing = null
             },
             onDelete = {
@@ -2347,12 +2428,13 @@ fun EditResultDialog(
     matchup: Matchup,
     result: GameResult,
     dateText: String,
-    onSave: (Int) -> Unit,
+    onSave: (winner: Int, breaker: Int?) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = matchup.teamColors()
     var selected by remember(result) { mutableStateOf(result.winnerTeam) }
+    var breaker by remember(result) { mutableStateOf(result.breakerTeam) }
     var confirmDelete by remember(result) { mutableStateOf(false) }
     val gameNumber = matchup.gameNumberOf(result) ?: return
 
@@ -2412,7 +2494,54 @@ fun EditResultDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    "Who broke?",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = OnSurfaceMuted,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                // Each team, plus "Not sure" for a game nobody remembers (or played before it was saved).
+                val breakerChoices: List<Int?> = matchup.teams.indices.map { it + 1 } + listOf(null)
+                Column(modifier = Modifier.selectableGroup()) {
+                    breakerChoices.forEach { choice ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .selectable(
+                                    selected = breaker == choice,
+                                    role = Role.RadioButton,
+                                    onClick = { breaker = choice }
+                                )
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = breaker == choice,
+                                onClick = null,
+                                colors = RadioButtonDefaults.colors(selectedColor = Brass, unselectedColor = OnSurfaceMuted)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            if (choice != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(colors[choice - 1])
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(matchup.teamName(choice), color = CueCream, fontSize = 15.sp)
+                            } else {
+                                Text("Not sure", color = OnSurfaceMuted, fontSize = 15.sp)
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
                 HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -2450,7 +2579,10 @@ fun EditResultDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { if (selected == result.winnerTeam) onDismiss() else onSave(selected) },
+                onClick = {
+                    if (selected == result.winnerTeam && breaker == result.breakerTeam) onDismiss()
+                    else onSave(selected, breaker)
+                },
                 enabled = !confirmDelete
             ) { Text("Save", color = if (confirmDelete) OnSurfaceMuted else Brass, fontWeight = FontWeight.Bold) }
         },

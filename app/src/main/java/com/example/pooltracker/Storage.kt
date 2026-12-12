@@ -52,6 +52,7 @@ object Storage {
                 val hObj = JSONObject()
                 hObj.put("timestamp", h.timestamp)
                 hObj.put("winnerTeam", h.winnerTeam)
+                if (h.breakerTeam != null) hObj.put("breakerTeam", h.breakerTeam)
                 historyArr.put(hObj)
             }
             obj.put("history", historyArr)
@@ -98,7 +99,11 @@ object Storage {
                 val winner = hObj.getInt("winnerTeam")
                 // Drop results pointing at a team that no longer exists.
                 if (winner in 1..teams.size) {
-                    history.add(GameResult(hObj.getLong("timestamp"), winner))
+                    // Who broke: missing in older saves, and dropped if it names a team that's gone.
+                    val breaker = if (hObj.has("breakerTeam") && !hObj.isNull("breakerTeam")) {
+                        hObj.optInt("breakerTeam", 0).takeIf { it in 1..teams.size }
+                    } else null
+                    history.add(GameResult(hObj.getLong("timestamp"), winner, breaker))
                 }
             }
 

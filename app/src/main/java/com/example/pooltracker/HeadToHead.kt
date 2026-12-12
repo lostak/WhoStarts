@@ -22,7 +22,9 @@ data class Partnership(val partner: String, val games: Int, val wins: Int) {
  * [recentForm] is their latest games in time order, oldest first (true = won).
  * [currentRun] is how many games in a row they've won (positive) or lost
  * (negative) up to now, 0 before their first game. [timeline] is every game
- * they've played, oldest first, for the card's highlights.
+ * they've played, oldest first, for the card's highlights. [breaks] is how many
+ * games their team broke (where who broke is known) and [breakWins] how many of
+ * those they won; doubles breaks count for both partners, like wins.
  */
 data class PlayerProfile(
     val name: String,
@@ -32,7 +34,9 @@ data class PlayerProfile(
     val partners: List<Partnership>,
     val recentForm: List<Boolean>,
     val currentRun: Int,
-    val timeline: List<Boolean> = recentForm
+    val timeline: List<Boolean> = recentForm,
+    val breaks: Int = 0,
+    val breakWins: Int = 0
 ) {
     val losses: Int get() = games - wins
 }
@@ -48,6 +52,8 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
     var name: String? = null
     var games = 0
     var wins = 0
+    var breaks = 0
+    var breakWins = 0
     class Tally(val name: String) { var games = 0; var wins = 0; var losses = 0 }
     val rivals = LinkedHashMap<String, Tally>()
     val partners = LinkedHashMap<String, Tally>()
@@ -61,6 +67,10 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
         for (r in m.history) {
             val won = r.winnerTeam in mine.teams
             if (won) wins++
+            if (r.breakerTeam != null && r.breakerTeam in mine.teams) {
+                breaks++
+                if (won) breakWins++
+            }
             played += r.timestamp to won
         }
         for ((key, seat) in seats) {
@@ -94,7 +104,9 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
         partners = partners.values.sortedWith(byGamesThenName).map { Partnership(it.name, it.games, it.wins) },
         recentForm = timeline.takeLast(formLength),
         currentRun = if (last == true) runLength else -runLength,
-        timeline = timeline
+        timeline = timeline,
+        breaks = breaks,
+        breakWins = breakWins
     )
 }
 
