@@ -78,10 +78,20 @@ private fun Matchup.leadChange(winner: Int): String? {
 /**
  * The confirmation shown (and read by TalkBack) after a result is saved:
  * "Ann won", or with what made it notable, "Ann won · ends Bo's 4-game run · takes the lead".
+ * During a race it gives the score (see [latestRaceCallout]).
  */
 fun Matchup.resultMessage(): String {
     val winner = history.lastOrNull()?.winnerTeam ?: return "No games recorded yet"
-    return (listOf("${teamName(winner)} won") + latestResultCallouts()).joinToString(" · ")
+    // In a race the score comes first, leaving room for one other callout:
+    // "Ann won · Ann on the hill · 4–2 in the race to 5 · ends Bo's 3-game run",
+    // or for the deciding game, "Ann wins the race to 5 · 5–3 · 3 in a row".
+    val race = latestRaceCallout()
+    val parts = when {
+        race == null -> listOf("${teamName(winner)} won") + latestResultCallouts()
+        race.decided -> listOf(race.text) + latestResultCallouts(max = 1)
+        else -> listOf("${teamName(winner)} won", race.text) + latestResultCallouts(max = 1)
+    }
+    return parts.joinToString(" · ")
 }
 
 /**
@@ -103,6 +113,9 @@ fun homeOrder(matchups: List<Matchup>): List<String> {
  */
 enum class ResultFeel(val pulses: Int) { ORDINARY(1), BIG(2) }
 
-/** The feel for the game just recorded; ordinary when there's nothing to call out. */
+/**
+ * The feel for the game just recorded; ordinary when there's nothing to call out.
+ * Winning a race, or making it hill-hill, is always a big one.
+ */
 fun Matchup.resultFeel(): ResultFeel =
-    if (latestResultCallouts().isNotEmpty()) ResultFeel.BIG else ResultFeel.ORDINARY
+    if (latestResultCallouts().isNotEmpty() || latestRaceIsBig()) ResultFeel.BIG else ResultFeel.ORDINARY

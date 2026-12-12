@@ -113,8 +113,8 @@ fun ResultSnackbar(data: SnackbarData, visuals: ResultSnackbarVisuals) {
 
 /**
  * The long-press menu on a home card: Rematch with the breaker named ("Rematch ·
- * Bo breaks"), or the coin flip when nobody can break yet, then History,
- * settings and Archive.
+ * Bo breaks"), or the coin flip when nobody can break yet, then start or stop a
+ * race, History, settings and Archive.
  */
 @Composable
 fun MatchupQuickMenu(
@@ -123,6 +123,8 @@ fun MatchupQuickMenu(
     now: Long,
     onDismiss: () -> Unit,
     onRematch: () -> Unit,
+    onStartRace: () -> Unit,
+    onStopRace: () -> Unit,
     onFlipCoin: () -> Unit,
     onHistory: () -> Unit,
     onSettings: () -> Unit,
@@ -141,6 +143,22 @@ fun MatchupQuickMenu(
                 text = { Text(if (matchup.isHeadToHead) "Flip a coin to decide who breaks" else "Spin to decide who breaks") },
                 leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = Brass) },
                 onClick = { onDismiss(); onFlipCoin() }
+            )
+        }
+        // Race to N: start one, or stop the one being played.
+        val race = matchup.currentRace()
+        if (race == null) {
+            DropdownMenuItem(
+                text = { Text("Start a race…") },
+                leadingIcon = { Icon(FlagIcon, contentDescription = null, tint = Brass) },
+                onClick = { onDismiss(); onStartRace() }
+            )
+        } else {
+            DropdownMenuItem(
+                text = { Text("Stop race to ${race.target} (${race.scoreLabel()})") },
+                leadingIcon = { Icon(FlagIcon, contentDescription = null, tint = OnSurfaceMuted) },
+                modifier = Modifier.semantics { contentDescription = "Stop race. ${matchup.raceDescription(race)}" },
+                onClick = { onDismiss(); onStopRace() }
             )
         }
         DropdownMenuItem(
