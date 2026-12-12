@@ -118,6 +118,23 @@ fun Matchup.withoutResult(result: GameResult): Matchup {
     return copy(history = newHistory)
 }
 
+/**
+ * A copy of this matchup with an earlier [result] re-credited to [team] (1-based),
+ * keeping its original time. Used to fix a game recorded for the wrong side long
+ * after the Undo bar has gone. Comes back unchanged (the same instance) when the
+ * result isn't in the history, [team] doesn't exist, or it already names [team].
+ */
+fun Matchup.withWinnerChanged(result: GameResult, team: Int): Matchup {
+    val idx = history.lastIndexOf(result)
+    if (idx == -1 || team !in 1..teamCount || result.winnerTeam == team) return this
+    val newHistory = history.toMutableList().apply { this[idx] = result.copy(winnerTeam = team) }
+    return copy(history = newHistory)
+}
+
+/** "Game 7 of 12": where [result] sits in the history, 1-based and oldest first. Null if absent. */
+fun Matchup.gameNumberOf(result: GameResult): Int? =
+    history.lastIndexOf(result).takeIf { it >= 0 }?.plus(1)
+
 /** Status line for a matchup card: "Last winner: X", plus their run once it's two games or more. */
 fun Matchup.lastWinnerLabel(): String {
     val streak = currentStreak() ?: return "No games recorded yet"
