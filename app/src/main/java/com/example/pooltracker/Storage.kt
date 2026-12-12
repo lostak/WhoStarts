@@ -13,6 +13,20 @@ object Storage {
     private const val KEY_MATCHUPS = "matchups_json"
 
     fun save(context: Context, matchups: List<Matchup>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_MATCHUPS, encode(matchups))
+            .apply()
+    }
+
+    fun load(context: Context): MutableList<Matchup> {
+        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_MATCHUPS, null) ?: return mutableListOf()
+        return decode(json)
+    }
+
+    /** The saved JSON for [matchups]. Split out from [save] so it can be unit-tested. */
+    fun encode(matchups: List<Matchup>): String {
         val arr = JSONArray()
         for (m in matchups) {
             val obj = JSONObject()
@@ -30,19 +44,19 @@ object Storage {
             obj.put("history", historyArr)
             if (m.solidsTeam != null) obj.put("solidsTeam", m.solidsTeam)
             obj.put("breakRule", m.breakRule.storageKey)
-            if (m.firstBreaker != null) obj.put("firstBreaker", m.firstBreaker)
+            // Only while that team is still in the matchup.
+            if (m.firstBreaker != null) obj.put("firstBreakerTeamId", m.firstBreakerId)
             arr.put(obj)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_MATCHUPS, arr.toString())
-            .apply()
+        return arr.toString()
     }
 
-    fun load(context: Context): MutableList<Matchup> {
-        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_MATCHUPS, null) ?: return mutableListOf()
-
+    /**
+     * Matchups from saved JSON, including older saves: teams saved before they had
+     * ids get [legacyTeamId]s, and a coin toss saved by position ("firstBreaker": 2)
+     * is moved onto that team's id.
+     */
+    fun decode(json: String): MutableList<Matchup> {
         val result = mutableListOf<Matchup>()
         val arr = JSONArray(json)
         for (i in 0 until arr.length()) {
@@ -55,10 +69,10 @@ object Storage {
             val teams = mutableListOf<Team>()
             val teamsArr = obj.optJSONArray("teams")
             if (teamsArr != null) {
-                for (j in 0 until teamsArr.length()) teams.add(parseTeam(teamsArr.get(j)))
+                for (j in 0 until teamsArr.length()) teams.add(parseTeam(teamsArr.get(j), legacyTeamId(id, j + 1)))
             } else {
-                if (obj.has("teamA")) teams.add(parseTeam(obj.get("teamA")))
-                if (obj.has("teamB")) teams.add(parseTeam(obj.get("teamB")))
+                if (obj.has("teamA")) teams.add(parseTeam(obj.get("teamA"), legacyTeamId(id, 1)))
+                if (obj.has("teamB")) teams.add(parseTeam(obj.get("teamB"), legacyTeamId(id, teams.size + 1)))
             }
             if (teams.size < 2) continue
 
@@ -78,9 +92,11 @@ object Storage {
             } else null
 
             val breakRule = BreakRule.fromStorage(obj.optString("breakRule", ""))
-            val firstBreaker = if (obj.has("firstBreaker") && !obj.isNull("firstBreaker")) {
-                obj.getInt("firstBreaker").takeIf { it in 1..teams.size }
-            } else null
+            val firstBreakerId = firstBreakerTeamId(
+                teams = teams,
+                savedId = if (obj.has("firstBreakerTeamId") && !obj.isNull("firstBreakerTeamId")) obj.getString("firstBreakerTeamId") else null,
+                legacyPosition = if (obj.has("firstBreaker") && !obj.isNull("firstBreaker")) obj.optInt("firstBreaker", 0) else null
+            )
 
             result.add(
                 Matchup(
@@ -89,31 +105,49 @@ object Storage {
                     history = history,
                     solidsTeam = solidsTeam,
                     breakRule = breakRule,
-                    firstBreaker = firstBreaker
+                    firstBreakerId = firstBreakerId
                 )
             )
         }
         return result
     }
 
+    /**
+     * The id given to a team saved before teams had ids: fixed by matchup and
+     * position, so loading the same old save twice gives the same ids. It is
+     * written back with the team on the next save and never changes after that.
+     */
+    fun legacyTeamId(matchupId: String, position: Int): String = "$matchupId/team$position"
+
+    /**
+     * Who won the toss, as a team id: the saved id if that team is still there,
+     * otherwise an older save's 1-based [legacyPosition] turned into that team's id.
+     */
+    fun firstBreakerTeamId(teams: List<Team>, savedId: String?, legacyPosition: Int?): String? {
+        if (savedId != null) return savedId.takeIf { id -> teams.any { it.id == id } }
+        return legacyPosition?.let { teams.getOrNull(it - 1)?.id }
+    }
+
     private fun teamToJson(team: Team): JSONObject {
         val obj = JSONObject()
+        obj.put("id", team.id)
         if (team.name != null) obj.put("name", team.name)
         obj.put("players", JSONArray(team.players))
         if (team.colorArgb != null) obj.put("colorArgb", team.colorArgb)
         return obj
     }
 
-    private fun parseTeam(raw: Any): Team {
+    private fun parseTeam(raw: Any, fallbackId: String): Team {
         return when (raw) {
             is JSONObject -> {
                 val name = if (raw.has("name") && !raw.isNull("name")) raw.getString("name") else null
                 val players = raw.optJSONArray("players")?.toStringList() ?: emptyList()
                 val colorArgb = if (raw.has("colorArgb") && !raw.isNull("colorArgb")) raw.getInt("colorArgb") else null
-                Team(name = name, players = players, colorArgb = colorArgb)
+                val id = if (raw.has("id") && !raw.isNull("id")) raw.getString("id").ifBlank { fallbackId } else fallbackId
+                Team(name = name, players = players, colorArgb = colorArgb, id = id)
             }
-            is JSONArray -> Team(name = null, players = raw.toStringList())
-            else -> Team()
+            is JSONArray -> Team(name = null, players = raw.toStringList(), id = fallbackId)
+            else -> Team(id = fallbackId)
         }
     }
 

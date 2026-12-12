@@ -95,6 +95,7 @@ import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -154,6 +155,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var leaderboardForSession by remember { mutableStateOf(false) }
     // All time, this month or this year; kept while the app is open.
     var leaderboardPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
+    // The same choice for History, shared by every matchup's History screen.
+    var historyPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -308,9 +311,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         },
                         onHistoryClick = { historyTarget = matchup },
                         onDelete = { viewModel.removeMatchup(matchup) },
-                        onUpdateTeams = { teams, solidsTeam ->
-                            viewModel.updateTeams(matchup.id, teams, solidsTeam)
-                        },
+                        onUpdateTeams = { teams -> viewModel.updateTeams(matchup.id, teams) },
+                        onSetSolids = { solids -> viewModel.setSolids(matchup.id, solids) },
                         onSetBreakRule = { rule -> viewModel.setBreakRule(matchup.id, rule) },
                         onFirstBreaker = { team -> viewModel.setFirstBreaker(matchup.id, team) }
                     )
@@ -337,6 +339,10 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     liveHistoryTarget?.let { matchup ->
         HistoryDialog(
             matchup = matchup,
+            period = historyPeriod,
+            onPeriodChange = { historyPeriod = it },
+            now = maxOf(clock, System.currentTimeMillis()),
+            zone = zone,
             onChangeWinner = { result, team -> viewModel.changeWinner(matchup.id, result, team) },
             onDeleteResult = { result -> viewModel.undoResult(matchup.id, result) },
             onDismiss = { historyTarget = null }
@@ -406,7 +412,8 @@ fun MatchupRow(
     onToggle: (Int) -> Unit,
     onHistoryClick: () -> Unit,
     onDelete: () -> Unit,
-    onUpdateTeams: (List<Team>, Int?) -> Unit,
+    onUpdateTeams: (List<Team>) -> Unit,
+    onSetSolids: (Int?) -> Unit = {},
     onSetBreakRule: (BreakRule) -> Unit = {},
     onFirstBreaker: (Int) -> Unit = {}
 ) {
@@ -483,7 +490,7 @@ fun MatchupRow(
                             solidsTeam = matchup.solidsTeam,
                             colorA = colors[0],
                             colorB = colors[1],
-                            onAssign = { newSolids -> onUpdateTeams(matchup.teams, newSolids) }
+                            onAssign = onSetSolids
                         )
                     }
 
@@ -616,8 +623,8 @@ fun MatchupRow(
         MatchupSettingsDialog(
             matchup = matchup,
             knownPlayers = knownPlayers,
-            onSave = { teams, solidsTeam ->
-                onUpdateTeams(teams, solidsTeam)
+            onSave = { teams ->
+                onUpdateTeams(teams)
                 showSettings = false
             },
             onDelete = {
@@ -1408,11 +1415,15 @@ fun ColorPickerRow(selected: Color, onSelect: (Color) -> Unit) {
     }
 }
 
-/** Editable working copy of a team while a dialog is open. */
+/**
+ * Editable working copy of a team while a dialog is open. [teamId] carries an
+ * existing team's id through the edit, so its results and coin toss stay with it.
+ */
 class TeamDraft(
     initialName: String = "",
     initialPlayers: List<String> = emptyList(),
-    initialColor: Color
+    initialColor: Color,
+    private val teamId: String = UUID.randomUUID().toString()
 ) {
     var name by mutableStateOf(initialName)
     var color by mutableStateOf(initialColor)
@@ -1421,7 +1432,8 @@ class TeamDraft(
     fun toTeam(): Team = Team(
         name = name.trim().ifBlank { null },
         players = players.map { it.trim() }.filter { it.isNotEmpty() },
-        colorArgb = color.toArgb()
+        colorArgb = color.toArgb(),
+        id = teamId
     )
 
     val isValid: Boolean
@@ -1558,14 +1570,21 @@ fun AddMatchupDialog(
 fun MatchupSettingsDialog(
     matchup: Matchup,
     knownPlayers: List<String>,
-    onSave: (List<Team>, Int?) -> Unit,
+    onSave: (List<Team>) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val drafts = remember {
         mutableStateListOf<TeamDraft>().apply {
             matchup.teams.forEachIndexed { i, t ->
-                add(TeamDraft(initialName = t.name ?: "", initialPlayers = t.players, initialColor = t.color(defaultTeamColor(i))))
+                add(
+                    TeamDraft(
+                        initialName = t.name ?: "",
+                        initialPlayers = t.players,
+                        initialColor = t.color(defaultTeamColor(i)),
+                        teamId = t.id
+                    )
+                )
             }
         }
     }
@@ -1633,9 +1652,8 @@ fun MatchupSettingsDialog(
             TextButton(
                 onClick = {
                     if (drafts.size >= 2 && drafts.all { it.isValid }) {
-                        // Keep the ball assignment only if this is still head-to-head.
-                        val solids = if (drafts.size == 2) matchup.solidsTeam else null
-                        onSave(drafts.map { it.toTeam() }, solids)
+                        // Results, solids and the coin toss follow each team by id.
+                        onSave(drafts.map { it.toTeam() })
                     }
                 }
             ) { Text("Save", color = Brass, fontWeight = FontWeight.Bold) }
@@ -1845,9 +1863,18 @@ fun MomentumLineChart(
     }
 }
 
+/**
+ * A matchup's History: score summary, win share, chart, recent form and every
+ * game. Chips at the top narrow it all to [period] (this month or this year);
+ * fixing or deleting a game still works on the full history.
+ */
 @Composable
 fun HistoryDialog(
     matchup: Matchup,
+    period: Period,
+    onPeriodChange: (Period) -> Unit,
+    now: Long,
+    zone: ZoneId,
     onChangeWinner: (GameResult, Int) -> Unit,
     onDeleteResult: (GameResult) -> Unit,
     onDismiss: () -> Unit
@@ -1855,24 +1882,44 @@ fun HistoryDialog(
     val formatter = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
     var editing by remember { mutableStateOf<GameResult?>(null) }
     val colors = matchup.teamColors()
-    val wins = (1..matchup.teamCount).map { matchup.winsFor(it) }
-    val percents = matchup.winPercentages()
-    val bestStreaks = (1..matchup.teamCount).map { matchup.longestStreakFor(it) }
+    // Everything below is built from the games in the chosen period.
+    val shown = matchup.inPeriod(period, now, zone)
+    val scope = period.scopeOrNull(now, zone)
+    val wins = (1..shown.teamCount).map { shown.winsFor(it) }
+    val percents = shown.winPercentages()
+    val bestStreaks = (1..shown.teamCount).map { shown.longestStreakFor(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
-        title = { Text(matchup.teams.joinToString(" vs ") { it.displayName() }, fontSize = 17.sp) },
+        title = {
+            Column {
+                Text(matchup.teams.joinToString(" vs ") { it.displayName() }, fontSize = 17.sp)
+                if (matchup.history.isNotEmpty()) {
+                    // Announced when a chip changes the period: "December 2026 · 5 of 40 games".
+                    Text(
+                        matchup.historyScopeLabel(period, now, zone),
+                        color = OnSurfaceMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+            }
+        },
         text = {
             Column(
                 modifier = Modifier
                     .heightIn(max = 470.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                if (matchup.history.isEmpty()) {
-                    Text("No games recorded yet.", color = OnSurfaceMuted)
+                if (matchup.history.isNotEmpty()) {
+                    PeriodChips(selected = period, onSelect = onPeriodChange)
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+                if (shown.history.isEmpty()) {
+                    Text(matchup.historyEmptyMessage(period, now, zone), color = OnSurfaceMuted)
                 } else {
                     // Per-team score summary.
                     matchup.teams.forEachIndexed { i, team ->
@@ -1911,7 +1958,7 @@ fun HistoryDialog(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // Weighted win-share bar.
-                    val winShareText = matchup.winShareDescription()
+                    val winShareText = shown.winShareDescription(scope)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1929,7 +1976,7 @@ fun HistoryDialog(
                         }
                     }
 
-                    if (matchup.history.size >= 2) {
+                    if (shown.history.size >= 2) {
                         Spacer(modifier = Modifier.height(18.dp))
                         Text(
                             if (matchup.isHeadToHead) "Momentum" else "Cumulative wins",
@@ -1940,10 +1987,10 @@ fun HistoryDialog(
                         Spacer(modifier = Modifier.height(6.dp))
                         // The charts are pure drawing, so give TalkBack a spoken summary of each.
                         if (matchup.isHeadToHead) {
-                            val momentumText = matchup.momentumDescription()
+                            val momentumText = shown.momentumDescription(scope)
                             MomentumLineChart(
-                                history = matchup.history,
-                                diffs = matchup.momentum(),
+                                history = shown.history,
+                                diffs = shown.momentum(),
                                 colorA = colors[0],
                                 colorB = colors[1],
                                 modifier = Modifier
@@ -1952,9 +1999,9 @@ fun HistoryDialog(
                                     .clearAndSetSemantics { contentDescription = momentumText }
                             )
                         } else {
-                            val cumulativeText = matchup.cumulativeWinsDescription()
+                            val cumulativeText = shown.cumulativeWinsDescription(scope)
                             CumulativeWinsChart(
-                                series = matchup.cumulativeWins(),
+                                series = shown.cumulativeWins(),
                                 colors = colors,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1974,7 +2021,7 @@ fun HistoryDialog(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     // TalkBack reads the whole strip as one sentence instead of a run of bare letters.
-                    val formText = matchup.recentFormDescription(12)
+                    val formText = shown.recentFormDescription(12, scope)
                     val badges = matchup.formBadges()
                     Row(
                         modifier = Modifier
@@ -1983,7 +2030,7 @@ fun HistoryDialog(
                             .clearAndSetSemantics { contentDescription = formText },
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        matchup.history.takeLast(12).forEach { result ->
+                        shown.history.takeLast(12).forEach { result ->
                             val c = colors.getOrElse(result.winnerTeam - 1) { Brass }
                             val initial = badges.getOrElse(result.winnerTeam - 1) { "?" }
                             Box(
@@ -2017,7 +2064,7 @@ fun HistoryDialog(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
 
-                    matchup.history.reversed().forEach { result ->
+                    shown.history.reversed().forEach { result ->
                         val c = colors.getOrElse(result.winnerTeam - 1) { Brass }
                         Row(
                             modifier = Modifier

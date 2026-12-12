@@ -6,12 +6,12 @@ A simple Android app to track who won the last game of pool.
 - Scrollable list of matchups (e.g. "Alice vs Bob" or "Alice & Carl vs Bob & Dana")
 - Add a new matchup by entering comma-separated player names for each team
 - A switch on each matchup row marks who won the last game
-- Tap "History" on a matchup to see every past result and the overall win count
+- Tap "History" on a matchup to see every past result and the overall win count. Chips at the top switch History between **All time**, **This month** and **This year** ("December 2026 · 5 of 40 games"): the win counts, win share, best streaks, chart, Recent form and Full history all follow, and TalkBack names the period ("Win share in December 2026: Ann 40%, Bo 60%"). A month with no games says so and points back to All time
 - Mis-tapped a result? Hit **Undo** on the "X won" bar that pops up right after saving
 - **Result callouts**: that bar also says when a game was a big one: "Bo won · ends Ann's 4-game run", "Ann won · takes the lead · 3 in a row", "Ann won · draws level from 3 down", "Bo won · 50 games played · 25th win". Swapping the lead every other game stays quiet, and TalkBack announces the bar
 - The home screen opens with the matchups you played most recently at the top, and a brand-new matchup goes straight to the top. The order is set when the app opens (or you add or remove a matchup), so cards don't jump around mid-game
 - First run: the empty home screen has an "Add your first matchup" button
-- **Who breaks next**: every card shows "Bo breaks next" in Bo's colour, under the table's house rule. Tap the rule beside it to pick **Winner breaks**, **Loser breaks** (head-to-head) or **Take turns**. The coin flip (or wheel) before the first game is remembered, so the card says "Ann breaks first", and taking turns counts on from whoever won the toss. Under loser breaks or taking turns, the "X won" bar adds who breaks next ("Bo won · Ann breaks next"). TalkBack reads the pill as "Next break: Ann. House rule: loser breaks"
+- **Who breaks next**: every card shows "Bo breaks next" in Bo's colour, under the table's house rule. Tap the rule beside it to pick **Winner breaks**, **Loser breaks** (head-to-head) or **Take turns**. The coin flip (or wheel) before the first game is remembered, so the card says "Ann breaks first", and taking turns counts on from whoever won the toss. The toss stays with that team even if you remove another team in settings. Under loser breaks or taking turns, the "X won" bar adds who breaks next ("Bo won · Ann breaks next"). TalkBack reads the pill as "Next break: Ann. House rule: loser breaks"
 - Each card shows the current winning streak ("3 in a row"), and History shows every team's best streak and win share (percentages always add up to 100)
 - Screen-reader friendly History: TalkBack reads "Recent form" as one sentence ("Last 5 games, oldest first: Ann, Bo 3 times, Ann") and announces the win-share bar; teams that start with the same letter get two-letter badges ("Al" / "Ad") so recent form never relies on colour alone
 - The History charts speak too: TalkBack reads the Momentum chart as "Ann ahead by 2. Biggest leads: Ann by 3 at game 5, Bo by 1 at game 1" and the Cumulative wins chart as "Ann 5, Bo 2, Cy 2. Ann has led since game 6"; section titles are headings so you can jump between them
@@ -49,9 +49,9 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 - `HeadToHead.kt` — a player's card: record against each opponent and partner, recent form and current run.
 - `Callouts.kt` — what the "X won" bar adds after a result (runs, lead changes, round numbers) and the home-screen order.
 - `Breaks.kt` — the house break rule (winner breaks, loser breaks, take turns) and who breaks next.
-- `Periods.kt` — the leaderboard's All time / This month / This year filter.
+- `Periods.kt` — the All time / This month / This year filter for the leaderboard and each matchup's History.
 - `Session.kt` — finds tonight's session (games with no break over 3 hours) and its headline and standings.
-- `Storage.kt` — saves/loads matchups as JSON in SharedPreferences.
+- `Storage.kt` — saves/loads matchups as JSON in SharedPreferences. Each team has a stable id, so removing a team in settings keeps every other team's results and the coin toss with the right team (older saves are given ids on load).
 - `PoolViewModel.kt` — holds app state and talks to `Storage`.
 
 ## Extending it later

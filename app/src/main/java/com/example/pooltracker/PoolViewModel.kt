@@ -36,21 +36,26 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Update a matchup's teams (names, players, colors) and ball assignment.
-     * History is kept, but results referring to teams that were removed are
-     * dropped so win counts stay consistent with the new roster.
+     * Update a matchup's teams (names, players, colors, added or removed teams).
+     * History, solids and the coin-toss winner follow each team by its id (see
+     * [withTeams]), so a removed team's results go with it and nobody else's
+     * wins or toss get re-credited to the wrong side.
      */
-    fun updateTeams(matchupId: String, teams: List<Team>, solidsTeam: Int?) {
+    fun updateTeams(matchupId: String, teams: List<Team>) {
         val idx = matchups.indexOfFirst { it.id == matchupId }
         if (idx == -1 || teams.size < 2) return
+        matchups[idx] = matchups[idx].withTeams(teams)
+        persist()
+    }
+
+    /** Which team is on solids (1-based), or null to clear it. Head-to-head only. */
+    fun setSolids(matchupId: String, solidsTeam: Int?) {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1) return
         val current = matchups[idx]
-        val prunedHistory = current.history.filter { it.winnerTeam in 1..teams.size }.toMutableList()
-        matchups[idx] = current.copy(
-            teams = teams,
-            history = prunedHistory,
-            solidsTeam = solidsTeam?.takeIf { teams.size == 2 && it in 1..2 },
-            firstBreaker = current.firstBreaker?.takeIf { it in 1..teams.size }
-        )
+        val solids = solidsTeam?.takeIf { current.isHeadToHead && it in 1..2 }
+        if (current.solidsTeam == solids) return
+        matchups[idx] = current.copy(solidsTeam = solids)
         persist()
     }
 
@@ -81,11 +86,13 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         persist()
     }
 
-    /** Remember who won the toss for the first break ([team] is 1-based). */
+    /** Remember who won the toss for the first break ([team] is 1-based; saved by team id). */
     fun setFirstBreaker(matchupId: String, team: Int) {
         val idx = matchups.indexOfFirst { it.id == matchupId }
-        if (idx == -1 || team !in 1..matchups[idx].teamCount || matchups[idx].firstBreaker == team) return
-        matchups[idx] = matchups[idx].copy(firstBreaker = team)
+        if (idx == -1) return
+        val updated = matchups[idx].withFirstBreaker(team)
+        if (updated === matchups[idx]) return
+        matchups[idx] = updated
         persist()
     }
 

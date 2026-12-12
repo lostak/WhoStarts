@@ -86,3 +86,57 @@ fun periodScopeLabel(
 fun Period.emptyMessage(now: Long, zone: ZoneId, locale: Locale = Locale.getDefault()): String =
     if (this == Period.ALL_TIME) "No games recorded yet. Record a few results and see who's on top."
     else "No games in ${title(now, zone, locale)} yet. Switch to All time to see every result."
+
+/** The period's name for spoken summaries ("December 2026", "2026"), or null for all time. */
+fun Period.scopeOrNull(now: Long, zone: ZoneId, locale: Locale = Locale.getDefault()): String? =
+    if (this == Period.ALL_TIME) null else title(now, zone, locale)
+
+/**
+ * This matchup with only the games played in [period], for its History screen:
+ * every stat, chart and list there is built from the copy. All time hands back
+ * the matchup itself. The results are the same objects, so a game picked from
+ * the trimmed list can still be fixed or deleted in the full history.
+ */
+fun Matchup.inPeriod(period: Period, now: Long, zone: ZoneId): Matchup {
+    val start = period.start(now, zone) ?: return this
+    return copy(history = history.filter { it.timestamp >= start }.toMutableList())
+}
+
+private fun gameCount(n: Int) = if (n == 1) "1 game" else "$n games"
+
+/**
+ * The line under a matchup's History title: "All time · 40 games", or for a
+ * month or year "December 2026 · 5 of 40 games" ("· no games yet" when none).
+ */
+fun Matchup.historyScopeLabel(
+    period: Period,
+    now: Long,
+    zone: ZoneId,
+    locale: Locale = Locale.getDefault()
+): String {
+    val total = history.size
+    if (period == Period.ALL_TIME) return "All time · ${gameCount(total)}"
+    val shown = inPeriod(period, now, zone).history.size
+    val count = when (shown) {
+        0 -> "no games yet"
+        total -> gameCount(total)
+        else -> "$shown of ${gameCount(total)}"
+    }
+    return "${period.title(now, zone, locale)} · $count"
+}
+
+/**
+ * What History says when the chosen period has no games: "No games in December
+ * 2026 yet. Switch to All time to see all 40 games."
+ */
+fun Matchup.historyEmptyMessage(
+    period: Period,
+    now: Long,
+    zone: ZoneId,
+    locale: Locale = Locale.getDefault()
+): String {
+    val total = history.size
+    if (period == Period.ALL_TIME || total == 0) return "No games recorded yet."
+    val rest = if (total == 1) "the 1 earlier game" else "all $total games"
+    return "No games in ${period.title(now, zone, locale)} yet. Switch to All time to see $rest."
+}
