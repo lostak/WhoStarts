@@ -8,6 +8,9 @@ A simple Android app to track who won the last game of pool.
 - A switch on each matchup row marks who won the last game
 - Tap "History" on a matchup to see every past result and the overall win count
 - Mis-tapped a result? Hit **Undo** on the "X won" bar that pops up right after saving
+- **Result callouts**: that bar also says when a game was a big one: "Bo won · ends Ann's 4-game run", "Ann won · takes the lead · 3 in a row", "Ann won · draws level from 3 down", "Bo won · 50 games played · 25th win". Swapping the lead every other game stays quiet, and TalkBack announces the bar
+- The home screen opens with the matchups you played most recently at the top, and a brand-new matchup goes straight to the top. The order is set when the app opens (or you add or remove a matchup), so cards don't jump around mid-game
+- First run: the empty home screen has an "Add your first matchup" button
 - Each card shows the current winning streak ("3 in a row"), and History shows every team's best streak and win share (percentages always add up to 100)
 - Screen-reader friendly History: TalkBack reads "Recent form" as one sentence ("Last 5 games, oldest first: Ann, Bo 3 times, Ann") and announces the win-share bar; teams that start with the same letter get two-letter badges ("Al" / "Ad") so recent form never relies on colour alone
 - The History charts speak too: TalkBack reads the Momentum chart as "Ann ahead by 2. Biggest leads: Ann by 3 at game 5, Bo by 1 at game 1" and the Cumulative wins chart as "Ann 5, Bo 2, Cy 2. Ann has led since game 6"; section titles are headings so you can jump between them
@@ -43,6 +46,7 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 - `Models.kt` — `Matchup`, `Team` and `GameResult` data classes, plus the plain-Kotlin stats (streaks, win percentages, undo, fixing a past result) covered by the JVM unit tests in `app/src/test`.
 - `Leaderboard.kt` — the cross-matchup player standings and their labels, also unit-tested.
 - `HeadToHead.kt` — a player's card: record against each opponent and partner, recent form and current run.
+- `Callouts.kt` — what the "X won" bar adds after a result (runs, lead changes, round numbers) and the home-screen order.
 - `Session.kt` — finds tonight's session (games with no break over 3 hours) and its headline and standings.
 - `Storage.kt` — saves/loads matchups as JSON in SharedPreferences.
 - `PoolViewModel.kt` — holds app state and talks to `Storage`.
