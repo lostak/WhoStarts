@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -85,6 +87,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.math.PI
@@ -142,8 +145,21 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showAddDialog by remember { mutableStateOf(false) }
     var historyTarget by remember { mutableStateOf<Matchup?>(null) }
     var showLeaderboard by remember { mutableStateOf(false) }
+    // Whether the leaderboard was opened from the session card (this sitting only).
+    var leaderboardForSession by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    // Tick once a minute so the session card disappears once the night is over.
+    var clock by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            clock = System.currentTimeMillis()
+        }
+    }
+    val zone = remember { ZoneId.systemDefault() }
+    val session = currentSession(viewModel.matchups, maxOf(clock, System.currentTimeMillis()))
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -161,7 +177,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     var menuOpen by remember { mutableStateOf(false) }
                     val uriHandler = LocalUriHandler.current
                     if (viewModel.matchups.isNotEmpty()) {
-                        IconButton(onClick = { showLeaderboard = true }) {
+                        IconButton(onClick = { leaderboardForSession = false; showLeaderboard = true }) {
                             Icon(Icons.Default.Star, contentDescription = "Player leaderboard", tint = CueCream)
                         }
                     }
@@ -173,6 +189,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             text = { Text("Player leaderboard") },
                             onClick = {
                                 menuOpen = false
+                                leaderboardForSession = false
                                 showLeaderboard = true
                             }
                         )
@@ -223,6 +240,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (session != null) {
+                    item(key = "session") {
+                        SessionCard(
+                            session = session,
+                            zone = zone,
+                            onOpen = { leaderboardForSession = true; showLeaderboard = true }
+                        )
+                    }
+                }
                 items(viewModel.matchups, key = { it.id }) { matchup ->
                     MatchupRow(
                         matchup = matchup,
@@ -282,11 +308,24 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     }
 
     if (showLeaderboard) {
-        LeaderboardDialog(
-            standings = viewModel.standings,
-            matchupCount = viewModel.matchups.size,
-            onDismiss = { showLeaderboard = false }
-        )
+        // If the session goes stale while its leaderboard is open, fall back to all time.
+        val sessionScope = session?.takeIf { leaderboardForSession }
+        if (sessionScope != null) {
+            LeaderboardDialog(
+                scopeLabel = sessionScope.subtitle(zone),
+                standings = sessionScope.standings,
+                matchups = sessionScope.matchups,
+                onDismiss = { showLeaderboard = false }
+            )
+        } else {
+            val count = viewModel.matchups.size
+            LeaderboardDialog(
+                scopeLabel = if (count == 1) "Across 1 matchup" else "Across all $count matchups",
+                standings = viewModel.standings,
+                matchups = viewModel.matchups,
+                onDismiss = { showLeaderboard = false }
+            )
+        }
     }
 }
 
@@ -2023,15 +2062,20 @@ private fun medalColor(rank: Int?): Color? = when (rank) {
     else -> null
 }
 
-/** Every player's record across all matchups, most wins first. */
+/**
+ * Every player's record in [matchups], most wins first: all time, or just this
+ * session's games. Tap a player for their head-to-head card.
+ */
 @Composable
 fun LeaderboardDialog(
+    scopeLabel: String,
     standings: List<PlayerStanding>,
-    matchupCount: Int,
+    matchups: List<Matchup>,
     onDismiss: () -> Unit
 ) {
     val ranks = leaderboardRanks(standings)
     val anyGames = standings.any { it.games > 0 }
+    var profileOf by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2041,11 +2085,7 @@ fun LeaderboardDialog(
         title = {
             Column {
                 Text("Player leaderboard", fontSize = 18.sp)
-                Text(
-                    if (matchupCount == 1) "Across 1 matchup" else "Across all $matchupCount matchups",
-                    color = OnSurfaceMuted,
-                    fontSize = 13.sp
-                )
+                Text(scopeLabel, color = OnSurfaceMuted, fontSize = 13.sp)
             }
         },
         text = {
@@ -2059,9 +2099,17 @@ fun LeaderboardDialog(
                     modifier = Modifier
                         .heightIn(max = 460.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    standings.forEachIndexed { i, s -> LeaderboardRow(standing = s, rank = ranks[i]) }
+                    Text(
+                        "Tap a player for head-to-head records",
+                        color = OnSurfaceMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                    standings.forEachIndexed { i, s ->
+                        LeaderboardRow(standing = s, rank = ranks[i], onSelect = { profileOf = s.name })
+                    }
                 }
             }
         },
@@ -2069,16 +2117,28 @@ fun LeaderboardDialog(
             TextButton(onClick = onDismiss) { Text("Close", color = Brass, fontWeight = FontWeight.Bold) }
         }
     )
+
+    profileOf?.let { name -> playerProfile(matchups, name) }?.let { profile ->
+        PlayerProfileDialog(profile = profile, scopeLabel = scopeLabel, onDismiss = { profileOf = null })
+    }
 }
 
 @Composable
-fun LeaderboardRow(standing: PlayerStanding, rank: Int?) {
+fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
     val spoken = standing.spokenSummary(rank)
     val medal = medalColor(rank)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = spoken },
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onSelect)
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                role = Role.Button
+                onClick(label = "show head-to-head") { onSelect(); true }
+            }
+            .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -2135,5 +2195,246 @@ fun LeaderboardRow(standing: PlayerStanding, rank: Int?) {
                 }
             }
         }
+        Spacer(modifier = Modifier.width(6.dp))
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = OnSurfaceMuted.copy(alpha = 0.7f),
+            modifier = Modifier.size(20.dp)
+        )
     }
+}
+
+private val WinGreen = Color(0xFF2E7042)
+private val LossRed = Color(0xFFE07A5F)
+
+/**
+ * The "tonight" card at the top of the home screen: how many games this sitting,
+ * who's leading, and everyone's won–lost. Tapping it opens the leaderboard for
+ * just these games.
+ */
+@Composable
+fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
+    val spoken = session.spokenSummary(zone)
+    val topWins = session.standings.maxOfOrNull { it.wins } ?: 0
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onOpen)
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                role = Role.Button
+                onClick(label = "open this session's leaderboard") { onOpen(); true }
+            },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = FeltGreenDark),
+        border = BorderStroke(1.dp, Brass.copy(alpha = 0.35f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    session.title(zone).uppercase(),
+                    color = Brass,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+                Text(
+                    "  ·  " + if (session.games == 1) "1 game" else "${session.games} games",
+                    color = OnSurfaceMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text("Standings", color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = BrassLight,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(session.headline(), color = CueCream, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                session.standings.forEach { s ->
+                    val leading = s.wins == topWins && topWins > 0
+                    Text(
+                        s.sessionChip(),
+                        color = if (leading) Color(0xFF241A00) else CueCream,
+                        fontSize = 13.sp,
+                        fontWeight = if (leading) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (leading) Brass else SurfaceVariant)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A small section heading inside a dialog, marked as a heading for TalkBack. */
+@Composable
+private fun DialogSectionHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = OnSurfaceMuted,
+        modifier = Modifier
+            .padding(top = 14.dp, bottom = 6.dp)
+            .semantics { heading() }
+    )
+}
+
+/**
+ * One line of a player card: a name, a won–lost record, and a bar split into
+ * wins (green), losses (red) and, in three-ways, games someone else won (grey).
+ */
+@Composable
+private fun RecordRow(name: String, record: String, wins: Int, losses: Int, others: Int, spoken: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .clearAndSetSemantics { contentDescription = spoken }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name,
+                color = CueCream,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Text(record, color = OnSurfaceMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(OnSurfaceMuted.copy(alpha = 0.18f))
+        ) {
+            listOf(wins to WinGreen, losses to LossRed, others to OnSurfaceMuted.copy(alpha = 0.45f))
+                .filter { it.first > 0 }
+                .forEach { (n, c) -> Box(modifier = Modifier.weight(n.toFloat()).fillMaxHeight().background(c)) }
+        }
+    }
+}
+
+/**
+ * A player's card, opened from the leaderboard: their current run, recent form,
+ * record against each opponent, and how they do with each partner.
+ */
+@Composable
+fun PlayerProfileDialog(profile: PlayerProfile, scopeLabel: String, onDismiss: () -> Unit) {
+    val rivals = profile.rivals.filter { it.games > 0 }
+    val partners = profile.partners.filter { it.games > 0 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceVariant,
+        titleContentColor = CueCream,
+        textContentColor = CueCream,
+        title = {
+            Column {
+                Text(profile.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                val pct = if (profile.games == 0) 0 else Math.round(profile.wins * 100.0 / profile.games).toInt()
+                Text(
+                    if (profile.games == 0) scopeLabel
+                    else "${profile.wins}–${profile.losses} · $pct% · $scopeLabel",
+                    color = OnSurfaceMuted,
+                    fontSize = 13.sp
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (profile.games == 0) {
+                    Text("No games recorded yet.", color = OnSurfaceMuted)
+                } else {
+                    profile.runLabel()?.let { run ->
+                        Text(
+                            run,
+                            color = if (profile.currentRun > 0) Brass else OnSurfaceMuted,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                    }
+
+                    DialogSectionHeading("Recent form")
+                    val formText = profile.recentFormDescription()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .clearAndSetSemantics { contentDescription = formText },
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        profile.recentForm.forEach { won ->
+                            // Letters as well as colour, so W and L don't rely on colour alone.
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(if (won) WinGreen else Color.Transparent)
+                                    .border(1.5.dp, if (won) WinGreen else LossRed, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    if (won) "W" else "L",
+                                    color = if (won) CueCream else LossRed,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    if (rivals.isNotEmpty()) {
+                        DialogSectionHeading("Head-to-head")
+                        rivals.forEach { r ->
+                            RecordRow(
+                                name = "vs ${r.opponent}",
+                                record = r.recordLabel(),
+                                wins = r.wins,
+                                losses = r.losses,
+                                others = r.othersWon,
+                                spoken = r.spokenSummary()
+                            )
+                        }
+                    }
+
+                    if (partners.isNotEmpty()) {
+                        DialogSectionHeading("Partners")
+                        partners.forEach { p ->
+                            RecordRow(
+                                name = "with ${p.partner}",
+                                record = p.recordLabel(),
+                                wins = p.wins,
+                                losses = p.losses,
+                                others = 0,
+                                spoken = p.spokenSummary()
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Back", color = Brass, fontWeight = FontWeight.Bold) }
+        }
+    )
 }
