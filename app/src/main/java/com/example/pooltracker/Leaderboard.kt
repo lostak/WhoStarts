@@ -22,6 +22,28 @@ private fun Team.leaderboardNames(): List<String> {
     return named.ifEmpty { listOf(displayName().trim()) }
 }
 
+/** How players are matched across matchups: case and surrounding spaces don't matter. */
+internal fun playerKey(name: String): String = name.trim().lowercase()
+
+/** One player's seat in a matchup: their name as spelled there, and the 1-based teams they're on. */
+internal data class Seat(val name: String, val teams: Set<Int>)
+
+/**
+ * Who sits where in this matchup, keyed by [playerKey], in team order. Normally
+ * each player is on one team; the set allows for someone entered on two.
+ */
+internal fun Matchup.seats(): Map<String, Seat> {
+    val out = LinkedHashMap<String, Seat>()
+    teams.forEachIndexed { i, team ->
+        for (name in team.leaderboardNames()) {
+            val key = playerKey(name)
+            val seat = out[key]
+            out[key] = seat?.copy(teams = seat.teams + (i + 1)) ?: Seat(name, setOf(i + 1))
+        }
+    }
+    return out
+}
+
 /**
  * Player leaderboard across all [matchups]. Names are matched ignoring case and
  * surrounding spaces ("ann" and "Ann " are the same person), keeping the first
@@ -36,21 +58,11 @@ fun playerStandings(matchups: List<Matchup>): List<PlayerStanding> {
     val tallies = LinkedHashMap<String, Tally>()
 
     for (m in matchups) {
-        // Which 1-based teams each player (by lowercase key) is on in this matchup.
-        val teamsByPlayer = LinkedHashMap<String, MutableSet<Int>>()
-        val spelling = HashMap<String, String>()
-        m.teams.forEachIndexed { i, team ->
-            for (name in team.leaderboardNames()) {
-                val key = name.lowercase()
-                spelling.putIfAbsent(key, name)
-                teamsByPlayer.getOrPut(key) { mutableSetOf() }.add(i + 1)
-            }
-        }
-        for ((key, teams) in teamsByPlayer) {
-            val t = tallies.getOrPut(key) { Tally(spelling.getValue(key)) }
+        for ((key, seat) in m.seats()) {
+            val t = tallies.getOrPut(key) { Tally(seat.name) }
             t.matchups++
             t.games += m.history.size
-            t.wins += m.history.count { it.winnerTeam in teams }
+            t.wins += m.history.count { it.winnerTeam in seat.teams }
         }
     }
 
