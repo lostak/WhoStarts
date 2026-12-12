@@ -92,6 +92,31 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         return result
     }
 
+    /**
+     * Start the next rack of this matchup at [now]: solids/stripes is cleared for
+     * the open table and the card shows the game as under way, with the breaker
+     * the house rule picks. Returns the matchup as it was just before (for the
+     * "Game 9 · Bo breaks" message), or null when nobody can break yet.
+     */
+    fun rematch(matchupId: String, now: Long = System.currentTimeMillis()): Matchup? {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1) return null
+        val current = matchups[idx]
+        val updated = current.withRematch(now)
+        if (updated === current) return null
+        matchups[idx] = updated
+        persist()
+        return current
+    }
+
+    /** Move a matchup off the home screen (or back). Its games still count everywhere else. */
+    fun setArchived(matchupId: String, archived: Boolean) {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1 || matchups[idx].archived == archived) return
+        matchups[idx] = matchups[idx].copy(archived = archived)
+        persist()
+    }
+
     /** Change a matchup's house rule for who breaks next. */
     fun setBreakRule(matchupId: String, rule: BreakRule) {
         val idx = matchups.indexOfFirst { it.id == matchupId }

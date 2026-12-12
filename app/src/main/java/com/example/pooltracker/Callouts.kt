@@ -87,10 +87,11 @@ fun Matchup.resultMessage(): String {
 /**
  * Order for the home list, as matchup ids: any matchup with no games yet first
  * (newest added first, so a matchup you just created is right there), then the
- * rest by most recent game. Ties keep their saved order.
+ * rest by most recent game. Ties keep their saved order. Archived matchups are
+ * left out (see [archivedOrder]).
  */
 fun homeOrder(matchups: List<Matchup>): List<String> {
-    val (fresh, played) = matchups.partition { it.history.isEmpty() }
+    val (fresh, played) = matchups.filterNot { it.archived }.partition { it.history.isEmpty() }
     return fresh.asReversed().map { it.id } +
         played.sortedByDescending { m -> m.history.maxOf { it.timestamp } }.map { it.id }
 }

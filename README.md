@@ -21,6 +21,9 @@ A simple Android app to track who won the last game of pool.
 - **Tonight card**: while you're playing, the top of the home screen sums up the session across every matchup: "Tonight · 7 games", "Ann leads with 4 wins" and everyone's won–lost ("Ann 4–2", "Bo 2–3"). A break of over 3 hours starts a new session, and the card hides 6 hours after the last game. Tap it for a leaderboard of just tonight's games
 - **Head-to-head player cards**: tap anyone on the leaderboard to see their current run ("Won the last 3 games"), a W/L strip of their last 10 games across all matchups, their record against each opponent ("vs Bo 4–2", with three-way games someone else won shown separately) and with each doubles partner. TalkBack reads each line in full ("Against Bo: 4 wins, 2 losses")
 - **Player highlights**: each player card opens with what's worth knowing at a glance: their **Best run** across every matchup ("6 in a row · still going"), whether they're **Heating up** or **Cooling off** ("8 of last 10 · 50% before", once they've played 20 games and the last 10 differ by 15 points or more), their **Favourite** and **Toughest opponent** ("Bo · 6–1") and **Best partner**. Opponent and partner highlights need at least 3 games and two or more people to choose between, and follow the leaderboard's period. TalkBack reads each tile as a sentence ("Toughest opponent: Cy, 1 win, 4 losses")
+- **Rematch**: the "X won" bar has a **Rematch** button next to Undo. One tap starts the next game of that matchup with the right person breaking under the house rule: the card's pill turns into "Game 9 · Bo's break", solids/stripes is cleared for the open table, and the bar confirms "Game 9 · Bo breaks · open table". Saving the next result ends the game (Undo brings it back), and an abandoned game stops showing after 6 hours. TalkBack reads the button as "Rematch: start game 9, Bo breaks"
+- **Long-press a matchup card** for quick actions: Rematch (or "Start game 1 · Ann breaks" after the coin toss, or the coin flip itself before it), History, Matchup settings and Archive. TalkBack users get Rematch and Archive as actions on the matchup's title
+- **Archive** a matchup you're done with (long-press, or Matchup settings > Archive matchup) to tidy the home screen without losing anything: its games stay on the leaderboard, Tonight card and player cards. "Archived (3)" under the list opens the archive, most recently played first ("40 games · last played 3 Mar 2026"), with History and Restore for each. Archiving has Undo too
 - **Feel each result**: saving a result gives a confirm buzz, and a double pulse when it's a big one (a run ended, the lead changed, a round number). Turn it off under More options > **Vibrate on results**; it also follows the phone's own touch-feedback setting
 
 ## How data is stored
@@ -51,6 +54,9 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 - `HeadToHead.kt` — a player's card: record against each opponent and partner, recent form and current run.
 - `Highlights.kt` — the player card's highlights: best run, hot/cold trend, favourite and toughest opponent, best partner.
 - `Callouts.kt` — what the "X won" bar adds after a result (runs, lead changes, round numbers), how big a result feels (one buzz or two) and the home-screen order.
+- `Rematch.kt` — starting the next game (Rematch): who breaks, the "Game 9 · Bo's break" pill while it's under way, and its TalkBack labels.
+- `Archive.kt` — archiving matchups off the home screen: the archive's order and row summaries.
+- `QuickActions.kt` — the Undo/Rematch bar, the long-press menu on a matchup card and the archive dialog.
 - `Breaks.kt` — the house break rule (winner breaks, loser breaks, take turns) and who breaks next.
 - `Periods.kt` — the All time / This month / This year filter for the leaderboard and each matchup's History.
 - `Session.kt` — finds tonight's session (games with no break over 3 hours) and its headline and standings.
