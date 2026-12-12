@@ -29,6 +29,8 @@ object Storage {
             }
             obj.put("history", historyArr)
             if (m.solidsTeam != null) obj.put("solidsTeam", m.solidsTeam)
+            obj.put("breakRule", m.breakRule.storageKey)
+            if (m.firstBreaker != null) obj.put("firstBreaker", m.firstBreaker)
             arr.put(obj)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -75,7 +77,21 @@ object Storage {
                 obj.getInt("solidsTeam").takeIf { it in 1..teams.size }
             } else null
 
-            result.add(Matchup(id = id, teams = teams, history = history, solidsTeam = solidsTeam))
+            val breakRule = BreakRule.fromStorage(obj.optString("breakRule", ""))
+            val firstBreaker = if (obj.has("firstBreaker") && !obj.isNull("firstBreaker")) {
+                obj.getInt("firstBreaker").takeIf { it in 1..teams.size }
+            } else null
+
+            result.add(
+                Matchup(
+                    id = id,
+                    teams = teams,
+                    history = history,
+                    solidsTeam = solidsTeam,
+                    breakRule = breakRule,
+                    firstBreaker = firstBreaker
+                )
+            )
         }
         return result
     }

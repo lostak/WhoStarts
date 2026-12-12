@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -73,12 +75,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -148,6 +152,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showLeaderboard by remember { mutableStateOf(false) }
     // Whether the leaderboard was opened from the session card (this sitting only).
     var leaderboardForSession by remember { mutableStateOf(false) }
+    // All time, this month or this year; kept while the app is open.
+    var leaderboardPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -282,7 +288,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             if (saved != null) {
                                 // "Ann won", plus anything notable: "· ends Bo's 4-game run",
                                 // "· 50th win". The snackbar is announced by TalkBack too.
-                                val message = viewModel.matchups.find { it.id == matchup.id }?.resultMessage()
+                                // Under "loser breaks" or "take turns" it also says who breaks next.
+                                val message = viewModel.matchups.find { it.id == matchup.id }?.resultMessageWithBreak()
                                     ?: "${matchup.teamName(team)} won"
                                 scope.launch {
                                     // Replace any earlier "won" message so Undo always
@@ -303,7 +310,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         onDelete = { viewModel.removeMatchup(matchup) },
                         onUpdateTeams = { teams, solidsTeam ->
                             viewModel.updateTeams(matchup.id, teams, solidsTeam)
-                        }
+                        },
+                        onSetBreakRule = { rule -> viewModel.setBreakRule(matchup.id, rule) },
+                        onFirstBreaker = { team -> viewModel.setFirstBreaker(matchup.id, team) }
                     )
                 }
             }
@@ -345,11 +354,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 onDismiss = { showLeaderboard = false }
             )
         } else {
-            val count = viewModel.matchups.size
+            val now = maxOf(clock, System.currentTimeMillis())
+            val period = leaderboardPeriod
             LeaderboardDialog(
-                scopeLabel = if (count == 1) "Across 1 matchup" else "Across all $count matchups",
-                standings = viewModel.standings,
-                matchups = viewModel.matchups,
+                scopeLabel = periodScopeLabel(viewModel.matchups, period, now, zone),
+                standings = periodStandings(viewModel.matchups, period, now, zone),
+                matchups = viewModel.matchups.playedSince(period.start(now, zone)),
+                emptyMessage = period.emptyMessage(now, zone),
+                period = period,
+                onPeriodChange = { leaderboardPeriod = it },
                 onDismiss = { showLeaderboard = false }
             )
         }
@@ -393,7 +406,9 @@ fun MatchupRow(
     onToggle: (Int) -> Unit,
     onHistoryClick: () -> Unit,
     onDelete: () -> Unit,
-    onUpdateTeams: (List<Team>, Int?) -> Unit
+    onUpdateTeams: (List<Team>, Int?) -> Unit,
+    onSetBreakRule: (BreakRule) -> Unit = {},
+    onFirstBreaker: (Int) -> Unit = {}
 ) {
     val lastWinner = matchup.lastWinner
     val colors = matchup.teamColors()
@@ -454,6 +469,10 @@ fun MatchupRow(
                             Icon(Icons.Default.Settings, contentDescription = "Matchup settings", tint = OnSurfaceMuted)
                         }
                     }
+
+                    // Who breaks the next rack, under this table's house rule.
+                    Spacer(modifier = Modifier.height(6.dp))
+                    NextBreakRow(matchup = matchup, colors = colors, onSetRule = onSetBreakRule)
 
                     // Solids/stripes only makes sense head-to-head.
                     if (matchup.isHeadToHead) {
@@ -588,6 +607,7 @@ fun MatchupRow(
         TiebreakerDialog(
             teamNames = matchup.teams.map { it.displayName() },
             colors = colors,
+            onResult = onFirstBreaker,
             onDismiss = { showTiebreaker = false }
         )
     }
@@ -606,6 +626,96 @@ fun MatchupRow(
             },
             onDismiss = { showSettings = false }
         )
+    }
+}
+
+/**
+ * "Bo breaks next" in Bo's colour, with the table's house rule beside it. Tap the
+ * rule to switch between winner breaks, loser breaks (head-to-head only) and
+ * taking turns. Before anyone has broken it asks "Who breaks first?", which the
+ * coin flip lower down the card answers.
+ */
+@Composable
+fun NextBreakRow(matchup: Matchup, colors: List<Color>, onSetRule: (BreakRule) -> Unit) {
+    val breaker = matchup.nextBreaker()
+    val accent = breaker?.let { colors.getOrElse(it - 1) { Brass } } ?: OnSurfaceMuted
+    val rule = matchup.effectiveBreakRule
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .clip(RoundedCornerShape(50))
+                .background(accent.copy(alpha = if (breaker != null) 0.2f else 0.08f))
+                .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .clearAndSetSemantics { contentDescription = matchup.nextBreakDescription() }
+                .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // A little cue ball, ringed in the breaker's colour.
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(CueCream)
+                    .border(2.dp, accent, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                matchup.nextBreakLabel() ?: "Who breaks first?",
+                color = if (breaker != null) CueCream else OnSurfaceMuted,
+                fontSize = 14.sp,
+                fontWeight = if (breaker != null) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Box {
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { menuOpen = true }
+                    .clearAndSetSemantics {
+                        contentDescription = "House rule: ${rule.label.lowercase()}"
+                        role = Role.DropdownList
+                        onClick(label = "change who breaks") { menuOpen = true; true }
+                    }
+                    .padding(start = 8.dp, end = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(rule.label, color = OnSurfaceMuted, fontSize = 12.sp, maxLines = 1)
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = OnSurfaceMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                matchup.availableBreakRules().forEach { option ->
+                    val selected = option == rule
+                    DropdownMenuItem(
+                        text = { Text(option.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
+                        leadingIcon = {
+                            if (selected) Icon(Icons.Default.Check, contentDescription = null)
+                            else Spacer(modifier = Modifier.size(24.dp))
+                        },
+                        modifier = Modifier.semantics { this.selected = selected },
+                        onClick = {
+                            onSetRule(option)
+                            menuOpen = false
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -945,13 +1055,14 @@ fun BallGlyph(striped: Boolean, dimmed: Boolean, accent: Color) {
 
 /**
  * Picks who breaks. Two teams get the coin flip; three or more get a spinning
- * wheel. Either way this is only a tiebreaker aid — nothing is recorded to the
- * matchup's history, and the result stays up until dismissed.
+ * wheel. Nothing is added to the matchup's history: [onResult] gets the winner
+ * (1-based) so the card can show who breaks first. The result stays up until dismissed.
  */
 @Composable
 fun TiebreakerDialog(
     teamNames: List<String>,
     colors: List<Color>,
+    onResult: (Int) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     if (teamNames.size == 2) {
@@ -960,10 +1071,11 @@ fun TiebreakerDialog(
             teamBName = teamNames[1],
             colorA = colors.getOrElse(0) { FeltGreenLight },
             colorB = colors.getOrElse(1) { Brass },
+            onResult = onResult,
             onDismiss = onDismiss
         )
     } else {
-        WheelSpinDialog(teamNames = teamNames, colors = colors, onDismiss = onDismiss)
+        WheelSpinDialog(teamNames = teamNames, colors = colors, onResult = onResult, onDismiss = onDismiss)
     }
 }
 
@@ -974,6 +1086,7 @@ fun CoinFlipDialog(
     teamBName: String,
     colorA: Color,
     colorB: Color,
+    onResult: (Int) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -1001,6 +1114,7 @@ fun CoinFlipDialog(
             angle.animateTo(finalAngle, tween(1500, easing = FastOutSlowInEasing))
 
             resultTeam = outcome
+            onResult(outcome)
             isFlipping = false
             burstTrigger++
         }
@@ -1075,6 +1189,7 @@ fun CoinFace(label: String, color: Color) {
 fun WheelSpinDialog(
     teamNames: List<String>,
     colors: List<Color>,
+    onResult: (Int) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -1099,6 +1214,7 @@ fun WheelSpinDialog(
             val base = current - (current % 360f)
             angle.animateTo(base + spins * 360f + landing, tween(2600, easing = FastOutSlowInEasing))
             resultIndex = outcome
+            onResult(outcome + 1)
             isSpinning = false
             burstTrigger++
         }
@@ -1215,7 +1331,7 @@ fun TiebreakerShell(
                 Text(title, color = CueCream, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Just a tiebreaker — this isn't recorded as a game.",
+                    "Not recorded as a game. The card remembers who breaks first.",
                     color = OnSurfaceMuted,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center
@@ -1234,7 +1350,9 @@ fun TiebreakerShell(
                             color = resultColor,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 18.sp,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            // TalkBack announces the outcome as soon as the coin lands.
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2090,14 +2208,18 @@ private fun medalColor(rank: Int?): Color? = when (rank) {
 }
 
 /**
- * Every player's record in [matchups], most wins first: all time, or just this
- * session's games. Tap a player for their head-to-head card.
+ * Every player's record in [matchups], most wins first: all time, this month or
+ * year, or just this session's games. Tap a player for their head-to-head card.
+ * With [onPeriodChange] set, chips at the top switch between the [Period]s.
  */
 @Composable
 fun LeaderboardDialog(
     scopeLabel: String,
     standings: List<PlayerStanding>,
     matchups: List<Matchup>,
+    emptyMessage: String = "No games recorded yet. Record a few results and see who's on top.",
+    period: Period? = null,
+    onPeriodChange: ((Period) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val ranks = leaderboardRanks(standings)
@@ -2116,26 +2238,29 @@ fun LeaderboardDialog(
             }
         },
         text = {
-            if (!anyGames) {
-                Text(
-                    "No games recorded yet. Record a few results and see who's on top.",
-                    color = OnSurfaceMuted
-                )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 460.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        "Tap a player for head-to-head records",
-                        color = OnSurfaceMuted,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                    standings.forEachIndexed { i, s ->
-                        LeaderboardRow(standing = s, rank = ranks[i], onSelect = { profileOf = s.name })
+            Column {
+                if (period != null && onPeriodChange != null) {
+                    PeriodChips(selected = period, onSelect = onPeriodChange)
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+                if (!anyGames) {
+                    Text(emptyMessage, color = OnSurfaceMuted)
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 460.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "Tap a player for head-to-head records",
+                            color = OnSurfaceMuted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                        standings.forEachIndexed { i, s ->
+                            LeaderboardRow(standing = s, rank = ranks[i], onSelect = { profileOf = s.name })
+                        }
                     }
                 }
             }
@@ -2147,6 +2272,43 @@ fun LeaderboardDialog(
 
     profileOf?.let { name -> playerProfile(matchups, name) }?.let { profile ->
         PlayerProfileDialog(profile = profile, scopeLabel = scopeLabel, onDismiss = { profileOf = null })
+    }
+}
+
+/**
+ * All time / This month / This year. TalkBack reads each chip's selected state,
+ * and the row is one selectable group.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PeriodChips(selected: Period, onSelect: (Period) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Period.values().forEach { p ->
+            val isSelected = p == selected
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(p) },
+                label = { Text(p.label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Color.Transparent,
+                    labelColor = OnSurfaceMuted,
+                    selectedContainerColor = Brass,
+                    selectedLabelColor = Color(0xFF241A00)
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isSelected,
+                    borderColor = OnSurfaceMuted.copy(alpha = 0.4f),
+                    selectedBorderColor = Brass
+                )
+            )
+        }
     }
 }
 
