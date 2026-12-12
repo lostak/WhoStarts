@@ -15,11 +15,16 @@ data class GameResult(
  * names. If no custom name is set, the display name falls back to the
  * player names joined together. An optional custom color tints that team's
  * segment of the win indicator.
+ *
+ * [id] stays the same when the team is renamed or another team is added or
+ * removed, so anything that has to follow this team (like who won the coin
+ * toss) can point at it rather than at its position in the list.
  */
 data class Team(
     val name: String? = null,
     val players: List<String> = emptyList(),
-    val colorArgb: Int? = null
+    val colorArgb: Int? = null,
+    val id: String = UUID.randomUUID().toString()
 ) {
     fun displayName(): String {
         if (!name.isNullOrBlank()) return name
@@ -45,10 +50,18 @@ data class Matchup(
     val solidsTeam: Int? = null,
     /** House rule for who breaks the next game; see [nextBreaker]. */
     val breakRule: BreakRule = BreakRule.WINNER,
-    /** Who broke the first game (1-based), from the coin toss or wheel. Null if nobody tossed. */
-    val firstBreaker: Int? = null
+    /**
+     * The [Team.id] of whoever broke the first game, from the coin toss or wheel.
+     * Null if nobody tossed. Kept by id, not position, so removing another team
+     * can't hand the toss to the wrong side.
+     */
+    val firstBreakerId: String? = null
 ) {
     val teamCount: Int get() = teams.size
+
+    /** Who broke the first game (1-based), or null if nobody tossed or that team has gone. */
+    val firstBreaker: Int?
+        get() = firstBreakerId?.let { id -> teams.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1)
     val isHeadToHead: Boolean get() = teams.size == 2
 
     val lastWinner: Int? get() = history.lastOrNull()?.winnerTeam
@@ -135,6 +148,51 @@ fun Matchup.withWinnerChanged(result: GameResult, team: Int): Matchup {
     return copy(history = newHistory)
 }
 
+/**
+ * A copy of this matchup that remembers [team] (1-based) won the toss for the
+ * first break. Comes back unchanged when [team] doesn't exist or already holds it.
+ */
+fun Matchup.withFirstBreaker(team: Int): Matchup {
+    val chosen = teams.getOrNull(team - 1) ?: return this
+    if (chosen.id == firstBreakerId) return this
+    return copy(firstBreakerId = chosen.id)
+}
+
+/**
+ * A copy of this matchup with its teams replaced by [newTeams] (from the
+ * settings screen: renamed, recoloured, added or removed). Everything that names
+ * a team follows it by [Team.id], not by position:
+ *
+ * - each result is re-pointed at its winner's new position, and a removed
+ *   team's results are dropped (so removing team 2 of 3 no longer hands
+ *   team 2's wins to team 3);
+ * - solids stays with the same team while the matchup is still head-to-head;
+ * - the coin-toss winner is kept, or cleared if that team was removed.
+ *
+ * If none of [newTeams] shares an id with the current teams (a caller that
+ * didn't carry the ids over), teams are matched by position as before rather
+ * than throwing the whole history away.
+ */
+fun Matchup.withTeams(newTeams: List<Team>): Matchup {
+    val newPosition = newTeams.mapIndexed { i, t -> t.id to i + 1 }.toMap()
+    val byId = teams.any { it.id in newPosition }
+    fun remap(oldPosition: Int?): Int? {
+        if (oldPosition == null) return null
+        return if (byId) teams.getOrNull(oldPosition - 1)?.let { newPosition[it.id] }
+        else oldPosition.takeIf { it in 1..newTeams.size }
+    }
+    val newHistory = history.mapNotNull { r -> remap(r.winnerTeam)?.let { if (it == r.winnerTeam) r else r.copy(winnerTeam = it) } }
+    val newSolids = if (newTeams.size == 2) remap(solidsTeam) else null
+    val newFirstBreaker = if (byId) firstBreakerId?.takeIf { it in newPosition }
+        else remap(firstBreaker)?.let { newTeams[it - 1].id }
+    return copy(
+        teams = newTeams,
+        history = newHistory.toMutableList(),
+        solidsTeam = newSolids,
+        firstBreakerId = newFirstBreaker
+    )
+}
+
 /** "Game 7 of 12": where [result] sits in the history, 1-based and oldest first. Null if absent. */
 fun Matchup.gameNumberOf(result: GameResult): Int? =
     history.lastIndexOf(result).takeIf { it >= 0 }?.plus(1)
@@ -174,8 +232,9 @@ fun Matchup.formBadges(): List<String> {
 /**
  * Spoken description of the last [count] results for screen readers, with
  * back-to-back wins grouped: "Last 5 games, oldest first: Ann, Bo 3 times, Ann".
+ * With a [scope] it says which period: "Last 5 games in December 2026, oldest first: ...".
  */
-fun Matchup.recentFormDescription(count: Int = 12): String {
+fun Matchup.recentFormDescription(count: Int = 12, scope: String? = null): String {
     val recent = history.takeLast(count)
     if (recent.isEmpty()) return "No games recorded yet"
     val runs = mutableListOf<Streak>()
@@ -187,14 +246,19 @@ fun Matchup.recentFormDescription(count: Int = 12): String {
     val parts = runs.joinToString(", ") { s ->
         if (s.length == 1) teamName(s.team) else "${teamName(s.team)} ${s.length} times"
     }
-    val games = if (recent.size == 1) "Last game" else "Last ${recent.size} games, oldest first"
+    val within = if (scope == null) "" else " in $scope"
+    val games = if (recent.size == 1) "Last game$within" else "Last ${recent.size} games$within, oldest first"
     return "$games: $parts"
 }
 
-/** Spoken description of the win-share bar: "Win share: Ann 67%, Bo 33%". */
-fun Matchup.winShareDescription(): String {
+/**
+ * Spoken description of the win-share bar: "Win share: Ann 67%, Bo 33%", or
+ * "Win share in December 2026: ..." when History is showing one [scope].
+ */
+fun Matchup.winShareDescription(scope: String? = null): String {
     val percents = winPercentages()
-    return "Win share: " + percents.indices.joinToString(", ") { i -> "${teamName(i + 1)} ${percents[i]}%" }
+    val heading = if (scope == null) "Win share: " else "Win share in $scope: "
+    return heading + percents.indices.joinToString(", ") { i -> "${teamName(i + 1)} ${percents[i]}%" }
 }
 
 /**
@@ -223,11 +287,16 @@ fun Matchup.momentum(): List<Int> {
 
 private fun gamesLabel(n: Int) = if (n == 1) "1 game" else "$n games"
 
+/** "Momentum chart, 8 games" or, for one period, "Momentum chart, December 2026, 8 games". */
+private fun chartHeading(chart: String, scope: String?, games: Int) =
+    if (scope == null) "$chart, ${gamesLabel(games)}" else "$chart, $scope, ${gamesLabel(games)}"
+
 /**
  * Spoken summary of the head-to-head momentum chart for screen readers, e.g.
  * "Momentum chart, 8 games: Ann ahead by 2. Biggest leads: Ann by 3 at game 5, Bo by 1 at game 2".
+ * With a [scope] ("December 2026") it names the period, and game numbers count from its first game.
  */
-fun Matchup.momentumDescription(): String {
+fun Matchup.momentumDescription(scope: String? = null): String {
     val diffs = momentum()
     if (diffs.isEmpty()) return "No games recorded yet"
     val now = diffs.last()
@@ -247,15 +316,16 @@ fun Matchup.momentumDescription(): String {
         1 -> ". Biggest lead: ${leads[0]}"
         else -> ". Biggest leads: ${leads.joinToString(", ")}"
     }
-    return "Momentum chart, ${gamesLabel(diffs.size)}: $standing$leadText"
+    return "${chartHeading("Momentum chart", scope, diffs.size)}: $standing$leadText"
 }
 
 /**
  * Spoken summary of the cumulative wins chart for screen readers: every team's
  * total, most wins first, and how long the current leader has been in front, e.g.
  * "Cumulative wins chart, 9 games: Ann 4, Bo 3, Cy 2. Ann has led since game 6".
+ * With a [scope] it names the period, like [momentumDescription].
  */
-fun Matchup.cumulativeWinsDescription(): String {
+fun Matchup.cumulativeWinsDescription(scope: String? = null): String {
     if (history.isEmpty()) return "No games recorded yet"
     val series = cumulativeWins()
     val totals = series.map { it.last() }
@@ -278,7 +348,7 @@ fun Matchup.cumulativeWinsDescription(): String {
         if (since == 1) ". ${teamName(leader + 1)} has led from the start"
         else ". ${teamName(leader + 1)} has led since game $since"
     }
-    return "Cumulative wins chart, ${gamesLabel(history.size)}: $tally$leadText"
+    return "${chartHeading("Cumulative wins chart", scope, history.size)}: $tally$leadText"
 }
 
 /** "Ann", "Ann and Bo", "Ann, Bo and Cy". */

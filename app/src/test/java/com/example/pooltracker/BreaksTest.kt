@@ -11,12 +11,16 @@ class BreaksTest {
         winners: List<Int> = emptyList(),
         rule: BreakRule = BreakRule.WINNER,
         first: Int? = null
-    ) = Matchup(
-        teams = listOf("Ann", "Bo", "Cy", "Di").take(teams).map { Team(players = listOf(it)) },
-        history = winners.mapIndexed { i, w -> GameResult(1_000L + i, w) }.toMutableList(),
-        breakRule = rule,
-        firstBreaker = first
-    )
+    ): Matchup {
+        val roster = listOf("Ann", "Bo", "Cy", "Di").take(teams).map { Team(players = listOf(it)) }
+        return Matchup(
+            teams = roster,
+            history = winners.mapIndexed { i, w -> GameResult(1_000L + i, w) }.toMutableList(),
+            breakRule = rule,
+            // The toss is kept by team id; a position past the end stands for a team that has gone.
+            firstBreakerId = first?.let { roster.getOrNull(it - 1)?.id ?: "removed-team" }
+        )
+    }
 
     @Test fun winnerBreaksIsTheDefault() {
         val m = matchup(winners = listOf(1, 2))
