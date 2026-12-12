@@ -20,6 +20,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,8 +30,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.*
@@ -59,6 +62,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -136,6 +141,7 @@ fun contrastingTextColor(bg: Color): Color =
 fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showAddDialog by remember { mutableStateOf(false) }
     var historyTarget by remember { mutableStateOf<Matchup?>(null) }
+    var showLeaderboard by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -154,10 +160,22 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 actions = {
                     var menuOpen by remember { mutableStateOf(false) }
                     val uriHandler = LocalUriHandler.current
+                    if (viewModel.matchups.isNotEmpty()) {
+                        IconButton(onClick = { showLeaderboard = true }) {
+                            Icon(Icons.Default.Star, contentDescription = "Player leaderboard", tint = CueCream)
+                        }
+                    }
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = CueCream)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Player leaderboard") },
+                            onClick = {
+                                menuOpen = false
+                                showLeaderboard = true
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Privacy policy") },
                             onClick = {
@@ -255,7 +273,20 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         viewModel.matchups.find { it.id == target.id }
     }
     liveHistoryTarget?.let { matchup ->
-        HistoryDialog(matchup = matchup, onDismiss = { historyTarget = null })
+        HistoryDialog(
+            matchup = matchup,
+            onChangeWinner = { result, team -> viewModel.changeWinner(matchup.id, result, team) },
+            onDeleteResult = { result -> viewModel.undoResult(matchup.id, result) },
+            onDismiss = { historyTarget = null }
+        )
+    }
+
+    if (showLeaderboard) {
+        LeaderboardDialog(
+            standings = viewModel.standings,
+            matchupCount = viewModel.matchups.size,
+            onDismiss = { showLeaderboard = false }
+        )
     }
 }
 
@@ -1631,8 +1662,14 @@ fun MomentumLineChart(
 }
 
 @Composable
-fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
+fun HistoryDialog(
+    matchup: Matchup,
+    onChangeWinner: (GameResult, Int) -> Unit,
+    onDeleteResult: (GameResult) -> Unit,
+    onDismiss: () -> Unit
+) {
     val formatter = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
+    var editing by remember { mutableStateOf<GameResult?>(null) }
     val colors = matchup.teamColors()
     val wins = (1..matchup.teamCount).map { matchup.winsFor(it) }
     val percents = matchup.winPercentages()
@@ -1789,14 +1826,22 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
                         color = OnSurfaceMuted,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        "Tap a game to fix the winner or delete it.",
+                        color = OnSurfaceMuted,
+                        fontSize = 11.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
 
                     matchup.history.reversed().forEach { result ->
                         val c = colors.getOrElse(result.winnerTeam - 1) { Brass }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 5.dp),
+                                .heightIn(min = 40.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClickLabel = "fix or delete") { editing = result }
+                                .padding(vertical = 4.dp, horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -1809,7 +1854,14 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
                             Text(
                                 "${formatter.format(Date(result.timestamp))} — ${matchup.teamName(result.winnerTeam)} won",
                                 fontSize = 13.sp,
-                                color = CueCream
+                                color = CueCream,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = OnSurfaceMuted.copy(alpha = 0.6f),
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -1820,4 +1872,268 @@ fun HistoryDialog(matchup: Matchup, onDismiss: () -> Unit) {
             TextButton(onClick = onDismiss) { Text("Close", color = Brass, fontWeight = FontWeight.Bold) }
         }
     )
+
+    // Only offer to edit a game that's still in the (live) history.
+    editing?.takeIf { matchup.gameNumberOf(it) != null }?.let { result ->
+        EditResultDialog(
+            matchup = matchup,
+            result = result,
+            dateText = formatter.format(Date(result.timestamp)),
+            onSave = { team ->
+                onChangeWinner(result, team)
+                editing = null
+            },
+            onDelete = {
+                onDeleteResult(result)
+                editing = null
+            },
+            onDismiss = { editing = null }
+        )
+    }
+}
+
+/**
+ * Fix a past game: pick who really won, or delete the game. Opened by tapping a
+ * row in History's "Full history", so a mis-tap can be corrected long after the
+ * Undo bar has gone.
+ */
+@Composable
+fun EditResultDialog(
+    matchup: Matchup,
+    result: GameResult,
+    dateText: String,
+    onSave: (Int) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = matchup.teamColors()
+    var selected by remember(result) { mutableStateOf(result.winnerTeam) }
+    var confirmDelete by remember(result) { mutableStateOf(false) }
+    val gameNumber = matchup.gameNumberOf(result) ?: return
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceVariant,
+        titleContentColor = CueCream,
+        textContentColor = CueCream,
+        title = {
+            Column {
+                Text("Game $gameNumber of ${matchup.history.size}", fontSize = 18.sp)
+                Text(dateText, color = OnSurfaceMuted, fontSize = 13.sp)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    "Who won?",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = OnSurfaceMuted,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                matchup.teams.forEachIndexed { i, team ->
+                    val teamNumber = i + 1
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .selectable(
+                                selected = selected == teamNumber,
+                                role = Role.RadioButton,
+                                onClick = { selected = teamNumber }
+                            )
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selected == teamNumber,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = Brass, unselectedColor = OnSurfaceMuted)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(colors[i])
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(team.displayName(), color = CueCream, fontSize = 15.sp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                if (!confirmDelete) {
+                    TextButton(onClick = { confirmDelete = true }) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Delete this game", color = MaterialTheme.colorScheme.error)
+                    }
+                } else {
+                    Text(
+                        "Delete game $gameNumber (${matchup.teamName(result.winnerTeam)} won)? Win counts and streaks will update.",
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { confirmDelete = false }) { Text("Keep", color = OnSurfaceMuted) }
+                        Button(
+                            onClick = onDelete,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = Color.White
+                            )
+                        ) { Text("Delete", fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (selected == result.winnerTeam) onDismiss() else onSave(selected) },
+                enabled = !confirmDelete
+            ) { Text("Save", color = if (confirmDelete) OnSurfaceMuted else Brass, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurfaceMuted) }
+        }
+    )
+}
+
+/** Medal tint for the top three places; null for everyone else. */
+private fun medalColor(rank: Int?): Color? = when (rank) {
+    1 -> Brass
+    2 -> Color(0xFFB9C2C8)
+    3 -> Color(0xFFB0794A)
+    else -> null
+}
+
+/** Every player's record across all matchups, most wins first. */
+@Composable
+fun LeaderboardDialog(
+    standings: List<PlayerStanding>,
+    matchupCount: Int,
+    onDismiss: () -> Unit
+) {
+    val ranks = leaderboardRanks(standings)
+    val anyGames = standings.any { it.games > 0 }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceVariant,
+        titleContentColor = CueCream,
+        textContentColor = CueCream,
+        title = {
+            Column {
+                Text("Player leaderboard", fontSize = 18.sp)
+                Text(
+                    if (matchupCount == 1) "Across 1 matchup" else "Across all $matchupCount matchups",
+                    color = OnSurfaceMuted,
+                    fontSize = 13.sp
+                )
+            }
+        },
+        text = {
+            if (!anyGames) {
+                Text(
+                    "No games recorded yet. Record a few results and see who's on top.",
+                    color = OnSurfaceMuted
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    standings.forEachIndexed { i, s -> LeaderboardRow(standing = s, rank = ranks[i]) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close", color = Brass, fontWeight = FontWeight.Bold) }
+        }
+    )
+}
+
+@Composable
+fun LeaderboardRow(standing: PlayerStanding, rank: Int?) {
+    val spoken = standing.spokenSummary(rank)
+    val medal = medalColor(rank)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(medal ?: FeltGreen),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                rank?.toString() ?: "–",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (medal != null) contrastingTextColor(medal) else CueCream
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    standing.name,
+                    color = CueCream,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+                if (standing.games > 0) {
+                    Text(
+                        "${standing.winPercent}%",
+                        color = medal ?: OnSurfaceMuted,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Text(standing.recordLabel(), color = OnSurfaceMuted, fontSize = 12.sp)
+            if (standing.games > 0) {
+                Spacer(modifier = Modifier.height(4.dp))
+                // Win-rate bar: filled share is wins out of games played.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(OnSurfaceMuted.copy(alpha = 0.18f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(standing.wins.toFloat() / standing.games)
+                            .fillMaxHeight()
+                            .background(medal ?: FeltGreenLight)
+                    )
+                }
+            }
+        }
+    }
 }

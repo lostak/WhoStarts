@@ -72,7 +72,25 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         return result
     }
 
-    /** Take back a result recorded by [recordResult], e.g. from the snackbar's Undo. */
+    /** Everyone's record across all matchups, best first, for the leaderboard. */
+    val standings: List<PlayerStanding>
+        get() = playerStandings(matchups)
+
+    /** Re-credit an earlier [result] to [team] (1-based), e.g. a game logged for the wrong side. */
+    fun changeWinner(matchupId: String, result: GameResult, team: Int) {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1) return
+        val current = matchups[idx]
+        val updated = current.withWinnerChanged(result, team)
+        if (updated === current) return
+        matchups[idx] = updated
+        persist()
+    }
+
+    /**
+     * Take back a result, either one just recorded by [recordResult] (the snackbar's
+     * Undo) or any past game deleted from History.
+     */
     fun undoResult(matchupId: String, result: GameResult) {
         val idx = matchups.indexOfFirst { it.id == matchupId }
         if (idx == -1) return

@@ -11,6 +11,8 @@ A simple Android app to track who won the last game of pool.
 - Each card shows the current winning streak ("3 in a row"), and History shows every team's best streak and win share (percentages always add up to 100)
 - Screen-reader friendly History: TalkBack reads "Recent form" as one sentence ("Last 5 games, oldest first: Ann, Bo 3 times, Ann") and announces the win-share bar; teams that start with the same letter get two-letter badges ("Al" / "Ad") so recent form never relies on colour alone
 - The History charts speak too: TalkBack reads the Momentum chart as "Ann ahead by 2. Biggest leads: Ann by 3 at game 5, Bo by 1 at game 1" and the Cumulative wins chart as "Ann 5, Bo 2, Cy 2. Ann has led since game 6"; section titles are headings so you can jump between them
+- Fix an older mistake any time: in History, tap a game under "Full history" to change who won or delete it; win counts, streaks and charts update straight away
+- **Player leaderboard** (star in the top bar): every player's wins, losses and win rate across all matchups, best first. Doubles wins count for both partners, names match regardless of capitalisation, and TalkBack reads each row as "1st, Ann: 12 wins, 8 losses, 60 percent, across 3 matchups"
 - Record results with TalkBack or Switch Access: each team on the "who won" tile is a button that reads its state ("Ann, Won the last 3 games, double-tap to pick as winner"), then confirm with the "Ann won" button
 
 ## How data is stored
@@ -36,14 +38,13 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 ## Project structure
 - `MainActivity.kt` — the whole UI (Jetpack Compose): matchup list, add-matchup
   dialog, history dialog, and the win-toggle switch.
-- `Models.kt` — `Matchup`, `Team` and `GameResult` data classes, plus the plain-Kotlin stats (streaks, win percentages, undo) covered by the JVM unit tests in `app/src/test`.
+- `Models.kt` — `Matchup`, `Team` and `GameResult` data classes, plus the plain-Kotlin stats (streaks, win percentages, undo, fixing a past result) covered by the JVM unit tests in `app/src/test`.
+- `Leaderboard.kt` — the cross-matchup player standings and their labels, also unit-tested.
 - `Storage.kt` — saves/loads matchups as JSON in SharedPreferences.
 - `PoolViewModel.kt` — holds app state and talks to `Storage`.
 
 ## Extending it later
 - Swap `Storage` for a Room database if the list grows large.
-- Add editing of existing matchups (currently: delete and re-add).
-- Add a stats screen aggregating wins across all matchups.
 
 ## Launching on Google Play
 See [`launch/README.md`](launch/README.md) for the store listings, Data safety and content rating answers, graphics, and the release checklist. The privacy policy lives in `docs/privacy.html` (served by GitHub Pages) and `PRIVACY.md`.
