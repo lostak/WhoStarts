@@ -42,7 +42,9 @@ class StoreScreenshots {
             // Sessions of ~5 games, a few days apart, the latest one tonight.
             val session = (n - 1 - i) / 5
             val inSession = (n - 1 - i) % 5
-            GameResult(now - session * 72 * hour - inSession * hour / 3 - endedMinutesAgo * 60_000L, c.digitToInt())
+            // Winner breaks (the default rule), so each game's breaker is the last game's winner.
+            val breaker = if (i == 0) 1 else pattern[i - 1].digitToInt()
+            GameResult(now - session * 72 * hour - inSession * hour / 3 - endedMinutesAgo * 60_000L, c.digitToInt(), breaker)
         }.toMutableList()
     }
 

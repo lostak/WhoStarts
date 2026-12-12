@@ -3,7 +3,7 @@ package com.example.pooltracker
 import kotlin.math.roundToInt
 
 /** Which highlight a [Highlight] is, so the card can colour and order them. */
-enum class HighlightKind { BEST_RUN, HEATING_UP, COOLING_OFF, FAVOURITE_OPPONENT, TOUGHEST_OPPONENT, BEST_PARTNER }
+enum class HighlightKind { BEST_RUN, HEATING_UP, COOLING_OFF, FAVOURITE_OPPONENT, TOUGHEST_OPPONENT, BEST_PARTNER, ON_THE_BREAK }
 
 /**
  * One tile in the "Highlights" section of a player card: a short [title]
@@ -56,6 +56,8 @@ private val Partnership.rate: Double get() = if (games == 0) 0.0 else wins.toDou
  * - **Heating up / Cooling off**: their last [TREND_WINDOW] games against the
  *   games before, once there are [TREND_MIN_EARLIER] of those, when the win
  *   rate has moved by [TREND_MIN_SWING] points or more.
+ * - **On the break**: their record when their team breaks, once they've broken
+ *   [BREAK_HIGHLIGHT_MIN] times (see [breakHighlight]).
  * - **Favourite / Toughest opponent**: the best winning and worst losing record
  *   against one person, over at least [HIGHLIGHT_MIN_GAMES] decided games.
  *   Only shown when two or more opponents qualify; with one, the head-to-head
@@ -82,6 +84,7 @@ fun PlayerProfile.highlights(): List<Highlight> {
     }
 
     trendHighlight()?.let { out += it }
+    breakHighlight()?.let { out += it }
 
     val rivalsWithGames = rivals.filter { it.decided >= HIGHLIGHT_MIN_GAMES }
     if (rivalsWithGames.size >= 2) {

@@ -3,10 +3,15 @@ package com.example.pooltracker
 import androidx.compose.ui.graphics.Color
 import java.util.UUID
 
-/** A single recorded game result: which team won (1-based index) and when. */
+/**
+ * A single recorded game result: which team won (1-based index) and when, and
+ * which team broke (1-based), or null when that isn't known: games saved before
+ * the app kept it, or a first game played without a coin toss.
+ */
 data class GameResult(
     val timestamp: Long,
-    val winnerTeam: Int // 1-based index into Matchup.teams
+    val winnerTeam: Int, // 1-based index into Matchup.teams
+    val breakerTeam: Int? = null
 )
 
 /**
@@ -156,6 +161,21 @@ fun Matchup.withWinnerChanged(result: GameResult, team: Int): Matchup {
 }
 
 /**
+ * A copy of this matchup with an earlier [result] corrected: [winner] (1-based)
+ * won it and [breaker] broke (1-based, or null for "not known"), keeping its
+ * original time. Comes back unchanged (the same instance) when the result isn't
+ * in the history, a team doesn't exist, or nothing actually changed.
+ */
+fun Matchup.withResultFixed(result: GameResult, winner: Int, breaker: Int?): Matchup {
+    val idx = history.lastIndexOf(result)
+    if (idx == -1 || winner !in 1..teamCount) return this
+    if (breaker != null && breaker !in 1..teamCount) return this
+    if (result.winnerTeam == winner && result.breakerTeam == breaker) return this
+    val newHistory = history.toMutableList().apply { this[idx] = result.copy(winnerTeam = winner, breakerTeam = breaker) }
+    return copy(history = newHistory)
+}
+
+/**
  * A copy of this matchup that remembers [team] (1-based) won the toss for the
  * first break. Comes back unchanged when [team] doesn't exist or already holds it.
  */
@@ -170,7 +190,7 @@ fun Matchup.withFirstBreaker(team: Int): Matchup {
  * settings screen: renamed, recoloured, added or removed). Everything that names
  * a team follows it by [Team.id], not by position:
  *
- * - each result is re-pointed at its winner's new position, and a removed
+ * - each result is re-pointed at its winner's (and breaker's) new position, and a removed
  *   team's results are dropped (so removing team 2 of 3 no longer hands
  *   team 2's wins to team 3);
  * - solids stays with the same team while the matchup is still head-to-head;
@@ -188,7 +208,13 @@ fun Matchup.withTeams(newTeams: List<Team>): Matchup {
         return if (byId) teams.getOrNull(oldPosition - 1)?.let { newPosition[it.id] }
         else oldPosition.takeIf { it in 1..newTeams.size }
     }
-    val newHistory = history.mapNotNull { r -> remap(r.winnerTeam)?.let { if (it == r.winnerTeam) r else r.copy(winnerTeam = it) } }
+    // Who broke follows its team too; it becomes "not known" if that team was removed.
+    val newHistory = history.mapNotNull { r ->
+        remap(r.winnerTeam)?.let { winner ->
+            val breaker = remap(r.breakerTeam)
+            if (winner == r.winnerTeam && breaker == r.breakerTeam) r else r.copy(winnerTeam = winner, breakerTeam = breaker)
+        }
+    }
     val newSolids = if (newTeams.size == 2) remap(solidsTeam) else null
     val newFirstBreaker = if (byId) firstBreakerId?.takeIf { it in newPosition }
         else remap(firstBreaker)?.let { newTeams[it - 1].id }

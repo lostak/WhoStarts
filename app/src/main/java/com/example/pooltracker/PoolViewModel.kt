@@ -85,7 +85,8 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         // Build a brand-new history list (not a mutated in-place reference) so the
         // new Matchup is structurally *different* from the old one. Compose (and
         // SnapshotStateList) can otherwise decide nothing changed and skip redrawing.
-        val result = GameResult(System.currentTimeMillis(), team)
+        // Remember who broke this game (the breaker the card was showing), for the break stats.
+        val result = GameResult(System.currentTimeMillis(), team, current.nextBreaker())
         val newHistory = (current.history + result).toMutableList()
         matchups[idx] = current.copy(history = newHistory)
         persist()
@@ -139,12 +140,12 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     val standings: List<PlayerStanding>
         get() = playerStandings(matchups)
 
-    /** Re-credit an earlier [result] to [team] (1-based), e.g. a game logged for the wrong side. */
-    fun changeWinner(matchupId: String, result: GameResult, team: Int) {
+    /** Correct an earlier [result]: who really won and who broke ([breaker] null for "not known"). */
+    fun fixResult(matchupId: String, result: GameResult, winner: Int, breaker: Int?) {
         val idx = matchups.indexOfFirst { it.id == matchupId }
         if (idx == -1) return
         val current = matchups[idx]
-        val updated = current.withWinnerChanged(result, team)
+        val updated = current.withResultFixed(result, winner, breaker)
         if (updated === current) return
         matchups[idx] = updated
         persist()

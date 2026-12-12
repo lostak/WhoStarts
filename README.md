@@ -24,6 +24,8 @@ A simple Android app to track who won the last game of pool.
 - **Rematch**: the "X won" bar has a **Rematch** button next to Undo. One tap starts the next game of that matchup with the right person breaking under the house rule: the card's pill turns into "Game 9 · Bo's break", solids/stripes is cleared for the open table, and the bar confirms "Game 9 · Bo breaks · open table". Saving the next result ends the game (Undo brings it back), and an abandoned game stops showing after 6 hours. TalkBack reads the button as "Rematch: start game 9, Bo breaks"
 - **Long-press a matchup card** for quick actions: Rematch (or "Start game 1 · Ann breaks" after the coin toss, or the coin flip itself before it), History, Matchup settings and Archive. TalkBack users get Rematch and Archive as actions on the matchup's title
 - **Archive** a matchup you're done with (long-press, or Matchup settings > Archive matchup) to tidy the home screen without losing anything: its games stay on the leaderboard, Tonight card and player cards. "Archived (3)" under the list opens the archive, most recently played first ("40 games · last played 3 Mar 2026"), with History and Restore for each. Archiving has Undo too
+- **The break**: every result now remembers who broke (the team the card said would break), and History has a section on whether breaking pays off at your table: "Breaker won 14 of 22 · 64%", a meter against an even share (50% head-to-head, 33% three ways), a verdict once there are 6 games ("Breaking pays off", "No real edge from the break", "Breaking doesn't help here") and each team's record on its own break and the other's ("Own break 8–3 · Bo's break 3–8"). It follows the period chips, Full history shows "Ann won · Bo broke", and tapping a game lets you fix who broke (or pick "Not sure"). Games saved before this update don't say who broke, so the stats start from your next game. TalkBack reads the section as one summary
+- **On the break** highlight: once someone has broken 5 times, their player card shows how they do on their own break across every matchup ("7–3 · 70%"); doubles breaks count for both partners
 - **Feel each result**: saving a result gives a confirm buzz, and a double pulse when it's a big one (a run ended, the lead changed, a round number). Turn it off under More options > **Vibrate on results**; it also follows the phone's own touch-feedback setting
 
 ## How data is stored
@@ -57,6 +59,7 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 - `Rematch.kt` — starting the next game (Rematch): who breaks, the "Game 9 · Bo's break" pill while it's under way, and its TalkBack labels.
 - `Archive.kt` — archiving matchups off the home screen: the archive's order and row summaries.
 - `QuickActions.kt` — the Undo/Rematch bar, the long-press menu on a matchup card and the archive dialog.
+- `BreakStats.kt` — the break stats: how often the breaker wins, each team's record on its own break, the verdict, and the "On the break" player highlight.
 - `Breaks.kt` — the house break rule (winner breaks, loser breaks, take turns) and who breaks next.
 - `Periods.kt` — the All time / This month / This year filter for the leaderboard and each matchup's History.
 - `Session.kt` — finds tonight's session (games with no break over 3 hours) and its headline and standings.
