@@ -164,14 +164,21 @@ class StoreScreenshots {
         )
         val seed = listOf(rivalry, doubles, threeWay, mixed)
         shoot("9-preview-card", seed) {
+            dismissSystemDialogs()
             tap(By.desc("Player leaderboard"))
+            dismissSystemDialogs()
             tap(By.descContains("Mike:"))
+            dismissSystemDialogs()
             Thread.sleep(1_500)
         }
         shoot("9-preview-rivalry", seed) {
+            dismissSystemDialogs()
             tap(By.desc("Player leaderboard"))
+            dismissSystemDialogs()
             tap(By.descContains("Mike:"))
+            dismissSystemDialogs()
             tap(By.descStartsWith("Against Dave"))
+            dismissSystemDialogs()
             Thread.sleep(1_500)
         }
         shoot("9-preview-landscape", seed) {
