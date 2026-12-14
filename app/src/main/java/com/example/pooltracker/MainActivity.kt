@@ -654,7 +654,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         ThemeDialog(
             current = viewModel.themeMode,
             onPick = { mode ->
-                viewModel.setThemeMode(mode)
+                viewModel.chooseTheme(mode)
                 showThemeDialog = false
             },
             onDismiss = { showThemeDialog = false }

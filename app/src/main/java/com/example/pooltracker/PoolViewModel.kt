@@ -73,7 +73,7 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         Storage.saveHaptics(getApplication(), on)
     }
 
-    fun setThemeMode(mode: ThemeMode) {
+    fun chooseTheme(mode: ThemeMode) {
         if (themeMode == mode) return
         themeMode = mode
         Storage.saveThemeMode(getApplication(), mode)
