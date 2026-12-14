@@ -14,7 +14,7 @@ WhoStarts Pro: Pool Tracker
 ## Short description (80 max)
 
 ```
-The WhoStarts pool tracker with zero ads. Track wins and flip for the break.
+The WhoStarts pool tracker with zero ads. Track wins, races and who breaks.
 ```
 
 ## Full description (4,000 max)
@@ -26,28 +26,44 @@ WhoStarts Pro is a one-time purchase for players who want a clean scoreboard at 
 
 TRACK EVERY RIVALRY
 • One-on-one, doubles, or up to 8 teams in a single matchup
-• Name your teams ("The Sharks") or just use player names
-• Pick a color for each team and it follows them everywhere
-• Tap the winner, confirm, and enjoy the celebration
-• Player names auto-suggest from your past matchups
+• Name your teams ("The Sharks") or just use player names, and give each a color
+• Tap the winner, confirm, and feel a buzz (a double one for a big result)
+• "Bo won · ends Ann's 4-game run": the result bar calls out runs, lead changes and milestones
+• Mis-tapped? Undo it, or fix any past game in History
+• Archive old matchups to tidy up without losing a single game
 
 SETTLE THE BREAK
-• Head-to-head? Flip the 3D coin to decide who breaks
-• Three or more teams? Spin the wheel
-• Tiebreakers never count as a game, so your record stays clean
+• Flip the 3D coin head-to-head, or spin the wheel for a crowd (tiebreakers never count as a game)
+• Every card says who breaks next under your house rule: winner breaks, loser breaks or take turns
+• Rematch starts the next game with the right person breaking
+• Break stats show whether breaking really pays off at your table
+
+RACES
+• Play a set: race to 3, 5, 7 or any length up to 25
+• The card keeps the score, calls "on the hill" and "hill-hill", and crowns the winner
+• Races won count on the leaderboard and player cards
 
 KNOW WHO'S REALLY ON TOP
-• Win counts and win percentage for every team
-• Momentum chart that shows who's on a heater
-• Recent form at a glance
-• Full timestamped history of every game
+• Player leaderboard across every matchup, for all time, this month or this year
+• Player cards: current run, last 10 games, record against each opponent and partner
+• Highlights like best run, heating up or cooling off, and your easiest and toughest opponent
+• Tonight card: the night's games, leader and everyone's record at a glance
+• Win share, streaks, momentum chart and a full timestamped history for each matchup
+
+SHARE AND BACK UP
+• Share the standings or tonight's results as text to the group chat
+• Back up everything to a file you choose (Downloads, Drive, an SD card)
+• Restore on a new phone, or merge a backup into this one: it adds only the games you don't have yet, shows you what's coming first, and you can undo
 
 SOLIDS OR STRIPES
 • Tap the chip on each matchup to mark who's on solids and who's on stripes, so nobody "forgets" mid-rack
 
+WORKS FOR EVERYONE
+• Full TalkBack support: results, charts and stats are read out in plain sentences
+
 PRIVATE BY DESIGN
 • Everything stays on your phone
-• No ads, no account, no tracking, works with no signal in the back of the bar
+• No ads, no account, no tracking, no internet permission: works with no signal in the back of the bar
 
 Want to try it first? The free WhoStarts app has every feature, supported by a small banner ad.
 
