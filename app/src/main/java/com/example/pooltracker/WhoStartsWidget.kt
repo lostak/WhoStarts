@@ -1,0 +1,152 @@
+package com.example.pooltracker
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
+
+/**
+ * The home-screen widget: the matchup being played, who breaks next, the score
+ * or race, and a "won" button per team (up to three) that saves the result
+ * straight away, with Undo for a few minutes after. Tapping anywhere else opens
+ * the app. What it shows is worked out in [widgetState].
+ */
+class WhoStartsWidget : AppWidgetProvider() {
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        render(context, manager, ids)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        render(context, manager, intArrayOf(id))
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_RECORD -> {
+                val matchupId = intent.getStringExtra(EXTRA_MATCHUP)
+                val teamId = intent.getStringExtra(EXTRA_TEAM)
+                if (matchupId != null && teamId != null) {
+                    val saved = recordFromWidget(Storage.load(context), matchupId, teamId, System.currentTimeMillis())
+                    if (saved != null) {
+                        Storage.save(context, saved.first)
+                        Storage.saveWidgetRecord(context, saved.second)
+                    }
+                }
+                refresh(context)
+            }
+            ACTION_UNDO -> {
+                val record = Storage.loadWidgetRecord(context)
+                val undone = record?.let { undoFromWidget(Storage.load(context), it) }
+                if (undone != null) Storage.save(context, undone)
+                Storage.saveWidgetRecord(context, null)
+                refresh(context)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    companion object {
+        private const val ACTION_RECORD = "com.example.pooltracker.widget.RECORD"
+        private const val ACTION_UNDO = "com.example.pooltracker.widget.UNDO"
+        private const val EXTRA_MATCHUP = "matchupId"
+        private const val EXTRA_TEAM = "teamId"
+
+        private val CELLS = intArrayOf(R.id.widget_team1, R.id.widget_team2, R.id.widget_team3)
+        private val DOTS = intArrayOf(R.id.widget_team1_dot, R.id.widget_team2_dot, R.id.widget_team3_dot)
+        private val LABELS = intArrayOf(R.id.widget_team1_label, R.id.widget_team2_label, R.id.widget_team3_label)
+
+        private fun provider(context: Context) = ComponentName(context, WhoStartsWidget::class.java)
+
+        /** Redraw every WhoStarts widget from what's saved (after any change in the app). */
+        fun refresh(context: Context) {
+            val manager = AppWidgetManager.getInstance(context) ?: return
+            val ids = manager.getAppWidgetIds(provider(context))
+            if (ids.isNotEmpty()) render(context, manager, ids)
+        }
+
+        /** Whether a WhoStarts widget is on the home screen. */
+        fun isPlaced(context: Context): Boolean =
+            AppWidgetManager.getInstance(context)?.getAppWidgetIds(provider(context))?.isNotEmpty() == true
+
+        /** Whether the launcher lets the app offer to add its widget (Android 8+, most launchers). */
+        fun canPin(context: Context): Boolean =
+            AppWidgetManager.getInstance(context)?.isRequestPinAppWidgetSupported == true
+
+        /** Ask the launcher to add the widget; it shows its own confirmation. False if it can't. */
+        fun requestPin(context: Context): Boolean {
+            val manager = AppWidgetManager.getInstance(context) ?: return false
+            if (!manager.isRequestPinAppWidgetSupported) return false
+            return manager.requestPinAppWidget(provider(context), null, null)
+        }
+
+        private fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
+            val state = widgetState(Storage.load(context), System.currentTimeMillis(), Storage.loadWidgetRecord(context))
+            val views = views(context, state)
+            for (id in ids) manager.updateAppWidget(id, views)
+        }
+
+        private fun broadcast(context: Context, requestCode: Int, action: String, extras: Intent.() -> Unit): PendingIntent {
+            val intent = Intent(context, WhoStartsWidget::class.java).setAction(action).apply(extras)
+            return PendingIntent.getBroadcast(
+                context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun views(context: Context, state: WidgetState): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_whostarts)
+            views.setTextViewText(R.id.widget_title, state.title)
+            views.setTextViewText(R.id.widget_headline, state.headline)
+            views.setViewVisibility(R.id.widget_headline_dot_frame, if (state.headlineColorArgb != null) View.VISIBLE else View.GONE)
+            state.headlineColorArgb?.let { views.setInt(R.id.widget_headline_dot, "setColorFilter", it) }
+            views.setTextViewText(R.id.widget_detail, state.detail.orEmpty())
+            views.setViewVisibility(R.id.widget_detail, if (state.detail != null) View.VISIBLE else View.GONE)
+
+            // The whole widget opens the app (back where it was, like the launcher icon);
+            // the buttons and Undo take their own taps.
+            val open = Intent(context, MainActivity::class.java)
+                .setAction(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            views.setOnClickPendingIntent(
+                R.id.widget_root,
+                PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            )
+            views.setContentDescription(R.id.widget_root, state.description)
+
+            views.setViewVisibility(R.id.widget_buttons, if (state.buttons.isEmpty()) View.GONE else View.VISIBLE)
+            for (i in CELLS.indices) {
+                val button = state.buttons.getOrNull(i)
+                if (button == null || state.matchupId == null) {
+                    views.setViewVisibility(CELLS[i], View.GONE)
+                    continue
+                }
+                views.setViewVisibility(CELLS[i], View.VISIBLE)
+                views.setTextViewText(LABELS[i], button.label)
+                views.setInt(DOTS[i], "setColorFilter", button.colorArgb)
+                views.setContentDescription(CELLS[i], button.description)
+                views.setOnClickPendingIntent(
+                    CELLS[i],
+                    broadcast(context, 1 + i, ACTION_RECORD) {
+                        putExtra(EXTRA_MATCHUP, state.matchupId)
+                        putExtra(EXTRA_TEAM, button.teamId)
+                    }
+                )
+            }
+
+            if (state.undoLabel != null) {
+                views.setViewVisibility(R.id.widget_undo, View.VISIBLE)
+                views.setContentDescription(R.id.widget_undo, "Undo: ${state.undoLabel}")
+                views.setOnClickPendingIntent(R.id.widget_undo, broadcast(context, 10, ACTION_UNDO) {})
+            } else {
+                views.setViewVisibility(R.id.widget_undo, View.GONE)
+            }
+            return views
+        }
+    }
+}

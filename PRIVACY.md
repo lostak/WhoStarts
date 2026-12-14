@@ -30,6 +30,10 @@ After that, the file is yours: whoever can open it can read the names and result
 
 **Restore from a backup** reads only the file you pick in the file picker. Before anything changes, the app shows what the backup holds and asks you to confirm. If the phone already has matchups, you choose to **merge** the backup in (only games and matchups the phone doesn't have yet are added, and nothing already there is changed or removed) or to **replace** what's on the phone. Either way you can undo straight after.
 
+## Home-screen widget
+
+If you add the WhoStarts widget to your home screen, it shows the matchup you're playing (team or player names, who breaks next and the score) and has buttons to record a win. It reads and writes the same on-device data as the app and sends nothing anywhere. Anyone who can see your home screen can see what the widget shows; remove the widget to hide it.
+
 ## Sharing standings
 
 The **Share** button on the leaderboard hands a short text summary (player names and their wins and losses) to the app you pick from Android's share menu, such as a messaging app. WhoStarts sends nothing itself; the app you share to handles the text under its own privacy policy.

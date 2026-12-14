@@ -1,0 +1,4 @@
+<!-- A cream ring behind each colour dot, so dark team colours still show on the felt. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#F3EFE2" />
+</shape>
