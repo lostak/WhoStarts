@@ -27,11 +27,15 @@ A simple Android app to track who won the last game of pool.
 - **Archive** a matchup you're done with (long-press, or Matchup settings > Archive matchup) to tidy the home screen without losing anything: its games stay on the leaderboard, Tonight card and player cards. "Archived (3)" under the list opens the archive, most recently played first ("40 games · last played 3 Mar 2026"), with History and Restore for each. Archiving has Undo too
 - **The break**: every result now remembers who broke (the team the card said would break), and History has a section on whether breaking pays off at your table: "Breaker won 14 of 22 · 64%", a meter against an even share (50% head-to-head, 33% three ways), a verdict once there are 6 games ("Breaking pays off", "No real edge from the break", "Breaking doesn't help here") and each team's record on its own break and the other's ("Own break 8–3 · Bo's break 3–8"). It follows the period chips, Full history shows "Ann won · Bo broke", and tapping a game lets you fix who broke (or pick "Not sure"). Games saved before this update don't say who broke, so the stats start from your next game. TalkBack reads the section as one summary
 - **On the break** highlight: once someone has broken 5 times, their player card shows how they do on their own break across every matchup ("7–3 · 70%"); doubles breaks count for both partners
+- **Back up and restore**: More options > **Back up to a file** saves every matchup (archived ones too) with its whole history, races, colours and house rule as a dated file ("WhoStarts backup 2026-12-14.json") wherever you pick: Downloads, Drive, an SD card. **Restore from a backup** on a new phone (or after a reinstall) shows what the file holds before anything changes ("4 matchups · 120 games", "Backed up 14 Dec 2026 · last game 12 Dec 2026", the matchups it names) and what it will replace on this phone, then offers Undo. Files that aren't backups, are empty, or come from a newer version of the app are refused with a plain reason. No storage permission: it uses Android's file picker
+- **Share the standings**: the leaderboard has a **Share** button that sends the table as text to the group chat, for any period ("WhoStarts · Player leaderboard / December 2026 · 23 games / 1. Ann · 12–8 · 60% · races 2 of 3"). Opened from the Tonight card it shares the night instead: the headline, the race result and everyone's record
 - **Feel each result**: saving a result gives a confirm buzz, and a double pulse when it's a big one (a run ended, the lead changed, a round number). Turn it off under More options > **Vibrate on results**; it also follows the phone's own touch-feedback setting
 
 ## How data is stored
 Everything is saved locally on-device using SharedPreferences (JSON), so it
 persists between app launches. No account or internet connection needed.
+To move to a new phone, use More options > Back up to a file, then Restore
+from a backup on the new one.
 
 ## How to build it
 This is a standard Gradle-based Android Studio project.
@@ -65,6 +69,8 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 - `Breaks.kt` — the house break rule (winner breaks, loser breaks, take turns) and who breaks next.
 - `Periods.kt` — the All time / This month / This year filter for the leaderboard and each matchup's History.
 - `Session.kt` — finds tonight's session (games with no break over 3 hours) and its headline and standings.
+- `Backup.kt` — the backup file (a small header around the saved matchup JSON), reading it back with friendly refusals, and the restore dialog's lines; `BackupViews.kt` holds the file and share-sheet plumbing and the restore dialog.
+- `Share.kt` — the text the leaderboard's Share button sends, for a period or tonight's session.
 - `Storage.kt` — saves/loads matchups as JSON in SharedPreferences. Each team has a stable id, so removing a team in settings keeps every other team's results and the coin toss with the right team (older saves are given ids on load).
 - `PoolViewModel.kt` — holds app state and talks to `Storage`.
 
