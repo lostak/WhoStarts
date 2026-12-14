@@ -60,6 +60,37 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_WIDGET_SETUP = "widget_setup_pending"
+
+    /** Note a widget the launcher just added at the app's request (see [PendingWidgetSetup]). */
+    fun savePendingWidgetSetup(context: Context, setup: PendingWidgetSetup) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_WIDGET_SETUP, setup.encode())
+            .apply()
+    }
+
+    /** The widget waiting for its picker, if any, clearing it so it's only handled once. */
+    fun takePendingWidgetSetup(context: Context): PendingWidgetSetup? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_WIDGET_SETUP, null) ?: return null
+        prefs.edit().remove(KEY_WIDGET_SETUP).apply()
+        return PendingWidgetSetup.decode(raw)
+    }
+
+    /**
+     * Call [onChange] whenever a widget is noted for setup, until the returned
+     * function is called. The caller keeps the listener alive by holding that function.
+     */
+    fun watchPendingWidgetSetup(context: Context, onChange: () -> Unit): () -> Unit {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_WIDGET_SETUP) onChange()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     /** The result last saved from the home-screen widget, for its Undo. */
     fun loadWidgetRecord(context: Context): WidgetRecord? =
         WidgetRecord.decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_WIDGET_RECORD, null))

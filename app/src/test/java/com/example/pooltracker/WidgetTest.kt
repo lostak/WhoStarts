@@ -251,4 +251,32 @@ class WidgetTest {
         assertNull(choices[0].matchupId)
         assertEquals("Switches to whatever you play", choices[0].detail)
     }
+
+    @Test fun aWidgetAddedFromTheAppIsRememberedForItsPicker() {
+        val setup = PendingWidgetSetup(widgetId = 42, at = 1_000L)
+        assertEquals("42|1000", setup.encode())
+        assertEquals(setup, PendingWidgetSetup.decode(setup.encode()))
+        assertNull(PendingWidgetSetup.decode(null))
+        assertNull(PendingWidgetSetup.decode("garbage"))
+        assertNull(PendingWidgetSetup.decode("0|1000")) // AppWidgetManager.INVALID_APPWIDGET_ID
+        assertNull(PendingWidgetSetup.decode("42|soon"))
+        assertNull(PendingWidgetSetup.decode("42|1000|x"))
+    }
+
+    @Test fun thePickerOpensOnlyWhenFreshAndThereIsAChoice() {
+        val two = listOf(matchup(winners = listOf(1)), matchup(listOf("Cy", "Di")))
+        val setup = PendingWidgetSetup(7, at = 10 * minute)
+        assertTrue(setup.isFresh(10 * minute))
+        assertTrue(setup.shouldOpenPicker(11 * minute, two))
+        // Too late: the note is stale (the app wasn't opened again for a while).
+        assertTrue(!setup.isFresh(10 * minute + PendingWidgetSetup.WINDOW_MS + 1))
+        assertTrue(!setup.shouldOpenPicker(10 * minute + PendingWidgetSetup.WINDOW_MS + 1, two))
+        // A clock that went backwards isn't trusted either.
+        assertTrue(!setup.isFresh(9 * minute))
+        // One matchup on the home screen (the other archived): following and pinning are the same.
+        val oneLive = listOf(matchup(winners = listOf(1)), matchup(listOf("Cy", "Di"), archived = true))
+        assertTrue(setup.isFresh(11 * minute))
+        assertTrue(!setup.shouldOpenPicker(11 * minute, oneLive))
+        assertTrue(!setup.shouldOpenPicker(11 * minute, emptyList()))
+    }
 }

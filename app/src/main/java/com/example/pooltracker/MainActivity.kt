@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -125,6 +128,13 @@ import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Draw behind the system bars on every Android version (15+ does anyway) with
+        // light icons, since the app is always dark; the Scaffold keeps content clear
+        // of the status bar, nav bar and any camera cutout.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         setContent {
             PoolTrackerTheme {
@@ -262,15 +272,47 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val canPinWidget = remember { WhoStartsWidget.canPin(context) }
     var widgetPlaced by remember { mutableStateOf(WhoStartsWidget.isPlaced(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    // A widget added from the app gets its "Widget shows" picker straight after,
+    // when there's more than one matchup to choose from (launchers only open it
+    // for widgets dragged from their own list). The launcher's callback can land
+    // just before or just after the app comes back, so check on resume and while
+    // in front.
+    val setUpAddedWidget: () -> Unit = {
+        val pending = Storage.takePendingWidgetSetup(context)
+        val at = System.currentTimeMillis()
+        if (pending != null && pending.isFresh(at) && WhoStartsWidget.exists(context, pending.widgetId)) {
+            widgetPlaced = true
+            if (pending.shouldOpenPicker(at, viewModel.matchups)) {
+                WhoStartsWidget.openSettings(context, pending.widgetId)
+            } else {
+                showMessage("Widget added to your home screen")
+            }
+        }
+    }
     DisposableEffect(lifecycleOwner) {
+        var stopWatching: (() -> Unit)? = null
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.reloadIfChanged()
-                widgetPlaced = WhoStartsWidget.isPlaced(context)
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.reloadIfChanged()
+                    widgetPlaced = WhoStartsWidget.isPlaced(context)
+                    setUpAddedWidget()
+                    stopWatching = Storage.watchPendingWidgetSetup(context) {
+                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) setUpAddedWidget()
+                    }
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    stopWatching?.invoke()
+                    stopWatching = null
+                }
+                else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            stopWatching?.invoke()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
     val addWidget: () -> Unit = {
         if (!WhoStartsWidget.requestPin(context)) {
@@ -302,6 +344,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // safeDrawing rather than just the system bars, so a camera cutout in
+        // landscape doesn't cover the list, the + button or the snackbar either.
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
                 val visuals = data.visuals
@@ -399,7 +444,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = FeltGreenDark,
                     titleContentColor = CueCream
-                )
+                ),
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
             )
         },
         floatingActionButton = {
@@ -470,96 +516,109 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (session != null) {
-                    item(key = "session") {
-                        SessionCard(
-                            session = session,
-                            zone = zone,
-                            onOpen = { leaderboardForSession = true; showLeaderboard = true }
-                        )
+            // The list scrolls behind the see-through nav bar; its padding keeps the
+            // first and last cards clear of the bars (and of a cutout in landscape).
+            // On a tablet or a phone on its side the cards stay a readable width,
+            // centred, rather than stretching across the whole screen.
+            val direction = LocalLayoutDirection.current
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(
+                        start = padding.calculateStartPadding(direction) + 12.dp,
+                        top = padding.calculateTopPadding() + 12.dp,
+                        end = padding.calculateEndPadding(direction) + 12.dp,
+                        bottom = padding.calculateBottomPadding() + 12.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (session != null) {
+                        item(key = "session") {
+                            SessionCard(
+                                session = session,
+                                zone = zone,
+                                onOpen = { leaderboardForSession = true; showLeaderboard = true }
+                            )
+                        }
                     }
-                }
-                if (tip != null) {
-                    item(key = "tip") {
-                        TipCard(
-                            tip = tip,
-                            canPinWidget = canPinWidget,
-                            onAddWidget = addWidget,
-                            onGotIt = { viewModel.dismissTip(tip) },
-                            onHideAll = { viewModel.dismissTip(null) }
-                        )
+                    if (tip != null) {
+                        item(key = "tip") {
+                            TipCard(
+                                tip = tip,
+                                canPinWidget = canPinWidget,
+                                onAddWidget = addWidget,
+                                onGotIt = { viewModel.dismissTip(tip) },
+                                onHideAll = { viewModel.dismissTip(null) }
+                            )
+                        }
                     }
-                }
-                items(orderedMatchups, key = { it.id }) { matchup ->
-                    MatchupRow(
-                        matchup = matchup,
-                        knownPlayers = viewModel.knownPlayers,
-                        now = now,
-                        onRematch = { startRematch(matchup.id) },
-                        onArchive = { archiveMatchup(matchup) },
-                        onStartRace = { target -> startRace(matchup.id, target) },
-                        onStopRace = { stopRace(matchup.id) },
-                        onToggle = { team ->
-                            val saved = viewModel.recordResult(matchup, team)
-                            if (saved != null) {
-                                if (viewModel.hapticsOn) {
-                                    val feel = viewModel.matchups.find { it.id == matchup.id }?.resultFeel()
-                                        ?: ResultFeel.ORDINARY
-                                    scope.launch { view.playResultHaptic(feel) }
-                                }
-                                // "Ann won", plus anything notable: "· ends Bo's 4-game run",
-                                // "· 50th win". The snackbar is announced by TalkBack too.
-                                // Under "loser breaks" or "take turns" it also says who breaks next.
-                                val updated = viewModel.matchups.find { it.id == matchup.id }
-                                val message = updated?.resultMessageWithBreak()
-                                    ?: "${matchup.teamName(team)} won"
-                                // Rematch on the same bar: one tap starts the next rack.
-                                val rematch = updated?.takeIf { it.canRematch }
-                                    ?.rematchDescription(System.currentTimeMillis())
-                                scope.launch {
-                                    // Replace any earlier "won" message so Undo always
-                                    // refers to the result the player just saved.
-                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                    val action = snackbarHostState.showSnackbar(
-                                        ResultSnackbarVisuals(message, rematch) { startRematch(matchup.id) }
-                                    )
-                                    if (action == SnackbarResult.ActionPerformed) {
-                                        viewModel.undoResult(matchup.id, saved)
+                    items(orderedMatchups, key = { it.id }) { matchup ->
+                        MatchupRow(
+                            matchup = matchup,
+                            knownPlayers = viewModel.knownPlayers,
+                            now = now,
+                            onRematch = { startRematch(matchup.id) },
+                            onArchive = { archiveMatchup(matchup) },
+                            onStartRace = { target -> startRace(matchup.id, target) },
+                            onStopRace = { stopRace(matchup.id) },
+                            onToggle = { team ->
+                                val saved = viewModel.recordResult(matchup, team)
+                                if (saved != null) {
+                                    if (viewModel.hapticsOn) {
+                                        val feel = viewModel.matchups.find { it.id == matchup.id }?.resultFeel()
+                                            ?: ResultFeel.ORDINARY
+                                        scope.launch { view.playResultHaptic(feel) }
+                                    }
+                                    // "Ann won", plus anything notable: "· ends Bo's 4-game run",
+                                    // "· 50th win". The snackbar is announced by TalkBack too.
+                                    // Under "loser breaks" or "take turns" it also says who breaks next.
+                                    val updated = viewModel.matchups.find { it.id == matchup.id }
+                                    val message = updated?.resultMessageWithBreak()
+                                        ?: "${matchup.teamName(team)} won"
+                                    // Rematch on the same bar: one tap starts the next rack.
+                                    val rematch = updated?.takeIf { it.canRematch }
+                                        ?.rematchDescription(System.currentTimeMillis())
+                                    scope.launch {
+                                        // Replace any earlier "won" message so Undo always
+                                        // refers to the result the player just saved.
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        val action = snackbarHostState.showSnackbar(
+                                            ResultSnackbarVisuals(message, rematch) { startRematch(matchup.id) }
+                                        )
+                                        if (action == SnackbarResult.ActionPerformed) {
+                                            viewModel.undoResult(matchup.id, saved)
+                                        }
                                     }
                                 }
-                            }
-                        },
-                        onHistoryClick = { historyTarget = matchup },
-                        onDelete = { viewModel.removeMatchup(matchup) },
-                        onUpdateTeams = { teams -> viewModel.updateTeams(matchup.id, teams) },
-                        onSetSolids = { solids -> viewModel.setSolids(matchup.id, solids) },
-                        onSetBreakRule = { rule -> viewModel.setBreakRule(matchup.id, rule) },
-                        onFirstBreaker = { team -> viewModel.setFirstBreaker(matchup.id, team) }
-                    )
-                }
-                if (archived.isNotEmpty()) {
-                    item(key = "archive") {
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            TextButton(
-                                onClick = { showArchive = true },
-                                modifier = Modifier.semantics { contentDescription = archiveLinkDescription(archived.size) }
-                            ) {
-                                Icon(ArchiveIcon, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(archiveLinkLabel(archived.size), color = OnSurfaceMuted)
+                            },
+                            onHistoryClick = { historyTarget = matchup },
+                            onDelete = { viewModel.removeMatchup(matchup) },
+                            onUpdateTeams = { teams -> viewModel.updateTeams(matchup.id, teams) },
+                            onSetSolids = { solids -> viewModel.setSolids(matchup.id, solids) },
+                            onSetBreakRule = { rule -> viewModel.setBreakRule(matchup.id, rule) },
+                            onFirstBreaker = { team -> viewModel.setFirstBreaker(matchup.id, team) }
+                        )
+                    }
+                    if (archived.isNotEmpty()) {
+                        item(key = "archive") {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                TextButton(
+                                    onClick = { showArchive = true },
+                                    modifier = Modifier.semantics { contentDescription = archiveLinkDescription(archived.size) }
+                                ) {
+                                    Icon(ArchiveIcon, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(archiveLinkLabel(archived.size), color = OnSurfaceMuted)
+                                }
                             }
                         }
                     }
+                    // Room for the last card's buttons above the floating + button.
+                    item(key = "fab-space") { Spacer(modifier = Modifier.height(64.dp)) }
                 }
-                // Room for the last card's buttons above the floating + button.
-                item(key = "fab-space") { Spacer(modifier = Modifier.height(64.dp)) }
             }
         }
     }
@@ -2843,6 +2902,8 @@ fun LeaderboardDialog(
     val context = LocalContext.current
     val anyGames = standings.any { it.games > 0 }
     var profileOf by remember { mutableStateOf<String?>(null) }
+    // The opponent whose rivalry with [profileOf] is open, from their player card.
+    var rivalOf by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2902,7 +2963,21 @@ fun LeaderboardDialog(
     )
 
     profileOf?.let { name -> playerProfile(matchups, name) }?.let { profile ->
-        PlayerProfileDialog(profile = profile, scopeLabel = scopeLabel, onDismiss = { profileOf = null })
+        PlayerProfileDialog(
+            profile = profile,
+            scopeLabel = scopeLabel,
+            onOpenRival = { opponent -> rivalOf = opponent },
+            onDismiss = { profileOf = null; rivalOf = null }
+        )
+    }
+
+    // A rivalry opens on top of the player card; Back returns to the card.
+    val rivalPlayer = profileOf
+    val rivalOpponent = rivalOf
+    if (rivalPlayer != null && rivalOpponent != null) {
+        pairRivalry(matchups, rivalPlayer, rivalOpponent)?.let { rivalry ->
+            RivalryDialog(rivalry = rivalry, zone = remember { ZoneId.systemDefault() }, onDismiss = { rivalOf = null })
+        }
     }
 }
 
@@ -3125,10 +3200,28 @@ private fun DialogSectionHeading(text: String) {
  * wins (green), losses (red) and, in three-ways, games someone else won (grey).
  */
 @Composable
-private fun RecordRow(name: String, record: String, wins: Int, losses: Int, others: Int, spoken: String) {
+private fun RecordRow(
+    name: String,
+    record: String,
+    wins: Int,
+    losses: Int,
+    others: Int,
+    spoken: String,
+    onClick: (() -> Unit)? = null,
+    clickLabel: String? = null
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                // A tappable row is a button at least 48dp tall, with TalkBack's action named.
+                if (onClick != null) {
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
+                } else Modifier
+            )
             .padding(vertical = 5.dp)
             .clearAndSetSemantics { contentDescription = spoken }
     ) {
@@ -3142,6 +3235,14 @@ private fun RecordRow(name: String, record: String, wins: Int, losses: Int, othe
                 modifier = Modifier.weight(1f)
             )
             Text(record, color = OnSurfaceMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (onClick != null) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = OnSurfaceMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
         Spacer(modifier = Modifier.height(4.dp))
         Row(
@@ -3192,7 +3293,12 @@ private fun HighlightTile(highlight: Highlight, modifier: Modifier = Modifier) {
  * record against each opponent, and how they do with each partner.
  */
 @Composable
-fun PlayerProfileDialog(profile: PlayerProfile, scopeLabel: String, onDismiss: () -> Unit) {
+fun PlayerProfileDialog(
+    profile: PlayerProfile,
+    scopeLabel: String,
+    onOpenRival: ((String) -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
     val rivals = profile.rivals.filter { it.games > 0 }
     val partners = profile.partners.filter { it.games > 0 }
     AlertDialog(
@@ -3277,6 +3383,14 @@ fun PlayerProfileDialog(profile: PlayerProfile, scopeLabel: String, onDismiss: (
 
                     if (rivals.isNotEmpty()) {
                         DialogSectionHeading("Head-to-head")
+                        if (onOpenRival != null) {
+                            Text(
+                                "Tap an opponent for your rivalry",
+                                color = OnSurfaceMuted,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
                         rivals.forEach { r ->
                             RecordRow(
                                 name = "vs ${r.opponent}",
@@ -3284,7 +3398,9 @@ fun PlayerProfileDialog(profile: PlayerProfile, scopeLabel: String, onDismiss: (
                                 wins = r.wins,
                                 losses = r.losses,
                                 others = r.othersWon,
-                                spoken = r.spokenSummary()
+                                spoken = r.spokenSummary(),
+                                onClick = onOpenRival?.let { open -> { open(r.opponent) } },
+                                clickLabel = "open the rivalry with ${r.opponent}"
                             )
                         }
                     }

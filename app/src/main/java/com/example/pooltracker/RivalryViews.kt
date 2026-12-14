@@ -1,0 +1,297 @@
+package com.example.pooltracker
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.ZoneId
+
+/** The second rival's colour: a lighter chalk blue that reads on the dark dialog. */
+private val RivalBlue = Color(0xFF8DBFCF)
+private val OnRival = Color(0xFF10201A)
+
+/**
+ * Two players' rivalry, opened from an opponent's row on a player card: the
+ * score between them, who's on a run, the last 10 games, each one's best run,
+ * one-on-one against team games, how each does on their own break, and where
+ * they've met. The first player is in brass, the second in chalk blue, and the
+ * recent strip has letters too so it never relies on colour alone.
+ */
+@Composable
+fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val (badgeA, badgeB) = rivalry.badges()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceVariant,
+        titleContentColor = CueCream,
+        textContentColor = CueCream,
+        title = {
+            Column {
+                Text(
+                    "${rivalry.a} vs ${rivalry.b}",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(rivalry.subtitle(zone), color = OnSurfaceMuted, fontSize = 13.sp)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Scoreboard(rivalry)
+
+                rivalry.runLabel()?.let { run ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val leader = rivalry.currentRun?.first
+                    Text(
+                        run,
+                        color = if (leader == Meeting.A) Brass else RivalBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
+                }
+
+                RivalrySectionHeading("Last ${rivalry.recent().size.coerceAtLeast(1)} games")
+                val recentText = rivalry.recentSpoken()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .clearAndSetSemantics { contentDescription = recentText },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rivalry.recent().forEach { m ->
+                        val (fill, label) = when (m) {
+                            Meeting.A -> Brass to badgeA
+                            Meeting.B -> RivalBlue to badgeB
+                            Meeting.OTHER -> Color.Transparent to "·"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(fill)
+                                .border(1.5.dp, if (m == Meeting.OTHER) OnSurfaceMuted else fill, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                color = if (m == Meeting.OTHER) OnSurfaceMuted else OnRival,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                RivalrySectionHeading("Best run")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearAndSetSemantics { contentDescription = rivalry.bestRunsSpoken() },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RunTile(rivalry.a, rivalry.bestRun(Meeting.A), Brass, Modifier.weight(1f))
+                    RunTile(rivalry.b, rivalry.bestRun(Meeting.B), RivalBlue, Modifier.weight(1f))
+                }
+
+                val formats = rivalry.formatLines()
+                if (formats.isNotEmpty()) {
+                    RivalrySectionHeading("How they meet")
+                    formats.forEach { (label, record) -> RivalryRecordRow(label, record, rivalry) }
+                }
+
+                val breaks = rivalry.breakLines()
+                if (breaks.isNotEmpty()) {
+                    RivalrySectionHeading("On the break")
+                    breaks.forEach { line ->
+                        Text(line, color = CueCream, fontSize = 14.sp, modifier = Modifier.padding(vertical = 3.dp))
+                    }
+                }
+
+                if (rivalry.matchups.size > 1) {
+                    RivalrySectionHeading("Matchups")
+                    rivalry.matchups.forEach { m -> RivalryRecordRow(m.title, m.record, rivalry) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Back", color = Brass, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            val share = remember(rivalry) { rivalry.shareText(zone) }
+            TextButton(
+                onClick = { context.openShareSheet(share, "Share rivalry") },
+                modifier = Modifier.semantics { contentDescription = "Share this rivalry" }
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, tint = RivalBlue, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Share", color = RivalBlue)
+            }
+        }
+    )
+}
+
+/** The big score ("Ann 12 – 8 Bo"), the split bar and who leads, read by TalkBack as one sentence. */
+@Composable
+private fun Scoreboard(rivalry: PairRivalry) {
+    val (shareA, shareB) = rivalry.shares()
+    val spoken = rivalry.spokenSummary() + ". Win share: ${rivalry.a} $shareA%, ${rivalry.b} $shareB%"
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(FeltGreenDark)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .clearAndSetSemantics { contentDescription = spoken }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(rivalry.a, color = Brass, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${rivalry.aWins}", color = CueCream, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("–", color = OnSurfaceMuted, fontSize = 24.sp)
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Text(
+                    rivalry.b,
+                    color = RivalBlue,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End
+                )
+                Text("${rivalry.bWins}", color = CueCream, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        SplitBar(rivalry.aWins, rivalry.bWins, rivalry.othersWon, height = 8)
+        Spacer(modifier = Modifier.height(6.dp))
+        Row {
+            Text("$shareA%", color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(rivalry.headline(), color = CueCream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("$shareB%", color = OnSurfaceMuted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** Brass for the first player's wins, blue for the second's, grey for a third team's. */
+@Composable
+private fun SplitBar(a: Int, b: Int, others: Int, height: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(OnSurfaceMuted.copy(alpha = 0.18f))
+    ) {
+        listOf(a to Brass, b to RivalBlue, others to OnSurfaceMuted.copy(alpha = 0.45f))
+            .filter { it.first > 0 }
+            .forEach { (n, c) -> Box(modifier = Modifier.weight(n.toFloat()).fillMaxHeight().background(c)) }
+    }
+}
+
+@Composable
+private fun RunTile(name: String, run: Int, accent: Color, modifier: Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(FeltGreenDark)
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(name, color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            if (run == 0) "No wins yet" else if (run == 1) "1 game" else "$run in a row",
+            color = CueCream,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+/** One line: a label, the record between them ("9–5") and its split bar. */
+@Composable
+private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: PairRivalry) {
+    val others = if (record.othersWon > 0) ", ${record.othersWon} won by someone else" else ""
+    val spoken = "$label: ${rivalry.a} ${record.aWins}, ${rivalry.b} ${record.bWins}$others"
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .clearAndSetSemantics { contentDescription = spoken }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                color = CueCream,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(record.label(), color = OnSurfaceMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        SplitBar(record.aWins, record.bWins, record.othersWon, height = 5)
+    }
+}
+
+/** A section heading in the rivalry dialog, marked as a heading for TalkBack. */
+@Composable
+private fun RivalrySectionHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = OnSurfaceMuted,
+        modifier = Modifier
+            .padding(top = 14.dp, bottom = 6.dp)
+            .semantics { heading() }
+    )
+}
