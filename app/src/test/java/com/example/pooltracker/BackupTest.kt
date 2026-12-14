@@ -147,4 +147,16 @@ class BackupTest {
         assertEquals(listOf("Ann vs Bo's team", "Cy vs Ed", "Fay vs Gil"), backup.previewLines())
         assertEquals(listOf("Ann vs Bo's team", "and 2 more"), backup.previewLines(max = 1))
     }
+
+    @Test fun theVibrateSettingTravelsWithTheBackup() {
+        assertEquals(false, decodeBackup(encodeBackup(listOf(annBo), savedAt = 1, hapticsOn = false)).hapticsOn)
+        assertEquals(true, decodeBackup(encodeBackup(listOf(annBo), savedAt = 1, hapticsOn = true)).hapticsOn)
+        // Backups from before settings were kept, bare saves and garbled values leave the phone's setting alone.
+        assertNull(decodeBackup(encodeBackup(listOf(annBo), savedAt = 1)).hapticsOn)
+        assertNull(decodeBackup(Storage.encode(listOf(annBo))).hapticsOn)
+        val garbled = """{"app":"WhoStarts","format":1,"settings":{"vibrateOnResults":"no"},"matchups":${Storage.encode(listOf(annBo))}}"""
+        assertNull(decodeBackup(garbled).hapticsOn)
+        // Still format 1, so the app before this version reads it (and ignores the setting).
+        assertTrue(encodeBackup(listOf(annBo), savedAt = 1, hapticsOn = false).contains("\"format\": 1"))
+    }
 }

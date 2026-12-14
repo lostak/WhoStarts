@@ -266,9 +266,10 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             val snapshot = viewModel.matchups.toList()
+            val haptics = viewModel.hapticsOn
             scope.launch {
                 val saved = withContext(Dispatchers.IO) {
-                    runCatching { context.writeBackup(uri, snapshot, System.currentTimeMillis()) }.isSuccess
+                    runCatching { context.writeBackup(uri, snapshot, System.currentTimeMillis(), haptics) }.isSuccess
                 }
                 showMessage(if (saved) backedUpMessage(snapshot) else "Couldn't save the backup there. Try another folder.")
             }
@@ -607,20 +608,35 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             backup = backup,
             current = viewModel.matchups,
             zone = zone,
-            onRestore = {
+            onConfirm = { mode ->
                 pendingRestore = null
                 historyTarget = null
                 showLeaderboard = false
                 showArchive = false
-                val before = viewModel.replaceAll(backup.matchups)
+                val hapticsBefore = viewModel.hapticsOn
+                val message: String
+                val before: List<Matchup>
+                if (mode == RestoreMode.MERGE) {
+                    // Worked out again from what's here now; this phone's settings stay as they are.
+                    val plan = mergeBackup(viewModel.matchups.toList(), backup.matchups)
+                    before = viewModel.replaceAll(plan.matchups)
+                    message = plan.mergedMessage()
+                } else {
+                    before = viewModel.replaceAll(backup.matchups)
+                    backup.hapticsOn?.let { viewModel.setHaptics(it) }
+                    message = backup.restoredMessage()
+                }
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     val action = snackbarHostState.showSnackbar(
-                        message = backup.restoredMessage(),
+                        message = message,
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Long
                     )
-                    if (action == SnackbarResult.ActionPerformed) viewModel.replaceAll(before)
+                    if (action == SnackbarResult.ActionPerformed) {
+                        viewModel.replaceAll(before)
+                        viewModel.setHaptics(hapticsBefore)
+                    }
                 }
             },
             onDismiss = { pendingRestore = null }

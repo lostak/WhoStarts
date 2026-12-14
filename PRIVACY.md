@@ -24,11 +24,11 @@ If you have turned on backup in your Android settings, Android may include the a
 
 ## Backup files you make
 
-In the app's menu, **Back up to a file** saves a copy of your matchups (team and player names, colors, house rules, races and every game result with its time) as a file. Android's file picker opens and you choose where the file goes, such as your phone's Downloads folder or a cloud drive app. The app writes only that one file, and only when you ask. It doesn't get access to anything else in your files.
+In the app's menu, **Back up to a file** saves a copy of your matchups (team and player names, colors, house rules, races and every game result with its time) and the Vibrate on results setting as a file. Android's file picker opens and you choose where the file goes, such as your phone's Downloads folder or a cloud drive app. The app writes only that one file, and only when you ask. It doesn't get access to anything else in your files.
 
 After that, the file is yours: whoever can open it can read the names and results in it, and if you save it to a cloud drive, that service's own privacy policy applies. We never receive it.
 
-**Restore from a backup** reads only the file you pick in the file picker. Before anything changes, the app shows what the backup holds and asks you to confirm, because restoring replaces the matchups on the phone (you can undo straight after).
+**Restore from a backup** reads only the file you pick in the file picker. Before anything changes, the app shows what the backup holds and asks you to confirm. If the phone already has matchups, you choose to **merge** the backup in (only games and matchups the phone doesn't have yet are added, and nothing already there is changed or removed) or to **replace** what's on the phone. Either way you can undo straight after.
 
 ## Sharing standings
 
