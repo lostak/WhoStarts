@@ -106,7 +106,7 @@ fun Session.raceLine(): String? {
 }
 
 /** Spoken race line: "Ann won the race to 5, 5 games to 3" or "3 races: Ann won 2, Bo won 1". */
-private fun Session.raceDescription(): String? {
+internal fun Session.raceDescription(): String? {
     val finished = finishedRaces()
     if (finished.isEmpty()) return null
     if (finished.size == 1) return finished[0].let { (m, state) -> m.raceResultDescription(state) }

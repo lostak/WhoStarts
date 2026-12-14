@@ -32,6 +32,20 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_RECAP_DISMISSED = "recap_dismissed_start"
+
+    /** The start of the session whose recap card was closed with its ×, or null (see [nightRecap]). */
+    fun loadDismissedRecap(context: Context): Long? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_RECAP_DISMISSED, -1L).takeIf { it >= 0 }
+
+    fun saveDismissedRecap(context: Context, sessionStart: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_RECAP_DISMISSED, sessionStart)
+            .apply()
+    }
+
     private const val KEY_DISMISSED_TIPS = "dismissed_tips"
 
     /** Getting-started tips put away with "Got it" or "Hide tips" (see [nextTip]). */

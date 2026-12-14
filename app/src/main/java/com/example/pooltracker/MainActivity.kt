@@ -190,6 +190,10 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     }
     val zone = remember { ZoneId.systemDefault() }
     val session = currentSession(viewModel.matchups, maxOf(clock, System.currentTimeMillis()))
+    // Once the Tonight card has gone, the night's recap (MVP, best run) until it's closed.
+    val recap = nightRecap(viewModel.matchups, maxOf(clock, System.currentTimeMillis()), viewModel.dismissedRecap)
+    // Whether the leaderboard was opened from the recap card (that night only).
+    var leaderboardForRecap by remember { mutableStateOf(false) }
 
     // Most recently played first (new, unplayed matchups on top). The order is worked
     // out when the screen opens or a matchup is added or removed, not after every
@@ -366,7 +370,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     var menuOpen by remember { mutableStateOf(false) }
                     val uriHandler = LocalUriHandler.current
                     if (viewModel.matchups.isNotEmpty()) {
-                        IconButton(onClick = { leaderboardForSession = false; showLeaderboard = true }) {
+                        IconButton(onClick = { leaderboardForSession = false; leaderboardForRecap = false; showLeaderboard = true }) {
                             Icon(Icons.Default.Star, contentDescription = "Player leaderboard", tint = CueCream)
                         }
                     }
@@ -379,6 +383,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             onClick = {
                                 menuOpen = false
                                 leaderboardForSession = false
+                                leaderboardForRecap = false
                                 showLeaderboard = true
                             }
                         )
@@ -540,7 +545,18 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             SessionCard(
                                 session = session,
                                 zone = zone,
-                                onOpen = { leaderboardForSession = true; showLeaderboard = true }
+                                onOpen = { leaderboardForSession = true; leaderboardForRecap = false; showLeaderboard = true }
+                            )
+                        }
+                    }
+                    if (recap != null) {
+                        item(key = "recap") {
+                            RecapCard(
+                                recap = recap,
+                                now = now,
+                                zone = zone,
+                                onOpen = { leaderboardForRecap = true; leaderboardForSession = false; showLeaderboard = true },
+                                onClose = { viewModel.dismissRecap(recap.session.start) }
                             )
                         }
                     }
@@ -672,7 +688,16 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     if (showLeaderboard) {
         // If the session goes stale while its leaderboard is open, fall back to all time.
         val sessionScope = session?.takeIf { leaderboardForSession }
-        if (sessionScope != null) {
+        val recapScope = recap?.takeIf { leaderboardForRecap }
+        if (recapScope != null) {
+            LeaderboardDialog(
+                scopeLabel = "${recapScope.session.recapTitle(now, zone)} · ${recapScope.session.gamesAndLength()}",
+                standings = recapScope.session.standings,
+                matchups = recapScope.session.matchups,
+                shareText = recapScope.shareText(now, zone),
+                onDismiss = { showLeaderboard = false }
+            )
+        } else if (sessionScope != null) {
             LeaderboardDialog(
                 scopeLabel = sessionScope.subtitle(zone),
                 standings = sessionScope.standings,
@@ -2966,6 +2991,7 @@ fun LeaderboardDialog(
         PlayerProfileDialog(
             profile = profile,
             scopeLabel = scopeLabel,
+            mvp = mvpHighlight(matchups, profile.name, System.currentTimeMillis()),
             onOpenRival = { opponent -> rivalOf = opponent },
             onDismiss = { profileOf = null; rivalOf = null }
         )
@@ -3296,6 +3322,7 @@ private fun HighlightTile(highlight: Highlight, modifier: Modifier = Modifier) {
 fun PlayerProfileDialog(
     profile: PlayerProfile,
     scopeLabel: String,
+    mvp: Highlight? = null,
     onOpenRival: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -3365,7 +3392,7 @@ fun PlayerProfileDialog(
                         }
                     }
 
-                    val highlights = profile.highlights()
+                    val highlights = withMvpHighlight(profile.highlights(), mvp)
                     if (highlights.isNotEmpty()) {
                         DialogSectionHeading("Highlights")
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
