@@ -46,6 +46,19 @@ object Storage {
     }
 
     private const val KEY_WIDGET_RECORD = "widget_last_record"
+    private const val KEY_WIDGET_PIN = "widget_pin_"
+
+    /** The matchup id home-screen widget [widgetId] is pinned to, or null to follow the latest. */
+    fun loadWidgetPin(context: Context, widgetId: Int): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_WIDGET_PIN + widgetId, null)
+
+    /** Pin widget [widgetId] to [matchupId]; null makes it follow the latest again (and forgets it). */
+    fun saveWidgetPin(context: Context, widgetId: Int, matchupId: String?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .apply { if (matchupId == null) remove(KEY_WIDGET_PIN + widgetId) else putString(KEY_WIDGET_PIN + widgetId, matchupId) }
+            .apply()
+    }
 
     /** The result last saved from the home-screen widget, for its Undo. */
     fun loadWidgetRecord(context: Context): WidgetRecord? =

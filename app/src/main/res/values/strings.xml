@@ -1,3 +1,4 @@
 <resources>
+    <string name="widget_config_label">WhoStarts widget</string>
     <string name="widget_description">Who breaks next and the score, with a button to record each win</string>
 </resources>

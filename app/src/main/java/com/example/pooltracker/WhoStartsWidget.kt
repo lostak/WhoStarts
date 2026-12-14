@@ -14,7 +14,8 @@ import android.widget.RemoteViews
  * The home-screen widget: the matchup being played, who breaks next, the score
  * or race, and a "won" button per team (up to three) that saves the result
  * straight away, with Undo for a few minutes after. Tapping anywhere else opens
- * the app. What it shows is worked out in [widgetState].
+ * the app. Each widget follows the latest matchup unless it's pinned to one in
+ * [WidgetConfigActivity]. What it shows is worked out in [widgetState].
  */
 class WhoStartsWidget : AppWidgetProvider() {
 
@@ -24,6 +25,10 @@ class WhoStartsWidget : AppWidgetProvider() {
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
         render(context, manager, intArrayOf(id))
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        for (id in ids) Storage.saveWidgetPin(context, id, null)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -86,10 +91,22 @@ class WhoStartsWidget : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
-            val state = widgetState(Storage.load(context), System.currentTimeMillis(), Storage.loadWidgetRecord(context))
-            val views = views(context, state)
-            for (id in ids) manager.updateAppWidget(id, views)
+            val matchups = Storage.load(context)
+            val now = System.currentTimeMillis()
+            val record = Storage.loadWidgetRecord(context)
+            // Each widget can be pinned to its own matchup, so each gets its own views.
+            for (id in ids) {
+                val state = widgetState(matchups, now, record, Storage.loadWidgetPin(context, id))
+                manager.updateAppWidget(id, views(context, id, state))
+            }
         }
+
+        /**
+         * A tap on widget [widgetId]'s [slot]. The request code is unique per widget
+         * and slot so two widgets showing different matchups don't share (and
+         * overwrite) each other's PendingIntents.
+         */
+        private fun requestCode(widgetId: Int, slot: Int) = widgetId * 16 + slot
 
         private fun broadcast(context: Context, requestCode: Int, action: String, extras: Intent.() -> Unit): PendingIntent {
             val intent = Intent(context, WhoStartsWidget::class.java).setAction(action).apply(extras)
@@ -98,7 +115,7 @@ class WhoStartsWidget : AppWidgetProvider() {
             )
         }
 
-        private fun views(context: Context, state: WidgetState): RemoteViews {
+        private fun views(context: Context, widgetId: Int, state: WidgetState): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_whostarts)
             views.setTextViewText(R.id.widget_title, state.title)
             views.setTextViewText(R.id.widget_headline, state.headline)
@@ -107,15 +124,25 @@ class WhoStartsWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_detail, state.detail.orEmpty())
             views.setViewVisibility(R.id.widget_detail, if (state.detail != null) View.VISIBLE else View.GONE)
 
-            // The whole widget opens the app (back where it was, like the launcher icon);
+            // The whole widget opens the app (back where it was, like the launcher icon),
+            // or, when its pinned matchup has gone, its settings to pick another;
             // the buttons and Undo take their own taps.
-            val open = Intent(context, MainActivity::class.java)
-                .setAction(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_LAUNCHER)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            val open = if (state.pinFallback != null) {
+                Intent(context, WidgetConfigActivity::class.java)
+                    .setAction(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            } else {
+                Intent(context, MainActivity::class.java)
+                    .setAction(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            }
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                PendingIntent.getActivity(
+                    context, requestCode(widgetId, 0), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
             )
             views.setContentDescription(R.id.widget_root, state.description)
 
@@ -132,7 +159,7 @@ class WhoStartsWidget : AppWidgetProvider() {
                 views.setContentDescription(CELLS[i], button.description)
                 views.setOnClickPendingIntent(
                     CELLS[i],
-                    broadcast(context, 1 + i, ACTION_RECORD) {
+                    broadcast(context, requestCode(widgetId, 1 + i), ACTION_RECORD) {
                         putExtra(EXTRA_MATCHUP, state.matchupId)
                         putExtra(EXTRA_TEAM, button.teamId)
                     }
@@ -142,7 +169,7 @@ class WhoStartsWidget : AppWidgetProvider() {
             if (state.undoLabel != null) {
                 views.setViewVisibility(R.id.widget_undo, View.VISIBLE)
                 views.setContentDescription(R.id.widget_undo, "Undo: ${state.undoLabel}")
-                views.setOnClickPendingIntent(R.id.widget_undo, broadcast(context, 10, ACTION_UNDO) {})
+                views.setOnClickPendingIntent(R.id.widget_undo, broadcast(context, requestCode(widgetId, 10), ACTION_UNDO) {})
             } else {
                 views.setViewVisibility(R.id.widget_undo, View.GONE)
             }
