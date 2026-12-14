@@ -23,9 +23,32 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     var hapticsOn by mutableStateOf(true)
         private set
 
+    /** Getting-started tips put away with "Got it" or "Hide tips". */
+    var dismissedTips by mutableStateOf(emptySet<String>())
+        private set
+
     init {
         matchups.addAll(Storage.load(app))
         hapticsOn = Storage.loadHaptics(app)
+        dismissedTips = Storage.loadDismissedTips(app)
+    }
+
+    /** Put [tip] away ("Got it"), or every tip when [tip] is null ("Hide tips"). */
+    fun dismissTip(tip: Tip?) {
+        dismissedTips = dismissedTips + (tip?.key ?: Tip.ALL_KEY)
+        Storage.saveDismissedTips(getApplication(), dismissedTips)
+    }
+
+    /**
+     * Pick up results saved from the home-screen widget while the app was in the
+     * background. Called whenever the app comes back to the front; nothing
+     * changes when what's saved already matches what's on screen.
+     */
+    fun reloadIfChanged() {
+        val stored = Storage.load(getApplication())
+        if (Storage.encode(stored) == Storage.encode(matchups)) return
+        matchups.clear()
+        matchups.addAll(stored)
     }
 
     fun setHaptics(on: Boolean) {
@@ -36,6 +59,8 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun persist() {
         Storage.save(getApplication(), matchups)
+        // Keep the home-screen widget in step with every change made in the app.
+        WhoStartsWidget.refresh(getApplication())
     }
 
     /**
@@ -94,13 +119,9 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         if (idx == -1) return null
         val current = matchups[idx]
         if (team !in 1..current.teams.size) return null
-        // Build a brand-new history list (not a mutated in-place reference) so the
-        // new Matchup is structurally *different* from the old one. Compose (and
-        // SnapshotStateList) can otherwise decide nothing changed and skip redrawing.
         // Remember who broke this game (the breaker the card was showing), for the break stats.
-        val result = GameResult(System.currentTimeMillis(), team, current.nextBreaker())
-        val newHistory = (current.history + result).toMutableList()
-        matchups[idx] = current.copy(history = newHistory)
+        val (updated, result) = current.withResultRecorded(team, System.currentTimeMillis()) ?: return null
+        matchups[idx] = updated
         persist()
         return result
     }

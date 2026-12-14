@@ -36,6 +36,7 @@ SETTLE THE BREAK
 • Flip the 3D coin head-to-head, or spin the wheel for a crowd (tiebreakers never count as a game)
 • Every card says who breaks next under your house rule: winner breaks, loser breaks or take turns
 • Rematch starts the next game with the right person breaking
+• Home-screen widget: who breaks next and the score, with a button to record each win (and Undo)
 • Break stats show whether breaking really pays off at your table
 
 RACES

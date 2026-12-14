@@ -47,6 +47,9 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.*
@@ -137,18 +140,7 @@ const val MAX_TEAMS = 8
 const val PRIVACY_POLICY_URL = "https://github.com/lostak/WhoStarts/blob/master/PRIVACY.md"
 
 /** Preset palette offered when picking a team color. */
-val TeamColorChoices = listOf(
-    Color(0xFF1C5A3D), // felt green
-    Color(0xFFC9A24B), // brass
-    Color(0xFF4E7C8C), // chalk blue
-    Color(0xFFB3452F), // clay red
-    Color(0xFF6C4E9C), // purple
-    Color(0xFFCF7A2E), // orange
-    Color(0xFF2F7FB3), // bright blue
-    Color(0xFFAE3B62), // magenta
-    Color(0xFF3F8F55), // leaf green
-    Color(0xFF8C8C8C)  // grey
-)
+val TeamColorChoices: List<Color> = TeamColorArgbs.map { Color(it) }
 
 /** Fallback color for the team at [index] (0-based) when none was chosen. */
 fun defaultTeamColor(index: Int): Color = TeamColorChoices[index % TeamColorChoices.size]
@@ -263,6 +255,29 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
         }
     }
+
+    // The home-screen widget can save results while the app is in the background:
+    // pick those up whenever the app comes back to the front, and check whether a
+    // widget has been added since (for the getting-started tip).
+    val canPinWidget = remember { WhoStartsWidget.canPin(context) }
+    var widgetPlaced by remember { mutableStateOf(WhoStartsWidget.isPlaced(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.reloadIfChanged()
+                widgetPlaced = WhoStartsWidget.isPlaced(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val addWidget: () -> Unit = {
+        if (!WhoStartsWidget.requestPin(context)) {
+            showMessage("Long-press your home screen, tap Widgets and find WhoStarts")
+        }
+    }
+    val tip = nextTip(viewModel.matchups, widgetPlaced, viewModel.dismissedTips)
     val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             val snapshot = viewModel.matchups.toList()
@@ -338,6 +353,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 toggleableState = ToggleableState(haptics)
                             }
                         )
+                        if (canPinWidget) {
+                            DropdownMenuItem(
+                                text = { Text("Add home-screen widget") },
+                                onClick = {
+                                    menuOpen = false
+                                    addWidget()
+                                }
+                            )
+                        }
                         HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
                         DropdownMenuItem(
                             text = { Text("Back up to a file") },
@@ -459,6 +483,17 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             session = session,
                             zone = zone,
                             onOpen = { leaderboardForSession = true; showLeaderboard = true }
+                        )
+                    }
+                }
+                if (tip != null) {
+                    item(key = "tip") {
+                        TipCard(
+                            tip = tip,
+                            canPinWidget = canPinWidget,
+                            onAddWidget = addWidget,
+                            onGotIt = { viewModel.dismissTip(tip) },
+                            onHideAll = { viewModel.dismissTip(null) }
                         )
                     }
                 }

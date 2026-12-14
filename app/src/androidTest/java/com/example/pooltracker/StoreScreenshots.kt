@@ -75,6 +75,8 @@ class StoreScreenshots {
 
     private fun shoot(name: String, seed: List<Matchup>, action: () -> Unit = {}) {
         Storage.save(context, seed)
+        // Keep the getting-started tips out of the store shots.
+        Storage.saveDismissedTips(context, setOf(Tip.ALL_KEY))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             device.wait(Until.hasObject(By.textContains("WhoStarts")), 10_000)
             Thread.sleep(1_500)

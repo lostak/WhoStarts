@@ -32,6 +32,32 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_DISMISSED_TIPS = "dismissed_tips"
+
+    /** Getting-started tips put away with "Got it" or "Hide tips" (see [nextTip]). */
+    fun loadDismissedTips(context: Context): Set<String> =
+        decodeDismissedTips(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_DISMISSED_TIPS, null))
+
+    fun saveDismissedTips(context: Context, keys: Set<String>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_DISMISSED_TIPS, encodeDismissedTips(keys))
+            .apply()
+    }
+
+    private const val KEY_WIDGET_RECORD = "widget_last_record"
+
+    /** The result last saved from the home-screen widget, for its Undo. */
+    fun loadWidgetRecord(context: Context): WidgetRecord? =
+        WidgetRecord.decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_WIDGET_RECORD, null))
+
+    fun saveWidgetRecord(context: Context, record: WidgetRecord?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_WIDGET_RECORD, record?.encode())
+            .apply()
+    }
+
     fun load(context: Context): MutableList<Matchup> {
         val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_MATCHUPS, null) ?: return mutableListOf()

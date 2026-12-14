@@ -1,0 +1,182 @@
+package com.example.pooltracker
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Plain JVM tests for the home-screen widget: what it follows, what it says, and saving from it. */
+class WidgetTest {
+    private val minute = 60_000L
+
+    /** Games ten minutes apart, the first at 10 minutes, offset by [startAt]. */
+    private fun matchup(
+        names: List<String> = listOf("Ann", "Bo"),
+        winners: List<Int> = emptyList(),
+        startAt: Long = 0,
+        rule: BreakRule = BreakRule.WINNER,
+        first: Int? = null,
+        archived: Boolean = false,
+        colors: List<Int?> = emptyList()
+    ): Matchup {
+        val roster = names.mapIndexed { i, n -> Team(players = listOf(n), colorArgb = colors.getOrNull(i)) }
+        return Matchup(
+            teams = roster,
+            history = winners.mapIndexed { i, w -> GameResult(startAt + (i + 1) * 10 * minute, w) }.toMutableList(),
+            breakRule = rule,
+            firstBreakerId = first?.let { roster[it - 1].id },
+            archived = archived
+        )
+    }
+
+    @Test fun followsTheMatchupPlayedMostRecently() {
+        val early = matchup(winners = listOf(1, 2))
+        val late = matchup(listOf("Cy", "Di"), winners = listOf(1), startAt = 100 * minute)
+        val fresh = matchup(listOf("Ed", "Flo"))
+        assertEquals(late.id, widgetMatchup(listOf(early, late, fresh))!!.id)
+    }
+
+    @Test fun aRematchOrRaceCountsAsPlaying() {
+        val played = matchup(winners = listOf(1, 2), startAt = 100 * minute)
+        val rematched = matchup(listOf("Cy", "Di"), winners = listOf(1)).withRematch(200 * minute)
+        assertEquals(rematched.id, widgetMatchup(listOf(played, rematched))!!.id)
+        val raced = matchup(listOf("Ed", "Flo")).withRaceStarted(5, 300 * minute)
+        assertEquals(raced.id, widgetMatchup(listOf(played, rematched, raced))!!.id)
+    }
+
+    @Test fun beforeAnyGameItShowsTheNewestMatchupAndSkipsArchived() {
+        val a = matchup()
+        val b = matchup(listOf("Cy", "Di"))
+        val archived = matchup(listOf("Ed", "Flo"), winners = listOf(1), archived = true)
+        assertEquals(b.id, widgetMatchup(listOf(a, b, archived))!!.id)
+        assertNull(widgetMatchup(listOf(archived)))
+        assertNull(widgetMatchup(emptyList()))
+    }
+
+    @Test fun withNothingToShowItAsksForAMatchup() {
+        val state = widgetState(emptyList(), now = 0)
+        assertNull(state.matchupId)
+        assertEquals("Add a matchup", state.headline)
+        assertTrue(state.buttons.isEmpty())
+        assertTrue(state.description.contains("No matchups yet"))
+    }
+
+    @Test fun showsWhoBreaksNextTheRecordAndTheRun() {
+        val m = matchup(winners = listOf(1, 2, 2, 2), colors = listOf(0x11223344, null))
+        val state = widgetState(listOf(m), now = 60 * minute)
+        assertEquals("Ann vs Bo", state.title)
+        assertEquals("Bo breaks next", state.headline)
+        // Bo has no colour of their own, so they get the second fallback colour.
+        assertEquals(TeamColorArgbs[1], state.headlineColorArgb)
+        assertEquals("Ann 1 · Bo 3 · Bo 3 in a row", state.detail)
+        assertEquals(listOf("Ann won", "Bo won"), state.buttons.map { it.label })
+        assertEquals(listOf(0x11223344, TeamColorArgbs[1]), state.buttons.map { it.colorArgb })
+        assertEquals("Record a win for Ann", state.buttons[0].description)
+        assertEquals(m.teams.map { it.id }, state.buttons.map { it.teamId })
+        assertEquals("Ann vs Bo. Next break: Bo. House rule: winner breaks. Ann 1 · Bo 3 · Bo 3 in a row", state.description)
+    }
+
+    @Test fun followsTheHouseRule() {
+        val m = matchup(winners = listOf(1), rule = BreakRule.LOSER)
+        assertEquals("Bo breaks next", widgetState(listOf(m), now = 60 * minute).headline)
+        // A single win isn't a run.
+        assertEquals("Ann 1 · Bo 0", widgetState(listOf(m), now = 60 * minute).detail)
+    }
+
+    @Test fun beforeTheFirstGameItAsksForTheTossOrNamesItsWinner() {
+        val untossed = widgetState(listOf(matchup()), now = 0)
+        assertEquals("Flip for the first break", untossed.headline)
+        assertNull(untossed.headlineColorArgb)
+        assertEquals("No games yet", untossed.detail)
+        assertEquals("Spin for the first break", widgetState(listOf(matchup(listOf("Ann", "Bo", "Cy"))), now = 0).headline)
+        assertEquals("Bo breaks first", widgetState(listOf(matchup(first = 2)), now = 0).headline)
+    }
+
+    @Test fun aRackUnderWayShowsTheGameNumber() {
+        val m = matchup(winners = listOf(1, 2)).withRematch(30 * minute)
+        val state = widgetState(listOf(m), now = 31 * minute)
+        assertEquals("Game 3 · Bo's break", state.headline)
+        assertTrue(state.description.contains("Game 3 under way, Bo's break"))
+    }
+
+    @Test fun aRaceShowsItsScoreInsteadOfTheRecord() {
+        val m = matchup(winners = listOf(2)).withRaceStarted(5, 15 * minute)
+            .let { it.copy(history = (it.history + listOf(GameResult(20 * minute, 1), GameResult(30 * minute, 1))).toMutableList()) }
+        val state = widgetState(listOf(m), now = 31 * minute)
+        assertEquals("Race to 5 · 2–0 · Ann leads", state.detail)
+        assertTrue(state.description.contains("Race to 5. Ann 2, Bo 0"))
+    }
+
+    @Test fun threeTeamsGetThreeButtonsAndBiggerMatchupsOpenTheApp() {
+        val three = matchup(listOf("Ann", "Bo", "Cy"), winners = listOf(3))
+        assertEquals(listOf("Ann won", "Bo won", "Cy won"), widgetState(listOf(three), 0).buttons.map { it.label })
+        val four = matchup(listOf("Ann", "Bo", "Cy", "Di"), winners = listOf(3))
+        val state = widgetState(listOf(four), 0)
+        assertTrue(state.buttons.isEmpty())
+        assertTrue(state.description.endsWith("Open the app to record a result"))
+    }
+
+    @Test fun recordingFromTheWidgetSavesTheWinAndWhoBroke() {
+        val m = matchup(winners = listOf(1, 2), rule = BreakRule.LOSER)
+        val other = matchup(listOf("Cy", "Di"))
+        val (all, record) = recordFromWidget(listOf(other, m), m.id, m.teams[1].id, now = 99 * minute)!!
+        val saved = all[1]
+        assertEquals(other, all[0])
+        assertEquals(3, saved.history.size)
+        // Loser breaks: Ann lost game 2, so Ann broke the game Bo just won.
+        assertEquals(GameResult(99 * minute, 2, 1), saved.history.last())
+        assertEquals(WidgetRecord(m.id, saved.history.last()), record)
+    }
+
+    @Test fun recordingForAGoneMatchupOrTeamDoesNothing() {
+        val m = matchup(winners = listOf(1))
+        assertNull(recordFromWidget(listOf(m), "gone", m.teams[0].id, 0))
+        assertNull(recordFromWidget(listOf(m), m.id, "gone", 0))
+        assertNull(recordFromWidget(listOf(m.copy(archived = true)), m.id, m.teams[0].id, 0))
+    }
+
+    @Test fun undoShowsForAFewMinutesAndTakesTheGameBack() {
+        val m = matchup(winners = listOf(1))
+        val (all, record) = recordFromWidget(listOf(m), m.id, m.teams[1].id, now = 50 * minute)!!
+        assertEquals("Bo won", widgetState(all, 51 * minute, record).undoLabel)
+        assertNull(widgetState(all, 50 * minute + WIDGET_UNDO_MS + 1, record).undoLabel)
+        assertNull(widgetState(all, 51 * minute, null).undoLabel)
+
+        val undone = undoFromWidget(all, record)!!
+        assertEquals(m.history, undone.single().history)
+        // Nothing left to undo now, so there's no Undo on the widget either.
+        assertNull(undoFromWidget(undone, record))
+        assertNull(widgetState(undone, 51 * minute, record).undoLabel)
+    }
+
+    @Test fun undoNeverRemovesAGameSavedAfterIt() {
+        val m = matchup(winners = listOf(1))
+        val (all, record) = recordFromWidget(listOf(m), m.id, m.teams[1].id, now = 50 * minute)!!
+        val (later, _) = all.single().withResultRecorded(1, 52 * minute)!!
+        assertNull(widgetState(listOf(later), 53 * minute, record).undoLabel)
+        assertNull(undoFromWidget(listOf(later), record))
+    }
+
+    @Test fun theUndoRecordSurvivesSavingAndRejectsJunk() {
+        val record = WidgetRecord("m-1", GameResult(123L, 2, 1))
+        assertEquals(record, WidgetRecord.decode(record.encode()))
+        val noBreaker = WidgetRecord("m-1", GameResult(123L, 2, null))
+        assertEquals(noBreaker, WidgetRecord.decode(noBreaker.encode()))
+        assertNull(WidgetRecord.decode(null))
+        assertNull(WidgetRecord.decode(""))
+        assertNull(WidgetRecord.decode("m-1|x|2|"))
+        assertNull(WidgetRecord.decode("m-1|1|2|z"))
+        assertNull(WidgetRecord.decode("|1|2|"))
+    }
+
+    @Test fun recordingInTheAppAndOnTheWidgetAgree() {
+        val m = matchup(winners = listOf(1), rule = BreakRule.ALTERNATE, first = 2)
+        val (updated, result) = m.withResultRecorded(1, 40 * minute)!!
+        // Take turns from Bo: Bo broke game 1, Ann breaks game 2.
+        assertEquals(GameResult(40 * minute, 1, 1), result)
+        assertEquals(listOf(1, 1), updated.history.map { it.winnerTeam })
+        assertNotNull(m.withResultRecorded(2, 0))
+        assertNull(m.withResultRecorded(3, 0))
+    }
+}
