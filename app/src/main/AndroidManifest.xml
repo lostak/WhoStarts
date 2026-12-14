@@ -19,6 +19,18 @@
             </intent-filter>
         </activity>
 
+        <!-- The widget's settings: follow the latest matchup, or pin it to one. -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/widget_config_label"
+            android:theme="@style/Theme.PoolTracker">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Home-screen widget: who breaks next, the score, and a "won" button per team. -->
         <receiver
             android:name=".WhoStartsWidget"

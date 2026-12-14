@@ -179,4 +179,76 @@ class WidgetTest {
         assertNotNull(m.withResultRecorded(2, 0))
         assertNull(m.withResultRecorded(3, 0))
     }
+
+    // Pinning a widget to one matchup.
+
+    @Test fun aPinnedWidgetShowsItsMatchupEvenWhenAnotherWasPlayedLater() {
+        val pinned = matchup(winners = listOf(1, 2))
+        val later = matchup(listOf("Cy", "Di"), winners = listOf(1), startAt = 100 * minute)
+        val all = listOf(pinned, later)
+        assertEquals(WidgetPick(pinned), widgetPick(all, pinned.id))
+        assertEquals(WidgetPick(later), widgetPick(all, null))
+        val state = widgetState(all, now = 200 * minute, pinnedId = pinned.id)
+        assertEquals(pinned.id, state.matchupId)
+        assertEquals("Ann vs Bo", state.title)
+        assertNull(state.pinFallback)
+        assertEquals("Ann 1 · Bo 1", state.detail)
+    }
+
+    @Test fun anArchivedPinFallsBackToTheLatestAndSaysSo() {
+        val pinned = matchup(winners = listOf(1), archived = true)
+        val other = matchup(listOf("Cy", "Di"), winners = listOf(2))
+        val pick = widgetPick(listOf(pinned, other), pinned.id)
+        assertEquals(other.id, pick.matchup!!.id)
+        assertEquals(PinFallback.ARCHIVED, pick.fallback)
+        val state = widgetState(listOf(pinned, other), now = 60 * minute, pinnedId = pinned.id)
+        assertEquals(other.id, state.matchupId)
+        assertEquals(PinFallback.ARCHIVED, state.pinFallback)
+        assertEquals("Pinned matchup archived · showing latest · tap to change", state.detail)
+        assertTrue(state.description.startsWith("Pinned matchup archived · showing latest. Double-tap to choose"))
+        // Buttons still record for the matchup on show.
+        assertEquals(other.teams.map { it.id }, state.buttons.map { it.teamId })
+        // Unarchived, the pin takes over again.
+        val back = widgetPick(listOf(pinned.copy(archived = false), other), pinned.id)
+        assertEquals(WidgetPick(pinned.copy(archived = false)), back)
+    }
+
+    @Test fun aDeletedPinFallsBackToTheLatestAndSaysSo() {
+        val other = matchup(listOf("Cy", "Di"))
+        val pick = widgetPick(listOf(other), "gone")
+        assertEquals(WidgetPick(other, PinFallback.DELETED), pick)
+        val state = widgetState(listOf(other), now = 0, pinnedId = "gone")
+        assertEquals("Pinned matchup deleted · showing latest · tap to change", state.detail)
+        assertEquals(PinFallback.DELETED, state.pinFallback)
+    }
+
+    @Test fun aPinWithNothingLeftAsksForAMatchup() {
+        val archived = matchup(archived = true)
+        assertEquals(WidgetPick(null, PinFallback.ARCHIVED), widgetPick(listOf(archived), archived.id))
+        val state = widgetState(listOf(archived), now = 0, pinnedId = archived.id)
+        assertNull(state.matchupId)
+        assertEquals("Add a matchup", state.headline)
+        assertNull(state.pinFallback)
+    }
+
+    @Test fun choicesStartWithFollowThenLiveMatchupsMostRecentFirst() {
+        val old = matchup(winners = listOf(1))
+        val recent = matchup(listOf("Cy", "Di"), winners = listOf(1, 2, 1), startAt = 100 * minute)
+        val fresh1 = matchup(listOf("Ed", "Flo"))
+        val fresh2 = matchup(listOf("Gus", "Hal"))
+        val archived = matchup(listOf("Ivy", "Jo"), winners = listOf(1), startAt = 500 * minute, archived = true)
+        val choices = widgetChoices(listOf(old, recent, fresh1, archived, fresh2))
+        assertEquals(listOf(null, recent.id, old.id, fresh2.id, fresh1.id), choices.map { it.matchupId })
+        assertEquals("Latest matchup (follow)", choices[0].label)
+        assertEquals("Switches to whatever you play · now Cy vs Di", choices[0].detail)
+        assertEquals(listOf("3 games", "1 game", "No games yet"), choices.drop(1).take(3).map { it.detail })
+        assertEquals("Cy vs Di", choices[1].label)
+    }
+
+    @Test fun withNoMatchupsTheOnlyChoiceIsFollow() {
+        val choices = widgetChoices(listOf(matchup(archived = true)))
+        assertEquals(1, choices.size)
+        assertNull(choices[0].matchupId)
+        assertEquals("Switches to whatever you play", choices[0].detail)
+    }
 }

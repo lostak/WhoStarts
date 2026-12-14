@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The home-screen widget: 4x2 by default, resizable. Refreshed whenever the app saves, and every 30 minutes. -->
+<!--
+    The home-screen widget: 4x2 by default, resizable. Refreshed whenever the app saves, and every 30 minutes.
+    Placing it opens its settings (follow the latest matchup, or pin one); Android 12+ can reopen them later.
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.example.pooltracker.WidgetConfigActivity"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_whostarts"
     android:minWidth="203dp"
@@ -12,4 +16,5 @@
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

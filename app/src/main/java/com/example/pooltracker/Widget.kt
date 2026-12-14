@@ -1,9 +1,9 @@
 package com.example.pooltracker
 
 /**
- * The home-screen widget, as plain data: which matchup it follows and what it
- * says. [WhoStartsWidget] turns this into RemoteViews; everything here is
- * unit-tested on the JVM.
+ * The home-screen widget, as plain data: which matchup it follows (the latest,
+ * or one it's pinned to in its settings) and what it says. [WhoStartsWidget]
+ * turns this into RemoteViews; everything here is unit-tested on the JVM.
  */
 
 /** Fallback team colours (ARGB), in the order teams get them; the app's colour picker offers the same. */
@@ -48,6 +48,53 @@ fun widgetMatchup(matchups: List<Matchup>): Matchup? {
         ?: live.lastOrNull()
 }
 
+/** Why a pinned widget is showing the latest matchup instead of its own. */
+enum class PinFallback(val notice: String) {
+    ARCHIVED("Pinned matchup archived · showing latest"),
+    DELETED("Pinned matchup deleted · showing latest")
+}
+
+/** The matchup a widget shows, and why it isn't the pinned one when it can't be. */
+data class WidgetPick(val matchup: Matchup?, val fallback: PinFallback? = null)
+
+/**
+ * The matchup a widget instance shows. [pinnedId] null means "follow the latest"
+ * ([widgetMatchup]). A widget pinned to a matchup shows that one; if it's been
+ * archived or deleted, it falls back to the latest and says why (the pin is kept,
+ * so unarchiving brings it back).
+ */
+fun widgetPick(matchups: List<Matchup>, pinnedId: String?): WidgetPick {
+    if (pinnedId == null) return WidgetPick(widgetMatchup(matchups))
+    val pinned = matchups.firstOrNull { it.id == pinnedId }
+    if (pinned != null && !pinned.archived) return WidgetPick(pinned)
+    return WidgetPick(widgetMatchup(matchups), if (pinned == null) PinFallback.DELETED else PinFallback.ARCHIVED)
+}
+
+/** One row of the widget's settings: follow the latest (null id), or one matchup. */
+data class WidgetChoice(val matchupId: String?, val label: String, val detail: String)
+
+/**
+ * What a widget can be set to show: "Latest matchup (follow)" first, then every
+ * matchup on the home screen (archived ones are left out), most recently played first.
+ */
+fun widgetChoices(matchups: List<Matchup>): List<WidgetChoice> {
+    val live = matchups.filterNot { it.archived }
+    val follow = WidgetChoice(
+        null,
+        "Latest matchup (follow)",
+        widgetMatchup(matchups)?.let { "Switches to whatever you play · now ${it.title()}" }
+            ?: "Switches to whatever you play"
+    )
+    // Newest-added first among the unplayed, like the widget's own fallback.
+    val ordered = live.withIndex().sortedWith(
+        compareByDescending<IndexedValue<Matchup>> { it.value.lastActivity() ?: Long.MIN_VALUE }.thenByDescending { it.index }
+    ).map { it.value }
+    return listOf(follow) + ordered.map { m ->
+        val games = m.history.size
+        WidgetChoice(m.id, m.title(), if (games == 0) "No games yet" else if (games == 1) "1 game" else "$games games")
+    }
+}
+
 /** One "won" button on the widget: "Ann won" in Ann's colour, for the team with [teamId]. */
 data class WidgetButton(
     val teamId: String,
@@ -73,7 +120,9 @@ data class WidgetState(
     /** "Ann won · Undo", while the latest game was the one just saved from the widget. */
     val undoLabel: String?,
     /** What TalkBack reads for the whole widget. */
-    val description: String
+    val description: String,
+    /** Set when the widget's pinned matchup was archived or deleted; tapping opens its settings. */
+    val pinFallback: PinFallback? = null
 )
 
 /** A result saved from the widget, remembered so the widget can offer Undo for it. */
@@ -113,8 +162,10 @@ private fun Matchup.widgetDetail(): String? {
  * What the widget shows at [now]. [lastRecord] is the result last saved from the
  * widget: while it's still that matchup's latest game, the widget offers Undo.
  */
-fun widgetState(matchups: List<Matchup>, now: Long, lastRecord: WidgetRecord? = null): WidgetState {
-    val m = widgetMatchup(matchups)
+fun widgetState(matchups: List<Matchup>, now: Long, lastRecord: WidgetRecord? = null, pinnedId: String? = null): WidgetState {
+    val pick = widgetPick(matchups, pinnedId)
+    val fallback = pick.fallback
+    val m = pick.matchup
         ?: return WidgetState(
             matchupId = null,
             title = "WhoStarts",
@@ -123,11 +174,14 @@ fun widgetState(matchups: List<Matchup>, now: Long, lastRecord: WidgetRecord? = 
             detail = "Tap to open the app and add who's playing",
             buttons = emptyList(),
             undoLabel = null,
-            description = "WhoStarts. No matchups yet. Double-tap to open the app and add one"
+            description = "WhoStarts. No matchups yet. Double-tap to open the app and add one",
+            // Nothing left to fall back to: adding a matchup is the next step, not the settings.
+            pinFallback = null
         )
     val headline = m.widgetHeadline(now)
     val breaker = m.nextBreaker()
-    val detail = m.widgetDetail()
+    // A pin that fell back says so in place of the score, until it's repicked or unarchived.
+    val detail = fallback?.let { "${it.notice} · tap to change" } ?: m.widgetDetail()
     val buttons = if (m.teamCount > WIDGET_MAX_BUTTONS) emptyList() else m.teams.mapIndexed { i, team ->
         val name = m.teamName(i + 1)
         WidgetButton(team.id, "$name won", m.teamColorArgb(i + 1), "Record a win for $name")
@@ -137,9 +191,10 @@ fun widgetState(matchups: List<Matchup>, now: Long, lastRecord: WidgetRecord? = 
     }
         ?.let { "${m.teamName(it.result.winnerTeam)} won" }
     val spoken = listOfNotNull(
+        fallback?.let { "${it.notice}. Double-tap to choose what this widget shows" },
         m.title(),
         if (m.rackInProgress(now)) m.breakPillDescription(now) else breaker?.let { m.nextBreakDescription() } ?: headline,
-        m.currentRace()?.let { m.raceDescription(it) } ?: detail,
+        m.currentRace()?.let { m.raceDescription(it) } ?: m.widgetDetail(),
         if (buttons.isEmpty()) "Open the app to record a result" else null
     ).joinToString(". ")
     return WidgetState(
@@ -150,7 +205,8 @@ fun widgetState(matchups: List<Matchup>, now: Long, lastRecord: WidgetRecord? = 
         detail = detail,
         buttons = buttons,
         undoLabel = undo,
-        description = spoken
+        description = spoken,
+        pinFallback = fallback
     )
 }
 
