@@ -1,11 +1,14 @@
 package com.example.pooltracker
 
+import android.content.ActivityNotFoundException
 import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -40,8 +43,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.*
@@ -98,8 +103,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Date
@@ -246,6 +253,37 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         }
     }
 
+    // Back up to a file the player picks (Downloads, Drive...) and restore from one,
+    // from More options. Restoring asks first, then offers Undo.
+    val context = LocalContext.current
+    var pendingRestore by remember { mutableStateOf<Backup?>(null) }
+    val showMessage: (String) -> Unit = { message ->
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        }
+    }
+    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val snapshot = viewModel.matchups.toList()
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching { context.writeBackup(uri, snapshot, System.currentTimeMillis()) }.isSuccess
+                }
+                showMessage(if (saved) backedUpMessage(snapshot) else "Couldn't save the backup there. Try another folder.")
+            }
+        }
+    }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val read = withContext(Dispatchers.IO) { runCatching { context.readBackup(uri) } }
+                read.onSuccess { pendingRestore = it }
+                    .onFailure { showMessage((it as? BackupException)?.message ?: "Couldn't open that file.") }
+            }
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
@@ -299,6 +337,31 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 toggleableState = ToggleableState(haptics)
                             }
                         )
+                        HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
+                        DropdownMenuItem(
+                            text = { Text("Back up to a file") },
+                            enabled = viewModel.matchups.isNotEmpty(),
+                            onClick = {
+                                menuOpen = false
+                                try {
+                                    createBackup.launch(backupFileName(System.currentTimeMillis(), zone))
+                                } catch (_: ActivityNotFoundException) {
+                                    showMessage("This phone has no file picker to save to.")
+                                }
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Restore from a backup") },
+                            onClick = {
+                                menuOpen = false
+                                try {
+                                    openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                                } catch (_: ActivityNotFoundException) {
+                                    showMessage("This phone has no file picker to open a backup from.")
+                                }
+                            }
+                        )
+                        HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
                         DropdownMenuItem(
                             text = { Text("Privacy policy") },
                             onClick = {
@@ -519,13 +582,17 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 scopeLabel = sessionScope.subtitle(zone),
                 standings = sessionScope.standings,
                 matchups = sessionScope.matchups,
+                shareText = sessionScope.shareText(zone),
                 onDismiss = { showLeaderboard = false }
             )
         } else {
             val period = leaderboardPeriod
+            val scopeLabel = periodScopeLabel(viewModel.matchups, period, now, zone)
+            val standings = periodStandings(viewModel.matchups, period, now, zone)
             LeaderboardDialog(
-                scopeLabel = periodScopeLabel(viewModel.matchups, period, now, zone),
-                standings = periodStandings(viewModel.matchups, period, now, zone),
+                scopeLabel = scopeLabel,
+                standings = standings,
+                shareText = leaderboardShareText(scopeLabel, standings),
                 matchups = viewModel.matchups.playedSince(period.start(now, zone)),
                 emptyMessage = period.emptyMessage(now, zone),
                 period = period,
@@ -533,6 +600,31 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 onDismiss = { showLeaderboard = false }
             )
         }
+    }
+
+    pendingRestore?.let { backup ->
+        RestoreBackupDialog(
+            backup = backup,
+            current = viewModel.matchups,
+            zone = zone,
+            onRestore = {
+                pendingRestore = null
+                historyTarget = null
+                showLeaderboard = false
+                showArchive = false
+                val before = viewModel.replaceAll(backup.matchups)
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val action = snackbarHostState.showSnackbar(
+                        message = backup.restoredMessage(),
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Long
+                    )
+                    if (action == SnackbarResult.ActionPerformed) viewModel.replaceAll(before)
+                }
+            },
+            onDismiss = { pendingRestore = null }
+        )
     }
 }
 
@@ -2693,9 +2785,11 @@ fun LeaderboardDialog(
     emptyMessage: String = "No games recorded yet. Record a few results and see who's on top.",
     period: Period? = null,
     onPeriodChange: ((Period) -> Unit)? = null,
+    shareText: String? = null,
     onDismiss: () -> Unit
 ) {
     val ranks = leaderboardRanks(standings)
+    val context = LocalContext.current
     val anyGames = standings.any { it.games > 0 }
     var profileOf by remember { mutableStateOf<String?>(null) }
 
@@ -2740,7 +2834,20 @@ fun LeaderboardDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Close", color = Brass, fontWeight = FontWeight.Bold) }
-        }
+        },
+        // Share the standings as text, e.g. to the group chat after a night's play.
+        dismissButton = if (shareText != null && anyGames) {
+            {
+                TextButton(
+                    onClick = { context.openShareSheet(shareText, "Share standings") },
+                    modifier = Modifier.semantics { contentDescription = "Share these standings" }
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Share", color = ChalkBlue)
+                }
+            }
+        } else null
     )
 
     profileOf?.let { name -> playerProfile(matchups, name) }?.let { profile ->

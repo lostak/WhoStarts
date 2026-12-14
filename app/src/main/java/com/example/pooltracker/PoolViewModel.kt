@@ -38,6 +38,18 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         Storage.save(getApplication(), matchups)
     }
 
+    /**
+     * Swap every matchup for [restored] (a backup being restored, or the Undo
+     * straight after one). Returns what was there before, for that Undo.
+     */
+    fun replaceAll(restored: List<Matchup>): List<Matchup> {
+        val before = matchups.toList()
+        matchups.clear()
+        matchups.addAll(restored)
+        persist()
+        return before
+    }
+
     fun addMatchup(teams: List<Team>) {
         if (teams.size < 2) return
         matchups.add(Matchup(teams = teams))
