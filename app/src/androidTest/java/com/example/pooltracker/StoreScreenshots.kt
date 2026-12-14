@@ -151,4 +151,33 @@ class StoreScreenshots {
             Thread.sleep(4_000)
         }
     }
+
+    // TEMPORARY preview shots for the rivalry PR; not for the store.
+    @Test
+    fun previewRivalry() {
+        val mixed = Matchup(
+            teams = listOf(
+                Team(players = listOf("Mike", "Jess"), colorArgb = argb(3)),
+                Team(players = listOf("Dave", "Tony"), colorArgb = argb(6))
+            ),
+            history = history("1221121", endedMinutesAgo = 40)
+        )
+        val seed = listOf(rivalry, doubles, threeWay, mixed)
+        shoot("9-preview-card", seed) {
+            tap(By.desc("Player leaderboard"))
+            tap(By.descContains("Mike:"))
+            Thread.sleep(1_500)
+        }
+        shoot("9-preview-rivalry", seed) {
+            tap(By.desc("Player leaderboard"))
+            tap(By.descContains("Mike:"))
+            tap(By.descStartsWith("Against Dave"))
+            Thread.sleep(1_500)
+        }
+        shoot("9-preview-landscape", seed) {
+            device.setOrientationLeft()
+            Thread.sleep(3_000)
+        }
+        device.setOrientationNatural()
+    }
 }
