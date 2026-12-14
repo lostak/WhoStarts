@@ -249,3 +249,39 @@ fun undoFromWidget(matchups: List<Matchup>, record: WidgetRecord): List<Matchup>
     if (updated === matchups[idx]) return null
     return matchups.toMutableList().also { it[idx] = updated }
 }
+
+/**
+ * A widget the app just asked the launcher to add (More options > Add
+ * home-screen widget, or the tip's Add widget button). Launchers don't open a
+ * widget's settings when an app adds it, so the launcher's callback leaves this
+ * behind and the app opens the "Widget shows" picker itself as soon as it's in
+ * front. [at] is when the callback came, so a stale one is ignored.
+ */
+data class PendingWidgetSetup(val widgetId: Int, val at: Long) {
+    /** How it's kept in preferences: "widgetId|at". */
+    fun encode(): String = "$widgetId|$at"
+
+    /** Whether the callback came within [WINDOW_MS]; an older note is dropped unanswered. */
+    fun isFresh(now: Long): Boolean = now - at in 0..WINDOW_MS
+
+    /**
+     * Whether to open the picker now: the note [isFresh], and there's a real
+     * choice (two or more matchups on the home screen; with one, "follow" and
+     * pinning it show the same thing).
+     */
+    fun shouldOpenPicker(now: Long, matchups: List<Matchup>): Boolean =
+        isFresh(now) && widgetChoices(matchups).size > 2
+
+    companion object {
+        /** Two minutes: long enough for the launcher's confirmation to close and the app to resume. */
+        const val WINDOW_MS = 2 * 60_000L
+
+        fun decode(raw: String?): PendingWidgetSetup? {
+            val parts = raw?.split("|") ?: return null
+            if (parts.size != 2) return null
+            val id = parts[0].toIntOrNull()?.takeIf { it > 0 } ?: return null
+            val at = parts[1].toLongOrNull() ?: return null
+            return PendingWidgetSetup(id, at)
+        }
+    }
+}

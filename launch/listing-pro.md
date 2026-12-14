@@ -47,6 +47,7 @@ RACES
 KNOW WHO'S REALLY ON TOP
 • Player leaderboard across every matchup, for all time, this month or this year
 • Player cards: current run, last 10 games, record against each opponent and partner
+• Rivalries: tap an opponent for the two of you head-to-head: who leads, who's on a run, the last 10 games, best runs and how you each do on your own break
 • Highlights like best run, heating up or cooling off, and your easiest and toughest opponent
 • Tonight card: the night's games, leader and everyone's record at a glance
 • Win share, streaks, momentum chart and a full timestamped history for each matchup

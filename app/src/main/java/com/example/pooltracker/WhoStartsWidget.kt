@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
@@ -45,6 +46,16 @@ class WhoStartsWidget : AppWidgetProvider() {
                 }
                 refresh(context)
             }
+            ACTION_PINNED -> {
+                // The launcher added a widget the app asked for. Launchers don't open a
+                // widget's settings in that case, so leave a note for the app to open
+                // the "Widget shows" picker as soon as it's back in front.
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    Storage.savePendingWidgetSetup(context, PendingWidgetSetup(id, System.currentTimeMillis()))
+                }
+                refresh(context)
+            }
             ACTION_UNDO -> {
                 val record = Storage.loadWidgetRecord(context)
                 val undone = record?.let { undoFromWidget(Storage.load(context), it) }
@@ -59,6 +70,8 @@ class WhoStartsWidget : AppWidgetProvider() {
     companion object {
         private const val ACTION_RECORD = "com.example.pooltracker.widget.RECORD"
         private const val ACTION_UNDO = "com.example.pooltracker.widget.UNDO"
+        private const val ACTION_PINNED = "com.example.pooltracker.widget.PINNED"
+        private const val REQUEST_PINNED = -1
         private const val EXTRA_MATCHUP = "matchupId"
         private const val EXTRA_TEAM = "teamId"
 
@@ -83,12 +96,37 @@ class WhoStartsWidget : AppWidgetProvider() {
         fun canPin(context: Context): Boolean =
             AppWidgetManager.getInstance(context)?.isRequestPinAppWidgetSupported == true
 
-        /** Ask the launcher to add the widget; it shows its own confirmation. False if it can't. */
+        /**
+         * Ask the launcher to add the widget; it shows its own confirmation. False if it
+         * can't. Once it's added, the launcher calls back with the new widget's id
+         * (filled into the intent, so the PendingIntent has to be mutable) and the
+         * app follows up with the "Widget shows" picker.
+         */
         fun requestPin(context: Context): Boolean {
             val manager = AppWidgetManager.getInstance(context) ?: return false
             if (!manager.isRequestPinAppWidgetSupported) return false
-            return manager.requestPinAppWidget(provider(context), null, null)
+            val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+            val callback = PendingIntent.getBroadcast(
+                context,
+                REQUEST_PINNED,
+                Intent(context, WhoStartsWidget::class.java).setAction(ACTION_PINNED),
+                PendingIntent.FLAG_UPDATE_CURRENT or mutable
+            )
+            return manager.requestPinAppWidget(provider(context), null, callback)
         }
+
+        /** Open the "Widget shows" picker for widget [widgetId]. */
+        fun openSettings(context: Context, widgetId: Int) {
+            context.startActivity(
+                Intent(context, WidgetConfigActivity::class.java)
+                    .setAction(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            )
+        }
+
+        /** Whether widget [widgetId] is still on the home screen. */
+        fun exists(context: Context, widgetId: Int): Boolean =
+            AppWidgetManager.getInstance(context)?.getAppWidgetIds(provider(context))?.contains(widgetId) == true
 
         private fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val matchups = Storage.load(context)

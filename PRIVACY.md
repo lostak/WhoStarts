@@ -36,7 +36,7 @@ If you add the WhoStarts widget to your home screen, it shows the matchup you're
 
 ## Sharing standings
 
-The **Share** button on the leaderboard hands a short text summary (player names and their wins and losses) to the app you pick from Android's share menu, such as a messaging app. WhoStarts sends nothing itself; the app you share to handles the text under its own privacy policy.
+The **Share** buttons on the leaderboard and on a rivalry hand a short text summary (player names and their wins and losses) to the app you pick from Android's share menu, such as a messaging app. WhoStarts sends nothing itself; the app you share to handles the text under its own privacy policy.
 
 ## Ads
 
