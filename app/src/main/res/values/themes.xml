@@ -1,7 +1,9 @@
 <resources>
-    <style name="Theme.PoolTracker" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0E1A15</item>
-        <item name="android:statusBarColor">#0B2F22</item>
-        <item name="android:navigationBarColor">#0B2F22</item>
+    <!-- Launch window in the light theme; values-night has the dark one. The app then
+         follows the player's choice (More options > Theme), set in Theme.kt. -->
+    <style name="Theme.PoolTracker" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F3F0E6</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

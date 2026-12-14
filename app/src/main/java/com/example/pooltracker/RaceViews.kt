@@ -84,7 +84,7 @@ fun RaceRow(
     onRaceAgain: () -> Unit,
     onStop: () -> Unit
 ) {
-    val winnerColor = state.winner?.let { colors.getOrElse(it - 1) { Brass } }
+    val winnerColor = state.winner?.let { colors.getOrElse(it - 1) { BrassGold } }
     val accent = winnerColor ?: Brass
     Row(
         modifier = Modifier
@@ -95,7 +95,7 @@ fun RaceRow(
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(FlagIcon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+        Icon(FlagIcon, contentDescription = null, tint = readableText(accent), modifier = Modifier.size(18.dp))
         Spacer(modifier = Modifier.width(10.dp))
         if (state.isOver) {
             Text(
@@ -160,7 +160,7 @@ fun RaceRow(
  */
 @Composable
 private fun RaceScoreLine(matchup: Matchup, state: RaceState, colors: List<Color>) {
-    fun color(i: Int) = colors.getOrElse(i) { Brass }
+    fun color(i: Int) = colors.getOrElse(i) { BrassGold }
     if (matchup.isHeadToHead) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -173,9 +173,9 @@ private fun RaceScoreLine(matchup: Matchup, state: RaceState, colors: List<Color
                 modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("${state.scores[0]}", color = color(0), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("${state.scores[0]}", color = readableText(color(0)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text("  –  ", color = OnSurfaceMuted, fontSize = 16.sp)
-            Text("${state.scores[1]}", color = color(1), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("${state.scores[1]}", color = readableText(color(1)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 matchup.teamName(2),
@@ -203,7 +203,7 @@ private fun RaceScoreLine(matchup: Matchup, state: RaceState, colors: List<Color
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(badges.getOrElse(i) { "?" }, color = CueCream, fontSize = 13.sp)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("$score", color = color(i), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("$score", color = readableText(color(i)), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -261,7 +261,7 @@ fun StartRaceDialog(
                             colors = FilterChipDefaults.filterChipColors(
                                 labelColor = CueCream,
                                 selectedContainerColor = Brass,
-                                selectedLabelColor = Color(0xFF241A00)
+                                selectedLabelColor = OnBrass
                             )
                         )
                     }
@@ -294,7 +294,7 @@ fun StartRaceDialog(
         confirmButton = {
             Button(
                 onClick = { onStart(target) },
-                colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color(0xFF241A00))
+                colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
             ) { Text("Start race to $target", fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
@@ -340,13 +340,13 @@ fun RacesSection(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(colors.getOrElse(i) { Brass })
+                        .background(colors.getOrElse(i) { BrassGold })
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(matchup.teamName(i + 1), color = CueCream, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Text(
                     if (won[i] == 1) "1 race" else "${won[i]} races",
-                    color = colors.getOrElse(i) { Brass },
+                    color = readableText(colors.getOrElse(i) { BrassGold }),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )

@@ -195,7 +195,6 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
 }
 
 /** Dark text on the brass MVP badge and chip. */
-private val OnBrass = Color(0xFF241A00)
 
 /** "Best run   Ann · 4 in a row" */
 @Composable

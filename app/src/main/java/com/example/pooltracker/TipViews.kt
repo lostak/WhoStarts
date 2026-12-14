@@ -86,7 +86,7 @@ fun TipCard(
                 if (tip == Tip.WIDGET && canPinWidget) {
                     Button(
                         onClick = onAddWidget,
-                        colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color(0xFF241A00))
+                        colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
                     ) { Text("Add widget", fontWeight = FontWeight.Bold) }
                 } else {
                     TextButton(onClick = onGotIt) { Text("Got it", color = BrassLight, fontWeight = FontWeight.Bold) }

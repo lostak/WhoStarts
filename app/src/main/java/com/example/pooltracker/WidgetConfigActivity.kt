@@ -4,9 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,12 +54,10 @@ class WidgetConfigActivity : ComponentActivity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Draw behind the system bars with light icons (the screen is always dark, even
-        // when the phone is in light mode); the Scaffold's insets keep content clear of them.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
+        // Draw behind the system bars, in the app's chosen theme with icons to match;
+        // the Scaffold's insets keep content clear of them.
+        val themeMode = Storage.loadThemeMode(this)
+        applyPoolSystemBars(themeMode.isDark(systemInDarkMode()))
         super.onCreate(savedInstanceState)
         widgetId = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
@@ -81,7 +77,7 @@ class WidgetConfigActivity : ComponentActivity() {
         // A pin that no longer resolves isn't a row any more, so "follow" shows as picked.
         val selected = pinned?.takeIf { id -> choices.any { it.matchupId == id } }
         setContent {
-            PoolTrackerTheme {
+            PoolTrackerTheme(themeMode) {
                 WidgetConfigScreen(
                     choices = choices,
                     selected = selected,

@@ -6,8 +6,6 @@ import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +24,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -75,7 +74,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -128,17 +126,16 @@ import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Draw behind the system bars on every Android version (15+ does anyway) with
-        // light icons, since the app is always dark; the Scaffold keeps content clear
-        // of the status bar, nav bar and any camera cutout.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
+        // Draw behind the system bars on every Android version (15+ does anyway), with
+        // status and nav bar icons that read on the chosen theme (PoolTrackerTheme keeps
+        // them in step when it changes); the Scaffold keeps content clear of the status
+        // bar, nav bar and any camera cutout.
+        applyPoolSystemBars(Storage.loadThemeMode(this).isDark(systemInDarkMode()))
         super.onCreate(savedInstanceState)
         setContent {
-            PoolTrackerTheme {
-                PoolTrackerApp()
+            val viewModel: PoolViewModel = viewModel()
+            PoolTrackerTheme(viewModel.themeMode) {
+                PoolTrackerApp(viewModel)
             }
         }
     }
@@ -159,9 +156,9 @@ fun defaultTeamColor(index: Int): Color = TeamColorChoices[index % TeamColorChoi
 fun Matchup.teamColors(): List<Color> =
     teams.mapIndexed { i, t -> t.color(defaultTeamColor(i)) }
 
-/** Picks readable dark or cream text depending on how light [bg] is. */
+/** Picks dark or cream text, whichever reads better on [bg] (a team or medal colour). */
 fun contrastingTextColor(bg: Color): Color =
-    if (bg.luminance() > 0.5f) Color(0xFF15231C) else CueCream
+    if (prefersDarkText(bg.toArgb().toLong() and 0xFFFFFFFFL)) Ink else Cream
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,6 +167,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var historyTarget by remember { mutableStateOf<Matchup?>(null) }
     var showLeaderboard by remember { mutableStateOf(false) }
     var showArchive by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
     // Whether the leaderboard was opened from the session card (this sitting only).
     var leaderboardForSession by remember { mutableStateOf(false) }
     // All time, this month or this year; kept while the app is open.
@@ -403,6 +401,19 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 toggleableState = ToggleableState(haptics)
                             }
                         )
+                        val themeSummary = viewModel.themeMode.menuSummary(isSystemInDarkTheme())
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text("Theme")
+                                    Text(themeSummary, color = OnSurfaceMuted, fontSize = 12.sp)
+                                }
+                            },
+                            onClick = {
+                                menuOpen = false
+                                showThemeDialog = true
+                            }
+                        )
                         if (canPinWidget) {
                             DropdownMenuItem(
                                 text = { Text("Add home-screen widget") },
@@ -457,7 +468,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             FloatingActionButton(
                 onClick = { showAddDialog = true },
                 containerColor = Brass,
-                contentColor = Color(0xFF241A00)
+                contentColor = OnBrass
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add matchup")
             }
@@ -512,7 +523,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = { showAddDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color(0xFF241A00))
+                        colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -637,6 +648,17 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 }
             }
         }
+    }
+
+    if (showThemeDialog) {
+        ThemeDialog(
+            current = viewModel.themeMode,
+            onPick = { mode ->
+                viewModel.setThemeMode(mode)
+                showThemeDialog = false
+            },
+            onDismiss = { showThemeDialog = false }
+        )
     }
 
     // Close the archive once the last matchup in it has been brought back.
@@ -789,7 +811,7 @@ fun EightBallMark(size: Dp) {
             radius = r * 0.28f,
             center = Offset(center.x - r * 0.32f, center.y - r * 0.35f)
         )
-        drawCircle(color = CueCream, radius = r * 0.46f, center = center)
+        drawCircle(color = Cream, radius = r * 0.46f, center = center)
         drawCircle(color = Color(0xFF1A1A1A), radius = r * 0.18f, center = Offset(center.x, center.y - r * 0.18f))
         drawCircle(color = Color(0xFF1A1A1A), radius = r * 0.22f, center = Offset(center.x, center.y + r * 0.2f))
     }
@@ -977,7 +999,7 @@ fun MatchupRow(
                     AnimatedVisibility(visible = pendingWinner != null) {
                         val stagedSide = pendingWinner ?: 1
                         val stagedName = matchup.teamName(stagedSide)
-                        val stagedColor = colors.getOrElse(stagedSide - 1) { Brass }
+                        val stagedColor = colors.getOrElse(stagedSide - 1) { BrassGold }
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(
@@ -1079,7 +1101,7 @@ fun MatchupRow(
             // Explosion overlay spans the entire card so the burst has room to breathe.
             BurstEffect(
                 trigger = burstTrigger,
-                color = colors.getOrElse(burstSide - 1) { Brass },
+                color = colors.getOrElse(burstSide - 1) { BrassGold },
                 originPx = burstOrigin,
                 originXFraction = (burstSide - 0.5f) / matchup.teamCount,
                 originYFraction = 0.5f,
@@ -1142,7 +1164,7 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
     val breaker = matchup.nextBreaker()
     // After Rematch the pill reads "Game 9 · Bo's break" until the result is in.
     val underWay = matchup.rackInProgress(now)
-    val accent = breaker?.let { colors.getOrElse(it - 1) { Brass } } ?: OnSurfaceMuted
+    val accent = breaker?.let { colors.getOrElse(it - 1) { BrassGold } } ?: OnSurfaceMuted
     val rule = matchup.effectiveBreakRule
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -1166,7 +1188,7 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
                 modifier = Modifier
                     .size(14.dp)
                     .clip(CircleShape)
-                    .background(if (underWay) accent else CueCream)
+                    .background(if (underWay) accent else Cream)
                     .border(2.dp, if (underWay) CueCream else accent, CircleShape)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -1292,8 +1314,8 @@ fun WinnerTile(
         val lowIdx = posIndex.value.toInt().coerceIn(0, count - 1)
         val highIdx = (lowIdx + 1).coerceAtMost(count - 1)
         val tint = lerp(
-            colors.getOrElse(lowIdx) { Brass },
-            colors.getOrElse(highIdx) { Brass },
+            colors.getOrElse(lowIdx) { BrassGold },
+            colors.getOrElse(highIdx) { BrassGold },
             posIndex.value - lowIdx
         )
         val gradientCenter = ((posIndex.value + 0.5f) / count).coerceIn(0.06f, 0.94f)
@@ -1330,7 +1352,7 @@ fun WinnerTile(
                         scaleY = pulseScale.value
                     }
                     .clip(RoundedCornerShape(20.dp))
-                    .background(colors.getOrElse(posIndex.value.roundToInt().coerceIn(0, count - 1)) { Brass })
+                    .background(colors.getOrElse(posIndex.value.roundToInt().coerceIn(0, count - 1)) { BrassGold })
             )
 
             Row(modifier = Modifier.fillMaxSize()) {
@@ -1349,8 +1371,8 @@ fun WinnerTile(
                         stateText = segmentStates.getOrNull(i),
                         isWinner = lastWinner == i + 1,
                         isPending = pendingWinner == i + 1,
-                        winnerTextColor = contrastingTextColor(colors.getOrElse(i) { Brass }),
-                        pendingColor = colors.getOrElse(i) { Brass },
+                        winnerTextColor = contrastingTextColor(colors.getOrElse(i) { BrassGold }),
+                        pendingColor = colors.getOrElse(i) { BrassGold },
                         nameSize = nameSize,
                         modifier = Modifier.weight(1f),
                         onTap = { offset, segWidthPx ->
@@ -1546,13 +1568,17 @@ fun BallGlyph(striped: Boolean, dimmed: Boolean, accent: Color) {
         val r = size.minDimension / 2f
         val c = Offset(size.width / 2f, size.height / 2f)
         if (striped) {
-            drawCircle(color = CueCream, radius = r, center = c)
+            drawCircle(color = Cream, radius = r, center = c)
             clipPath(Path().apply { addOval(Rect(center = c, radius = r)) }) {
                 drawRect(color = ballColor, topLeft = Offset(0f, c.y - r * 0.5f), size = Size(size.width, r))
             }
+            // A thin rim so the white of a striped ball still shows on the light theme.
+            if (!isDarkTheme) {
+                drawCircle(color = ballColor, radius = r - 0.5.dp.toPx(), center = c, style = Stroke(width = 1.dp.toPx()))
+            }
         } else {
             drawCircle(color = ballColor, radius = r, center = c)
-            drawCircle(color = CueCream, radius = r * 0.38f, center = c)
+            drawCircle(color = Cream, radius = r * 0.38f, center = c)
         }
     }
 }
@@ -1573,8 +1599,8 @@ fun TiebreakerDialog(
         CoinFlipDialog(
             teamAName = teamNames[0],
             teamBName = teamNames[1],
-            colorA = colors.getOrElse(0) { FeltGreenLight },
-            colorB = colors.getOrElse(1) { Brass },
+            colorA = colors.getOrElse(0) { defaultTeamColor(0) },
+            colorB = colors.getOrElse(1) { BrassGold },
             onResult = onResult,
             onDismiss = onDismiss
         )
@@ -1673,7 +1699,7 @@ fun CoinFace(label: String, color: Color) {
         modifier = Modifier
             .fillMaxSize()
             .clip(CircleShape)
-            .background(Brush.radialGradient(listOf(BrassLight, color)))
+            .background(Brush.radialGradient(listOf(BrassGoldLight, color)))
             .padding(14.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -1729,7 +1755,7 @@ fun WheelSpinDialog(
         isBusy = isSpinning,
         busyLabel = "Spinning…",
         resultLabel = resultIndex?.let { "${teamNames[it]} breaks!" },
-        resultColor = resultIndex?.let { colors.getOrElse(it) { Brass } } ?: Brass,
+        resultColor = resultIndex?.let { colors.getOrElse(it) { BrassGold } } ?: BrassGold,
         actionLabel = "Spin",
         againLabel = "Spin again",
         onAction = { startSpin() },
@@ -1743,7 +1769,7 @@ fun WheelSpinDialog(
                 rotate(degrees = angle.value, pivot = center) {
                     teamNames.indices.forEach { i ->
                         drawArc(
-                            color = colors.getOrElse(i) { Brass },
+                            color = colors.getOrElse(i) { BrassGold },
                             startAngle = -90f + i * sweep,
                             sweepAngle = sweep,
                             useCenter = true,
@@ -1773,7 +1799,7 @@ fun WheelSpinDialog(
                         style = TextStyle(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = contrastingTextColor(colors.getOrElse(i) { Brass })
+                            color = contrastingTextColor(colors.getOrElse(i) { BrassGold })
                         )
                     )
                     drawText(
@@ -1801,7 +1827,7 @@ fun WheelSpinDialog(
             }
             BurstEffect(
                 trigger = burstTrigger,
-                color = resultIndex?.let { colors.getOrElse(it) { Brass } } ?: Brass,
+                color = resultIndex?.let { colors.getOrElse(it) { BrassGold } } ?: BrassGold,
                 modifier = Modifier.matchParentSize(),
                 particleCount = 20,
                 maxRadiusDp = 110.dp
@@ -1851,7 +1877,7 @@ fun TiebreakerShell(
                     resultLabel != null -> {
                         Text(
                             resultLabel,
-                            color = resultColor,
+                            color = readableText(resultColor),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 18.sp,
                             textAlign = TextAlign.Center,
@@ -1863,7 +1889,7 @@ fun TiebreakerShell(
                             TextButton(onClick = onAction) { Text(againLabel, color = ChalkBlue) }
                             Button(
                                 onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color(0xFF241A00))
+                                colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
                             ) {
                                 Text("Done", fontWeight = FontWeight.Bold)
                             }
@@ -1872,7 +1898,7 @@ fun TiebreakerShell(
                     else -> {
                         Button(
                             onClick = onAction,
-                            colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color(0xFF241A00))
+                            colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
                         ) {
                             Text(actionLabel, fontWeight = FontWeight.Bold)
                         }
@@ -2156,7 +2182,7 @@ fun MatchupSettingsDialog(
                             onClick = onDelete,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = Color.White
+                                contentColor = MaterialTheme.colorScheme.onError
                             )
                         ) { Text("Delete", fontWeight = FontWeight.Bold) }
                     }
@@ -2312,13 +2338,13 @@ fun CumulativeWinsChart(
             }
             drawPath(
                 path = path,
-                color = colors.getOrElse(teamIdx) { Brass },
+                color = colors.getOrElse(teamIdx) { BrassGold },
                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
             val lastX = (values.size - 1) * stepX
             val lastY = h - pad - (values.last().toFloat() / maxWins) * usableH
             drawCircle(
-                color = colors.getOrElse(teamIdx) { Brass },
+                color = colors.getOrElse(teamIdx) { BrassGold },
                 radius = 4.dp.toPx(),
                 center = Offset(lastX, lastY)
             )
@@ -2440,7 +2466,7 @@ fun BreakStatsSection(matchup: Matchup, colors: List<Color>, scope: String?) {
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(colors.getOrElse(record.team - 1) { Brass })
+                            .background(colors.getOrElse(record.team - 1) { BrassGold })
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(matchup.teamName(record.team), color = CueCream, fontSize = 13.sp)
@@ -2541,7 +2567,7 @@ fun HistoryDialog(
                             }
                             Text(
                                 "${wins[i]}  ·  ${percents[i]}%",
-                                color = colors[i],
+                                color = readableText(colors[i]),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -2632,7 +2658,7 @@ fun HistoryDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         shown.history.takeLast(12).forEach { result ->
-                            val c = colors.getOrElse(result.winnerTeam - 1) { Brass }
+                            val c = colors.getOrElse(result.winnerTeam - 1) { BrassGold }
                             val initial = badges.getOrElse(result.winnerTeam - 1) { "?" }
                             Box(
                                 modifier = Modifier
@@ -2666,7 +2692,7 @@ fun HistoryDialog(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     shown.history.reversed().forEach { result ->
-                        val c = colors.getOrElse(result.winnerTeam - 1) { Brass }
+                        val c = colors.getOrElse(result.winnerTeam - 1) { BrassGold }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2877,7 +2903,7 @@ fun EditResultDialog(
                             onClick = onDelete,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = Color.White
+                                contentColor = MaterialTheme.colorScheme.onError
                             )
                         ) { Text("Delete", fontWeight = FontWeight.Bold) }
                     }
@@ -2902,8 +2928,8 @@ fun EditResultDialog(
 /** Medal tint for the top three places; null for everyone else. */
 private fun medalColor(rank: Int?): Color? = when (rank) {
     1 -> Brass
-    2 -> Color(0xFFB9C2C8)
-    3 -> Color(0xFFB0794A)
+    2 -> MedalSilver
+    3 -> MedalBronze
     else -> null
 }
 
@@ -3031,7 +3057,7 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit) {
                     containerColor = Color.Transparent,
                     labelColor = OnSurfaceMuted,
                     selectedContainerColor = Brass,
-                    selectedLabelColor = Color(0xFF241A00)
+                    selectedLabelColor = OnBrass
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
@@ -3129,8 +3155,6 @@ fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
     }
 }
 
-private val WinGreen = Color(0xFF2E7042)
-private val LossRed = Color(0xFFE07A5F)
 
 /**
  * The "tonight" card at the top of the home screen: how many games this sitting,
@@ -3194,7 +3218,7 @@ fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
                     val leading = s.wins == topWins && topWins > 0
                     Text(
                         s.sessionChip(),
-                        color = if (leading) Color(0xFF241A00) else CueCream,
+                        color = if (leading) OnBrass else CueCream,
                         fontSize = 13.sp,
                         fontWeight = if (leading) FontWeight.Bold else FontWeight.Medium,
                         modifier = Modifier
@@ -3384,7 +3408,7 @@ fun PlayerProfileDialog(
                             ) {
                                 Text(
                                     if (won) "W" else "L",
-                                    color = if (won) CueCream else LossRed,
+                                    color = if (won) Cream else LossRed,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )

@@ -23,6 +23,10 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     var hapticsOn by mutableStateOf(true)
         private set
 
+    /** System default, Light or Dark (More options > Theme). */
+    var themeMode by mutableStateOf(ThemeMode.SYSTEM)
+        private set
+
     /** Getting-started tips put away with "Got it" or "Hide tips". */
     var dismissedTips by mutableStateOf(emptySet<String>())
         private set
@@ -34,6 +38,7 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     init {
         matchups.addAll(Storage.load(app))
         hapticsOn = Storage.loadHaptics(app)
+        themeMode = Storage.loadThemeMode(app)
         dismissedTips = Storage.loadDismissedTips(app)
         dismissedRecap = Storage.loadDismissedRecap(app)
     }
@@ -66,6 +71,12 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         if (hapticsOn == on) return
         hapticsOn = on
         Storage.saveHaptics(getApplication(), on)
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        if (themeMode == mode) return
+        themeMode = mode
+        Storage.saveThemeMode(getApplication(), mode)
     }
 
     private fun persist() {

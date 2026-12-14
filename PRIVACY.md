@@ -12,7 +12,7 @@ WhoStarts and WhoStarts Pro are pool game trackers made by Bradley Lostak. This 
 
 ## What the app stores
 
-The app saves the team names, player names, team colors, solids or stripes picks, and game results you enter, along with the time each game was recorded. This is saved in the app's private storage on your device. It is never sent to us or to anyone else.
+The app saves the team names, player names, team colors, solids or stripes picks, and game results you enter, along with the time each game was recorded, and your settings (such as Vibrate on results and whether the app is light, dark or follows your phone). This is saved in the app's private storage on your device. It is never sent to us or to anyone else.
 
 ## What the app collects
 
