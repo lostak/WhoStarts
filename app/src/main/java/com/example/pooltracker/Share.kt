@@ -15,7 +15,7 @@ fun PlayerStanding.shareLine(rank: Int?): String {
     return "$place$name · $wins–$losses · $winPercent%$races"
 }
 
-private fun rankedLines(standings: List<PlayerStanding>): List<String> {
+internal fun rankedShareLines(standings: List<PlayerStanding>): List<String> {
     val ranks = leaderboardRanks(standings)
     return standings.mapIndexedNotNull { i, s -> if (s.games == 0) null else s.shareLine(ranks[i]) }
 }
@@ -32,7 +32,7 @@ private fun rankedLines(standings: List<PlayerStanding>): List<String> {
  * ```
  */
 fun leaderboardShareText(scopeLabel: String, standings: List<PlayerStanding>): String =
-    (listOf("WhoStarts · Player leaderboard", scopeLabel, "") + rankedLines(standings)).joinToString("\n")
+    (listOf("WhoStarts · Player leaderboard", scopeLabel, "") + rankedShareLines(standings)).joinToString("\n")
 
 /**
  * Tonight's session, as the Tonight card tells it:
@@ -47,5 +47,5 @@ fun leaderboardShareText(scopeLabel: String, standings: List<PlayerStanding>): S
  * ```
  */
 fun Session.shareText(zone: ZoneId): String =
-    (listOfNotNull("WhoStarts · " + subtitle(zone), headline(), raceLine(), "") + rankedLines(standings))
+    (listOfNotNull("WhoStarts · " + subtitle(zone), headline(), raceLine(), "") + rankedShareLines(standings))
         .joinToString("\n")

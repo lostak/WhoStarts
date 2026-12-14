@@ -27,10 +27,21 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     var dismissedTips by mutableStateOf(emptySet<String>())
         private set
 
+    /** The start of the session whose recap card was closed, so it stays closed. */
+    var dismissedRecap by mutableStateOf<Long?>(null)
+        private set
+
     init {
         matchups.addAll(Storage.load(app))
         hapticsOn = Storage.loadHaptics(app)
         dismissedTips = Storage.loadDismissedTips(app)
+        dismissedRecap = Storage.loadDismissedRecap(app)
+    }
+
+    /** Close the recap of the session that began at [sessionStart] (its ×). */
+    fun dismissRecap(sessionStart: Long) {
+        dismissedRecap = sessionStart
+        Storage.saveDismissedRecap(getApplication(), sessionStart)
     }
 
     /** Put [tip] away ("Got it"), or every tip when [tip] is null ("Hide tips"). */
