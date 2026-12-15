@@ -319,14 +319,28 @@ class StoreScreenshots {
     /** Scrolls the open dialog until [selector] is in the top part of the screen. */
     private fun scrollDialogTo(selector: androidx.test.uiautomator.BySelector) {
         repeat(8) {
-            val target = device.findObject(selector)
-            if (target != null && target.visibleBounds.top < device.displayHeight / 2) return
-            val scroller = device.findObjects(By.scrollable(true))
-                .filter { it.visibleBounds.height() >= device.displayHeight / 5 }
-                .minByOrNull { it.visibleBounds.width() * it.visibleBounds.height() }
-                ?: return
-            scroller.scroll(Direction.DOWN, 0.4f)
+            try {
+                val target = device.findObject(selector)
+                if (target != null && target.visibleBounds.top < device.displayHeight / 2) return
+                val scroller = device.findObjects(By.scrollable(true))
+                    .filter { it.visibleBounds.height() >= device.displayHeight / 5 }
+                    .minByOrNull { it.visibleBounds.width() * it.visibleBounds.height() }
+                    ?: return
+                scroller.scroll(Direction.DOWN, 0.4f)
+            } catch (_: androidx.test.uiautomator.StaleObjectException) {
+                // The dialog recomposed under us; look again.
+            }
             Thread.sleep(600)
+        }
+    }
+
+    /** Runs [block], keeping going if one check's navigation fails. */
+    private fun check(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Throwable) {
+            android.util.Log.w("StoreScreenshots", "check failed", e)
+            device.executeShellCommand("settings put system font_scale 1.0")
         }
     }
 
@@ -338,44 +352,44 @@ class StoreScreenshots {
         val runnerUp = s.playerName(s.runnerUpSeed()!!)
         for (scale in listOf(1f, 2f)) {
             val tag = if (scale == 1f) "" else "-200"
-            shoot("zz-cup-finished$tag", ms, tournaments = listOf(cup), fontScale = scale) {
+            check { shoot("zz-cup-finished$tag", ms, tournaments = listOf(cup), fontScale = scale) {
                 tap(By.desc("More options"))
                 tap(By.text("Tournaments"))
                 tap(By.descContains("Friday Cup"))
                 device.wait(Until.hasObject(By.desc("Share the results of this tournament")), 10_000)
                 Thread.sleep(1_500)
-            }
-            shoot("zz-card$tag", ms, tournaments = listOf(cup), fontScale = scale) {
+            } }
+            check { shoot("zz-card$tag", ms, tournaments = listOf(cup), fontScale = scale) {
                 openPlayerCard(champ)
                 scrollDialogTo(By.descStartsWith("Tournaments won"))
                 Thread.sleep(1_000)
-            }
-            shoot("zz-rivalry$tag", ms, tournaments = listOf(cup), fontScale = scale) {
+            } }
+            check { shoot("zz-rivalry$tag", ms, tournaments = listOf(cup), fontScale = scale) {
                 openPlayerCard(champ)
                 tapInDialog(By.descStartsWith("Against $runnerUp"))
                 device.wait(Until.hasObject(By.text("Best run")), 10_000)
                 scrollDialogTo(By.text("In tournaments"))
                 Thread.sleep(1_000)
-            }
+            } }
         }
-        shoot("zz-leaderboard", ms, tournaments = listOf(cup)) {
+        check { shoot("zz-leaderboard", ms, tournaments = listOf(cup)) {
             tap(By.desc("Player leaderboard"))
             device.wait(Until.hasObject(By.text("Tap a player for head-to-head records")), 10_000)
             Thread.sleep(1_000)
-        }
-        shoot("zz-year", ms, tournaments = listOf(cup)) {
+        } }
+        check { shoot("zz-year", ms, tournaments = listOf(cup)) {
             tap(By.desc("More options"))
             tap(By.text("Year in review"))
             device.wait(Until.hasObject(By.textContains("in review")), 10_000)
             scrollDialogTo(By.descContains("Friday Cup"))
             Thread.sleep(1_000)
-        }
-        shoot("zz-share", ms, tournaments = listOf(cup)) {
+        } }
+        check { shoot("zz-share", ms, tournaments = listOf(cup)) {
             tap(By.desc("More options"))
             tap(By.text("Tournaments"))
             tap(By.descContains("Friday Cup"))
             tap(By.desc("Share the results of this tournament"))
             Thread.sleep(3_000)
-        }
+        } }
     }
 }
