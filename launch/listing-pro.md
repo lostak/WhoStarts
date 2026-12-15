@@ -81,7 +81,7 @@ Same as the free app, except the feature graphic:
 |---|---|
 | App icon | `launch/graphics/icon-512.png` |
 | Feature graphic | `launch/graphics/feature-graphic-pro.png` |
-| Phone screenshots | `launch/graphics/phone-framed/1..4` |
+| Phone screenshots | `launch/graphics/phone-framed/1..8` |
 | Tablet screenshots | `store/screenshots/tablet-7in/` and `store/screenshots/tablet-10in/` |
 
 ## Pricing

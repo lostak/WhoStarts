@@ -77,9 +77,9 @@ Rack 'em up.
 |---|---|---|
 | App icon | `launch/graphics/icon-512.png` | 512 x 512 PNG |
 | Feature graphic | `launch/graphics/feature-graphic-free.png` | 1024 x 500 PNG |
-| Phone screenshots | `launch/graphics/phone-framed/1..4` | 1080 x 1920, upload in order 1 to 4 |
-| 7-inch tablet screenshots | `store/screenshots/tablet-7in/1..4` | 1206 x 2144 |
-| 10-inch tablet screenshots | `store/screenshots/tablet-10in/1..4` | 2640 x 1485 |
+| Phone screenshots | `launch/graphics/phone-framed/1..8` | 1080 x 1920, upload in order 1 to 8 |
+| 7-inch tablet screenshots | `store/screenshots/tablet-7in/1..8` | 1206 x 2144 |
+| 10-inch tablet screenshots | `store/screenshots/tablet-10in/1..8` | 2640 x 1485 |
 
 Phone screenshot captions (baked into the framed images):
 
@@ -87,6 +87,10 @@ Phone screenshot captions (baked into the framed images):
 2. History dialog: "See who's really on top"
 3. Coin flip: "Settle the break with a coin flip"
 4. Wheel spin: "A whole crew? Spin the wheel"
+5. Night recap: "Last night's MVP, in one card"
+6. Player card: "Every player's highlights"
+7. Rivalry: "Settle the rivalry"
+8. Light theme: "Light or dark, your call"
 
 Unframed phone shots are in `store/screenshots/phone/` if you'd rather use those. To re-render the graphics after a UI change, run `python3 tools/make_store_graphics.py`.
 
