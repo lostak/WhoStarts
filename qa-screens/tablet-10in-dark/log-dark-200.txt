@@ -1,0 +1,6 @@
+dark-200 03-history FAILED: null
+dark-200 04-fix-result FAILED: null
+dark-200 TIMING leaderboard: 2282 ms
+dark-200 TIMING player card: 2493 ms
+dark-200 TIMING year in review: 3094 ms
+dark-200 21-result-bar FAILED: Couldn't find BySelector [TEXT='\QCorner Pocket Legends\E']

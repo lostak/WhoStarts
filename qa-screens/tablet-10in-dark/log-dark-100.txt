@@ -1,0 +1,4 @@
+dark-100 TIMING history of 909 games: 5139 ms
+dark-100 TIMING leaderboard: 2503 ms
+dark-100 TIMING player card: 2183 ms
+dark-100 TIMING year in review: 3730 ms
