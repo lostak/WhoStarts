@@ -97,6 +97,18 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         return before
     }
 
+    /**
+     * Rename the player [from] to [to] in every matchup (archived ones too), or merge
+     * them into the player already called [to]. Worked out afresh from what's saved
+     * now; returns what was done and what was there before (for Undo), or null when
+     * the rename can't go ahead (see [planPlayerRename]).
+     */
+    fun renamePlayer(from: String, to: String): RenameDone? {
+        val plan = planPlayerRename(matchups.toList(), from, to)
+        if (!plan.canApply) return null
+        return RenameDone(plan, replaceAll(plan.matchups))
+    }
+
     fun addMatchup(teams: List<Team>) {
         if (teams.size < 2) return
         matchups.add(Matchup(teams = teams))
