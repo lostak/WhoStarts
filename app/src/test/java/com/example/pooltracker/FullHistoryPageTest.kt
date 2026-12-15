@@ -38,3 +38,14 @@ class FullHistoryPageTest {
         assertEquals(0 to 0, matchup(0).fullHistoryPage(FULL_HISTORY_PAGE).let { it.first.size to it.second })
     }
 }
+
+/** Round badges with a letter or number in them grow with the phone's font size. */
+class BadgeSizeTest {
+    @Test
+    fun badgesGrowWithLargeTextUpToAPoint() {
+        assertEquals(26f, badgeSizeDp(26f, 1f), 0.01f)
+        assertEquals(26f, badgeSizeDp(26f, 0.85f), 0.01f) // never smaller than designed
+        assertEquals(39f, badgeSizeDp(26f, 1.5f), 0.01f)
+        assertEquals(51f, badgeSizeDp(30f, 2f), 0.01f) // capped at 1.7x at 200%
+    }
+}

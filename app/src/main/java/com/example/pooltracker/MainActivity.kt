@@ -1010,6 +1010,10 @@ suspend fun View.playResultHaptic(feel: ResultFeel) {
     }
 }
 
+/** A round badge's size ([badgeSizeDp]) at the phone's current font size. */
+@Composable
+fun badgeSize(baseDp: Int): Dp = badgeSizeDp(baseDp.toFloat(), LocalDensity.current.fontScale).dp
+
 /** A small stylized eight-ball mark used as the in-app logo. */
 @Composable
 fun EightBallMark(size: Dp) {
@@ -2973,7 +2977,7 @@ fun HistoryDialog(
                             val initial = badges.getOrElse(result.winnerTeam - 1) { "?" }
                             Box(
                                 modifier = Modifier
-                                    .size(26.dp)
+                                    .size(badgeSize(26))
                                     .clip(CircleShape)
                                     .background(c),
                                 contentAlignment = Alignment.Center
@@ -3560,7 +3564,7 @@ fun LeaderboardRow(
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(badgeSize(30))
                 .clip(CircleShape)
                 .background(medal ?: FeltGreen),
             contentAlignment = Alignment.Center
@@ -3904,7 +3908,7 @@ fun PlayerProfileDialog(
                             // Letters as well as colour, so W and L don't rely on colour alone.
                             Box(
                                 modifier = Modifier
-                                    .size(26.dp)
+                                    .size(badgeSize(26))
                                     .clip(CircleShape)
                                     .background(if (won) WinGreen else Color.Transparent)
                                     .border(1.5.dp, if (won) WinGreen else LossRed, CircleShape),

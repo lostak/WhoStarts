@@ -88,6 +88,23 @@ jobs:
           name: ${{ env.SUITE == 'qa' && 'qa-screens' || 'store-screenshots' }}-${{ matrix.name }}
           path: screens/
 
+      # A QA run's screens go to a throwaway branch of their own (qa-screens/<run>/<device>),
+      # where they can be fetched and looked over; delete it once done.
+      - name: Push QA screens to a throwaway branch
+        if: env.SUITE == 'qa'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          pip install --quiet pillow
+          python3 tools/qa_pack.py screens "$RUNNER_TEMP/qa/${{ matrix.name }}"
+          cd "$RUNNER_TEMP/qa"
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "QA screens: ${{ matrix.name }} from ${{ github.ref_name }}"
+          git push -q "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" HEAD:refs/heads/qa-screens/${{ github.run_id }}/${{ matrix.name }}
+
       - name: Commit screenshots to repo
         if: env.SUITE == 'store'
         run: |

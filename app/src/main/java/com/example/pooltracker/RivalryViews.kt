@@ -108,7 +108,7 @@ fun RivalryDialog(
                 RivalrySectionHeading(rivalry.recent().size.coerceAtLeast(1).let { pluralText(R.plurals.rivalry_last_games, it, it) })
                 val recentText = rivalry.recentSpoken()
                 // The lettered circles grow with a large font size so the letters aren't cut off.
-                val badgeSize = (28f * LocalDensity.current.fontScale.coerceIn(1f, 1.7f)).dp
+                val circleSize = badgeSize(28)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -129,7 +129,7 @@ fun RivalryDialog(
                         }
                         Box(
                             modifier = Modifier
-                                .size(badgeSize)
+                                .size(circleSize)
                                 .clip(CircleShape)
                                 .background(fill)
                                 .border(1.5.dp, if (m == Meeting.OTHER) OnSurfaceMuted else fill, CircleShape),

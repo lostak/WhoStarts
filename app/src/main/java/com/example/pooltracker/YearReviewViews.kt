@@ -236,7 +236,7 @@ private fun YearReviewBody(review: YearReview, zone: ZoneId) {
                 val medal = medalColor(rank)
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(badgeSize(26))
                         .clip(CircleShape)
                         .background(medal ?: FeltGreen),
                     contentAlignment = Alignment.Center
