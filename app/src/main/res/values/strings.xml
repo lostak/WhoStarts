@@ -140,6 +140,12 @@
     <!-- Leaderboard and player cards -->
     <string name="leaderboard_empty">No games recorded yet. Record a few results and see who\'s on top.</string>
     <string name="leaderboard_tap_hint">Tap a player for head-to-head records</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_most_wins">Most wins</string>
+    <string name="sort_rating">Rating</string>
+    <string name="rating_explainer">Ratings start at %1$d and rise more for beating stronger players. They settle after %2$d games.</string>
+    <!-- "Next game by rating: Ann 64% · Bo 36%" -->
+    <string name="rivalry_odds">Next game by rating: %1$s</string>
     <string name="share_standings_title">Share standings</string>
     <string name="share_standings_description">Share these standings</string>
     <string name="show_head_to_head">show head-to-head</string>
