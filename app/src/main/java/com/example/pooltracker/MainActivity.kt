@@ -3773,14 +3773,15 @@ private fun HighlightTile(highlight: Highlight, modifier: Modifier = Modifier) {
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = highlight.spoken }
     ) {
-        Text(highlight.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Two lines for the title and three for the value, so large text wraps rather than cutting words off.
+        Text(highlight.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             highlight.value,
             color = CueCream,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
     }
