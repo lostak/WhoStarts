@@ -1,0 +1,42 @@
+dark-100-03-history-2: no TalkBack label: android.view.View at [768,1217][1792,1290]
+dark-100-03-history-2: under 48dp: 512x36dp '' (android.view.View)
+dark-100-05-leaderboard-1: under 48dp: 512x28dp '4th, Andre: 37 wins, 37 losses, 50 percent, across 2 matchup' (android.widget.Button)
+dark-100-05-leaderboard-2: under 48dp: 512x31dp '6th, Old Pete: 27 wins, 13 losses, 68 percent, in 1 matchup,' (android.widget.Button)
+dark-100-05-leaderboard-2: under 48dp: 512x45dp '2nd, Dave: 436 wins, 506 losses, 46 percent, across 3 matchu' (android.widget.Button)
+dark-100-05-leaderboard-2: under 48dp: 73x30dp '' (android.view.View)
+dark-100-06-leaderboard-rating-2: under 48dp: 512x27dp '7th, Kev: 24 wins, 50 losses, 32 percent, across 3 matchups,' (android.widget.Button)
+dark-100-06-leaderboard-rating-2: under 48dp: 512x45dp '2nd, Mike: 518 wins, 459 losses, 53 percent, across 3 matchu' (android.widget.Button)
+dark-100-06-leaderboard-rating-2: under 48dp: 97x30dp '' (android.view.View)
+dark-100-07-player-card-1: under 48dp: 512x24dp 'Against Luis: 27 wins, 37 losses' (android.widget.Button)
+dark-100-07-player-card-2: under 48dp: 512x24dp 'Against Luis: 27 wins, 37 losses' (android.widget.Button)
+dark-100-14-new-tournament-1: no TalkBack label: android.view.View at [768,1288][1792,1336]
+dark-100-14-new-tournament-1: under 48dp: 512x24dp '' (android.view.View)
+dark-100-14-new-tournament-2: no TalkBack label: android.view.View at [768,1288][1792,1336]
+dark-100-14-new-tournament-2: no TalkBack label: android.view.View at [768,224][1792,269]
+dark-100-14-new-tournament-2: no TalkBack label: android.widget.EditText at [768,1325][1660,1336]
+dark-100-14-new-tournament-2: under 48dp: 446x6dp '' (android.widget.EditText)
+dark-100-14-new-tournament-2: under 48dp: 512x22dp '' (android.view.View)
+dark-100-14-new-tournament-2: under 48dp: 512x24dp '' (android.view.View)
+dark-100-16-matchup-settings-1: under 48dp: 464x46dp 'Dave' (android.widget.EditText)
+dark-100-16-matchup-settings-1: under 48dp: 48x38dp '' (android.view.View)
+dark-100-16-matchup-settings-2: under 48dp: 464x46dp 'Dave' (android.widget.EditText)
+dark-100-16-matchup-settings-2: under 48dp: 48x38dp '' (android.view.View)
+dark-100-22-recap-1: no TalkBack label: android.view.View at [1768,1460][1864,1556]
+dark-100-22-recap-2: no TalkBack label: android.view.View at [1768,1460][1864,1556]
+dark-100-43-empty-new-tournament-1: no TalkBack label: android.view.View at [768,1304][1792,1336]
+dark-100-43-empty-new-tournament-1: under 48dp: 512x16dp '' (android.view.View)
+dark-100-43-empty-new-tournament-2: no TalkBack label: android.view.View at [768,1304][1792,1336]
+dark-100-43-empty-new-tournament-2: under 48dp: 512x16dp '' (android.view.View)
+dark-200-01-home-1: no TalkBack label: android.view.View at [1760,1466][1856,1562]
+dark-200-01-home-2: no TalkBack label: android.view.View at [1760,1466][1856,1562]
+dark-200-14-new-tournament-1: no TalkBack label: android.view.View at [768,1307][1792,1325]
+dark-200-14-new-tournament-1: under 48dp: 512x9dp '' (android.view.View)
+dark-200-14-new-tournament-2: no TalkBack label: android.view.View at [768,1307][1792,1325]
+dark-200-14-new-tournament-2: under 48dp: 512x9dp '' (android.view.View)
+dark-200-16-matchup-settings-1: no TalkBack label: android.widget.EditText at [768,1245][1792,1258]
+dark-200-16-matchup-settings-1: under 48dp: 512x6dp '' (android.widget.EditText)
+dark-200-16-matchup-settings-2: no TalkBack label: android.widget.EditText at [768,1245][1792,1258]
+dark-200-16-matchup-settings-2: under 48dp: 512x6dp '' (android.widget.EditText)
+dark-200-21-result-bar-1: under 48dp: 48x18dp '' (android.view.View)
+dark-200-43-empty-new-tournament-1: under 48dp: 195x35dp '' (android.view.View)
+dark-200-43-empty-new-tournament-2: under 48dp: 195x35dp '' (android.view.View)

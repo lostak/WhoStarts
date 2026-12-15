@@ -1,0 +1,33 @@
+dark-100 01-home opened in 0 ms
+dark-100 02-menu opened in 1000 ms
+dark-100 03-history opened in 6145 ms
+dark-100 04-fix-result opened in 14844 ms
+dark-100 05-leaderboard opened in 5673 ms
+dark-100 06-leaderboard-rating opened in 4010 ms
+dark-100 07-player-card opened in 5849 ms
+dark-100 08-rivalry opened in 7336 ms
+dark-100 09-rename opened in 5231 ms
+dark-100 10-year-review opened in 3894 ms
+dark-100 11-tournaments opened in 3177 ms
+dark-100 12-bracket-live opened in 588 ms
+dark-100 13-bracket-finished opened in 5712 ms
+dark-100 14-new-tournament opened in 5892 ms
+dark-100 15-start-race opened in 17698 ms
+dark-100 16-matchup-settings opened in 1382 ms
+dark-100 17-add-matchup opened in 1439 ms
+dark-100 18-quick-menu opened in 1426 ms
+dark-100 19-archive opened in 31030 ms
+dark-100 20-theme opened in 3154 ms
+dark-100 21-result-bar FAILED: Couldn't find BySelector [TEXT='^\QCorner Pocket Legends\E.*$']
+dark-100 22-recap opened in 0 ms
+dark-100 23-coin-flip FAILED: Couldn't find BySelector [TEXT='^.*\QFlip a coin\E.*$']
+dark-100 24-first-matchup-tip opened in 0 ms
+dark-100 25-wheel opened in 6097 ms
+dark-100 40-empty-home opened in 0 ms
+dark-100 41-empty-menu opened in 1459 ms
+dark-100 42-empty-leaderboard opened in 2977 ms
+dark-100 43-empty-new-tournament opened in 1533 ms
+dark-100 44-empty-add-matchup opened in 1425 ms
+dark-100 45-empty-month-leaderboard opened in 3022 ms
+dark-100 46-empty-month-history opened in 3168 ms
+dark-100 47-all-archived opened in 0 ms
