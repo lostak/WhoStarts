@@ -1,5 +1,0 @@
-light-100 TIMING history of 909 games: 4261 ms
-light-100 TIMING leaderboard: 2573 ms
-light-100 TIMING player card: 2499 ms
-light-100 TIMING year in review: 3047 ms
-light-100 21-result-bar FAILED: Couldn't find BySelector [TEXT='\QCorner Pocket Legends\E']

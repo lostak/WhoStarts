@@ -1,5 +1,0 @@
-light-100 03-history FAILED: Couldn't find BySelector [TEXT='\QHistory (909)\E']
-light-100 TIMING leaderboard: 2073 ms
-light-100 TIMING player card: 2747 ms
-light-100 TIMING year in review: 3666 ms
-light-100 21-result-bar FAILED: Couldn't find BySelector [TEXT='\QCorner Pocket Legends\E']

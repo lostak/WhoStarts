@@ -1,6 +1,0 @@
-light-200 03-history FAILED: Couldn't find BySelector [TEXT='\QHistory (909)\E']
-light-200 04-fix-result FAILED: Couldn't find BySelector [TEXT='^\QHistory (\E.*$']
-light-200 TIMING leaderboard: 2882 ms
-light-200 TIMING player card: 1976 ms
-light-200 TIMING year in review: 3645 ms
-light-200 21-result-bar FAILED: Couldn't find BySelector [TEXT='\QCorner Pocket Legends won\E']

@@ -291,9 +291,7 @@ class QaScreens {
         // The biggest table: its History lists the newest games and offers the rest a page at a time.
         val big = "History (${matchups.maxOf { it.history.size }})"
         shot("03-history", pages = 14) {
-            device.wait(Until.hasObject(By.text(big)), 3_000)
-            repeat(10) { if (!device.hasObject(By.text(big))) runCatching { frontScroller()?.scroll(Direction.DOWN, 0.5f) } }
-            timed("history of ${matchups.maxOf { it.history.size }} games", By.text("Momentum")) { tap(By.text(big)) }
+            timed("history of ${matchups.maxOf { it.history.size }} games", By.text("Momentum")) { tapScrolling(By.text(big)) }
         }
         shot("04-fix-result", pages = 2) {
             tapScrolling(By.textStartsWith("History ("))
