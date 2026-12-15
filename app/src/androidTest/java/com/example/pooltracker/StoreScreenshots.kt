@@ -73,8 +73,30 @@ class StoreScreenshots {
         history = history("1323121332213", endedMinutesAgo = 30)
     )
 
-    private fun shoot(name: String, seed: List<Matchup>, action: () -> Unit = {}) {
+    /** Mike's second rival, so his player card has a favourite and a toughest opponent. */
+    private val mikeLuis = Matchup(
+        teams = listOf(
+            Team(players = listOf("Mike"), colorArgb = argb(1)),
+            Team(players = listOf("Luis"), colorArgb = argb(5))
+        ),
+        history = history("2122121222", endedMinutesAgo = 35)
+    )
+
+    /** The same tables, last played [hoursAgo] hours ago, for the next day's recap card. */
+    private fun playedHoursAgo(hoursAgo: Long) = listOf(
+        rivalry.copy(history = history("1211221121212211112121112", endedMinutesAgo = hoursAgo * 60)),
+        doubles.copy(history = history("21122121221", endedMinutesAgo = hoursAgo * 60 + 5)),
+        threeWay.copy(history = history("1323121332213", endedMinutesAgo = hoursAgo * 60 + 10))
+    )
+
+    private fun shoot(
+        name: String,
+        seed: List<Matchup>,
+        theme: ThemeMode = ThemeMode.DARK,
+        action: () -> Unit = {}
+    ) {
         Storage.save(context, seed)
+        Storage.saveThemeMode(context, theme)
         // Keep the getting-started tips out of the store shots.
         Storage.saveDismissedTips(context, setOf(Tip.ALL_KEY))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -108,6 +130,30 @@ class StoreScreenshots {
 
     private fun tap(selector: androidx.test.uiautomator.BySelector) {
         device.wait(Until.findObject(selector), 10_000)!!.click()
+    }
+
+    /** Taps [selector] in a scrolling dialog, scrolling it into view first if it's below the fold. */
+    private fun tapInDialog(selector: androidx.test.uiautomator.BySelector) {
+        device.wait(Until.hasObject(selector), 10_000)
+        repeat(4) {
+            val target = device.findObject(selector)
+            if (target != null && target.visibleBounds.height() > 40) {
+                target.click()
+                return
+            }
+            val w = device.displayWidth / 2
+            device.swipe(w, device.displayHeight * 2 / 3, w, device.displayHeight / 3, 25)
+            Thread.sleep(600)
+        }
+        device.findObject(selector)!!.click()
+    }
+
+    /** Opens the leaderboard from the top bar's star, then [player]'s card. */
+    private fun openPlayerCard(player: String) {
+        tap(By.desc("Player leaderboard"))
+        device.wait(Until.hasObject(By.text("Tap a player for head-to-head records")), 10_000)
+        tapInDialog(By.descContains("$player: "))
+        device.wait(Until.hasObject(By.text("Highlights")), 10_000)
     }
 
     @Test
@@ -150,5 +196,28 @@ class StoreScreenshots {
             tap(By.text("Spin"))
             Thread.sleep(4_000)
         }
+
+        // The next day: the night's recap with its MVP and best run.
+        shoot("5-recap", playedHoursAgo(10)) {
+            device.wait(Until.hasObject(By.descContains("recap:")), 10_000)
+            Thread.sleep(1_000)
+        }
+
+        // A player card: highlights, recent form and head-to-head.
+        shoot("6-player-card", listOf(rivalry, mikeLuis, doubles, threeWay)) {
+            openPlayerCard("Mike")
+            Thread.sleep(1_500)
+        }
+
+        // Two players' rivalry, opened from the player card.
+        shoot("7-rivalry", listOf(rivalry, mikeLuis, doubles, threeWay)) {
+            openPlayerCard("Mike")
+            tapInDialog(By.descStartsWith("Against Dave"))
+            device.wait(Until.hasObject(By.text("Best run")), 10_000)
+            Thread.sleep(1_500)
+        }
+
+        // The light theme, for daylight and bright rooms.
+        shoot("8-light-theme", listOf(rivalry, doubles, threeWay), theme = ThemeMode.LIGHT)
     }
 }

@@ -188,6 +188,10 @@ CAPTIONS = [
     ("2-history.png", "See who's", "really on top"),
     ("3-coin-flip.png", "Settle the break", "with a coin flip"),
     ("4-wheel-spin.png", "A whole crew?", "Spin the wheel"),
+    ("5-recap.png", "Last night's MVP,", "in one card"),
+    ("6-player-card.png", "Every player's", "highlights"),
+    ("7-rivalry.png", "Settle the", "rivalry"),
+    ("8-light-theme.png", "Light or dark,", "your call"),
 ]
 
 
