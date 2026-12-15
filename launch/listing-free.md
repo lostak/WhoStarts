@@ -14,7 +14,7 @@ WhoStarts: Pool Game Tracker
 ## Short description (80 max)
 
 ```
-Track pool wins, races and who breaks next, with a leaderboard for your crew.
+Track pool wins, races, tournaments and who breaks next for your whole crew.
 ```
 
 ## Full description (4,000 max)
@@ -44,6 +44,12 @@ RACES
 • Handicap races: give a newer player a head start (race to 5 against 3), or let the skill ratings work out a fair race
 • The card keeps the score, calls "on the hill" and "hill-hill", and crowns the winner
 • Races won count on the leaderboard and player cards
+
+TOURNAMENTS
+• Knockout for 3 to 16 players (the top seeds get byes) or a round robin where everyone plays everyone
+• Seed by skill rating or a random draw; every match is a race (or a single game), handicapped by rating if you like
+• The bracket shows who's on the table and who plays next, moves winners on by itself and crowns the champion
+• Every match counts on the leaderboard, ratings and rivalries, and past tournaments keep their champions
 
 KNOW WHO'S REALLY ON TOP
 • Player leaderboard across every matchup, for all time, this month or this year

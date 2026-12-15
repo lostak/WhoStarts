@@ -151,6 +151,113 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_TOURNAMENTS = "tournaments_json"
+
+    /** Every tournament, under way and finished (see Tournament.kt). */
+    fun loadTournaments(context: Context): MutableList<Tournament> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TOURNAMENTS, null)
+            ?.let { runCatching { decodeTournaments(it) }.getOrNull() } ?: mutableListOf()
+
+    fun saveTournaments(context: Context, tournaments: List<Tournament>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TOURNAMENTS, encodeTournaments(tournaments))
+            .apply()
+    }
+
+    /** The saved JSON for [tournaments]; also what a backup file carries. */
+    fun encodeTournaments(tournaments: List<Tournament>): String {
+        val arr = JSONArray()
+        for (t in tournaments) {
+            val obj = JSONObject()
+                .put("id", t.id)
+                .put("name", t.name)
+                .put("format", t.format.key)
+                .put("players", JSONArray(t.players))
+                .put("raceTo", t.raceTo)
+                .put("handicap", t.handicap)
+                .put("seeding", t.seeding.key)
+                .put("createdAt", t.createdAt)
+            val recs = JSONArray()
+            for (r in t.records) {
+                val ro = JSONObject()
+                    .put("match", r.matchId)
+                    .put("players", JSONArray(r.players))
+                    .put("scores", JSONArray(r.scores))
+                if (r.matchupId != null) ro.put("matchupId", r.matchupId)
+                if (r.raceStartedAt != null) ro.put("raceStartedAt", r.raceStartedAt)
+                if (r.targets.isNotEmpty()) ro.put("targets", JSONArray(r.targets))
+                if (r.winner != null) ro.put("winner", r.winner)
+                if (r.endedAt != null) ro.put("endedAt", r.endedAt)
+                if (r.walkover) ro.put("walkover", true)
+                recs.put(ro)
+            }
+            obj.put("matches", recs)
+            arr.put(obj)
+        }
+        return arr.toString()
+    }
+
+    /**
+     * Tournaments from saved JSON. One that doesn't make sense (an unknown format,
+     * too few or repeated players) is skipped rather than failing the rest, and so
+     * is a match record that doesn't fit.
+     */
+    fun decodeTournaments(json: String): MutableList<Tournament> {
+        val out = mutableListOf<Tournament>()
+        val arr = JSONArray(json)
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val format = TournamentFormat.fromKey(obj.optString("format", "")) ?: continue
+            val id = obj.optString("id", "")
+            if (id.isBlank()) continue
+            val players = obj.optJSONArray("players")?.let { a -> (0 until a.length()).map { a.optString(it, "").trim() } } ?: continue
+            if (players.any { it.isEmpty() } || players.map { playerKey(it) }.distinct().size != players.size) continue
+            if (players.size !in TOURNAMENT_MIN_PLAYERS..TOURNAMENT_MAX_PLAYERS) continue
+            val raceTo = obj.optInt("raceTo", DEFAULT_TOURNAMENT_RACE).takeIf { it in TOURNAMENT_RACE_RANGE } ?: DEFAULT_TOURNAMENT_RACE
+            val records = mutableListOf<MatchRecord>()
+            val recs = obj.optJSONArray("matches") ?: JSONArray()
+            for (j in 0 until recs.length()) {
+                val ro = recs.optJSONObject(j) ?: continue
+                val matchId = ro.optString("match", "")
+                if (matchId.isBlank()) continue
+                fun ints(key: String) = ro.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optInt(it, -1) } }
+                val recPlayers = ro.optJSONArray("players")?.let { a -> (0 until a.length()).map { a.optString(it, "") } } ?: continue
+                if (recPlayers.size != 2 || recPlayers.any { it.isBlank() }) continue
+                val scores = ints("scores")?.takeIf { s -> s.size == 2 && s.all { it >= 0 } } ?: listOf(0, 0)
+                val targets = ints("targets")?.takeIf { t -> t.size == 2 && t.all { it in TOURNAMENT_RACE_RANGE } } ?: emptyList()
+                val winner = if (ro.has("winner") && !ro.isNull("winner")) ro.optInt("winner", -1).takeIf { it == 0 || it == 1 } else null
+                val walkover = ro.optBoolean("walkover", false)
+                if (walkover && winner == null) continue
+                if (records.any { it.matchId == matchId }) continue
+                records += MatchRecord(
+                    matchId = matchId,
+                    players = recPlayers,
+                    matchupId = if (ro.has("matchupId") && !ro.isNull("matchupId")) ro.getString("matchupId") else null,
+                    raceStartedAt = if (ro.has("raceStartedAt") && !ro.isNull("raceStartedAt")) ro.getLong("raceStartedAt") else null,
+                    targets = targets,
+                    scores = scores,
+                    winner = winner,
+                    endedAt = if (ro.has("endedAt") && !ro.isNull("endedAt")) ro.getLong("endedAt") else null,
+                    walkover = walkover
+                )
+            }
+            if (out.any { it.id == id }) continue
+            out += Tournament(
+                id = id,
+                name = obj.optString("name", "").trim().ifEmpty { "Tournament" },
+                format = format,
+                players = players,
+                raceTo = raceTo,
+                handicap = obj.optBoolean("handicap", false) && raceTo in RACE_TARGET_RANGE,
+                seeding = Seeding.fromKey(obj.optString("seeding", "")),
+                createdAt = obj.optLong("createdAt", 0L),
+                records = records
+            )
+        }
+        return out
+    }
+
     fun load(context: Context): MutableList<Matchup> {
         val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_MATCHUPS, null) ?: return mutableListOf()
@@ -287,7 +394,8 @@ object Storage {
         for (i in 0 until arr.length()) {
             val r = arr.optJSONObject(i) ?: continue
             val target = r.optInt("target", 0)
-            if (target !in RACE_TARGET_RANGE || !r.has("startedAt")) continue
+            // A race to 1 is a tournament's single-game match; anything else starts at 2.
+            if (target !in TOURNAMENT_RACE_RANGE || !r.has("startedAt")) continue
             val startedAt = r.getLong("startedAt")
             // Each team's games in a handicapped race; a list that doesn't fit is read as an even race.
             val targets = r.optJSONArray("targets")?.let { arr -> (0 until arr.length()).map { arr.optInt(it, 0) } }
