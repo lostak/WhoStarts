@@ -1,0 +1,37 @@
+light-200 01-home opened in 1 ms
+light-200 02-menu opened in 1152 ms
+light-200 TIMING history of 909 games: 2803 ms
+light-200 03-history opened in 9437 ms
+light-200 04-fix-result FAILED: null
+light-200 TIMING leaderboard: 2032 ms
+light-200 05-leaderboard opened in 2307 ms
+light-200 06-leaderboard-rating opened in 2962 ms
+light-200 TIMING player card: 2340 ms
+light-200 07-player-card opened in 4541 ms
+light-200 08-rivalry opened in 34622 ms
+light-200 09-rename opened in 6012 ms
+light-200 TIMING year in review: 2750 ms
+light-200 10-year-review opened in 3642 ms
+light-200 11-tournaments opened in 2905 ms
+light-200 12-bracket-live opened in 1405 ms
+light-200 13-bracket-finished opened in 12873 ms
+light-200 14-new-tournament opened in 4137 ms
+light-200 15-start-race opened in 30101 ms
+light-200 16-matchup-settings FAILED: Couldn't find BySelector [DESC='\QMatchup settings\E']
+light-200 17-add-matchup opened in 1372 ms
+light-200 18-quick-menu opened in 1392 ms
+light-200 19-archive opened in 54298 ms
+light-200 20-theme opened in 2950 ms
+light-200 21-result-bar opened in 27839 ms
+light-200 22-recap opened in 1 ms
+light-200 23-coin-flip opened in 28589 ms
+light-200 24-first-matchup-tip opened in 1 ms
+light-200 25-wheel opened in 15683 ms
+light-200 40-empty-home opened in 1 ms
+light-200 41-empty-menu opened in 1037 ms
+light-200 42-empty-leaderboard opened in 2833 ms
+light-200 43-empty-new-tournament opened in 1317 ms
+light-200 44-empty-add-matchup opened in 1295 ms
+light-200 45-empty-month-leaderboard opened in 2905 ms
+light-200 46-empty-month-history opened in 3348 ms
+light-200 47-all-archived opened in 0 ms
