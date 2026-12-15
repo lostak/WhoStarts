@@ -1,0 +1,37 @@
+dark-100 01-home opened in 11 ms
+dark-100 02-menu opened in 1468 ms
+dark-100 TIMING history of 909 games: 2437 ms
+dark-100 03-history opened in 9264 ms
+dark-100 04-fix-result opened in 27162 ms
+dark-100 TIMING leaderboard: 1763 ms
+dark-100 05-leaderboard opened in 2213 ms
+dark-100 06-leaderboard-rating opened in 2565 ms
+dark-100 TIMING player card: 2036 ms
+dark-100 07-player-card opened in 3836 ms
+dark-100 08-rivalry opened in 23411 ms
+dark-100 09-rename opened in 5478 ms
+dark-100 TIMING year in review: 2302 ms
+dark-100 10-year-review opened in 3352 ms
+dark-100 11-tournaments opened in 2678 ms
+dark-100 12-bracket-live opened in 1214 ms
+dark-100 13-bracket-finished opened in 4404 ms
+dark-100 14-new-tournament opened in 4561 ms
+dark-100 15-start-race opened in 20743 ms
+dark-100 16-matchup-settings opened in 1301 ms
+dark-100 17-add-matchup opened in 1326 ms
+dark-100 18-quick-menu opened in 1335 ms
+dark-100 19-archive opened in 39928 ms
+dark-100 20-theme opened in 2443 ms
+dark-100 21-result-bar FAILED: Couldn't find BySelector [TEXT='^\QCorner Pocket Legends\E.*$']
+dark-100 22-recap opened in 0 ms
+dark-100 23-coin-flip opened in 13401 ms
+dark-100 24-first-matchup-tip opened in 0 ms
+dark-100 25-wheel opened in 8514 ms
+dark-100 40-empty-home opened in 0 ms
+dark-100 41-empty-menu opened in 751 ms
+dark-100 42-empty-leaderboard opened in 2418 ms
+dark-100 43-empty-new-tournament opened in 1083 ms
+dark-100 44-empty-add-matchup opened in 1095 ms
+dark-100 45-empty-month-leaderboard opened in 2565 ms
+dark-100 46-empty-month-history opened in 2754 ms
+dark-100 47-all-archived opened in 0 ms
