@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -634,6 +635,8 @@ fun TournamentDialog(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val shareTitle = stringResource(R.string.share_tournament_title)
     // The match whose options (walkover, reopen) are open, by id.
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -675,6 +678,12 @@ fun TournamentDialog(
                             modifier = Modifier.semantics { heading() }
                         )
                         Text(tournamentSubtitle(state.tournament), color = OnSurfaceMuted, fontSize = 12.sp)
+                    }
+                    // A finished tournament's results, as text for the group chat.
+                    if (state.isFinished) {
+                        IconButton(onClick = { context.openShareSheet(state.shareText(zone), shareTitle) }) {
+                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.share_tournament_description), tint = CueCream)
+                        }
                     }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {

@@ -284,4 +284,98 @@ class StoreScreenshots {
             Thread.sleep(1_500)
         }
     }
+
+    // ---- TEMPORARY: checks for the tournament stats PR, removed before merging ----
+
+    /** The Friday Cup played to the end: the higher seed wins every match left, 3–1. */
+    private fun finishedCup(): Pair<List<Matchup>, Tournament> {
+        var (matchups, t) = fridayCup()
+        var clock = System.currentTimeMillis() - 40 * 60_000L
+        fun winRace(matchupId: String, winner: String, loserGames: Int) {
+            var m = matchups.first { it.id == matchupId }
+            val w = m.teamOfPlayer(winner)!!
+            val l = 3 - w
+            repeat(loserGames) { clock += 60_000L; m = m.withResultRecorded(l, clock)!!.first }
+            while (m.currentRace() != null) { clock += 60_000L; m = m.withResultRecorded(w, clock)!!.first }
+            matchups = matchups.map { if (it.id == m.id) m else it }
+            t = t.synced(matchups)
+        }
+        repeat(10) {
+            val s = t.state()
+            val playing = s.playing.firstOrNull()
+            if (playing != null) {
+                winRace(playing.record!!.matchupId!!, s.playerName(playing.seeds!![0]), 0)
+            } else {
+                val next = s.upNext.firstOrNull() ?: return matchups to t
+                val start = t.startMatch(next.id, matchups, emptyMap(), ++clock)!!
+                matchups = start.matchups
+                t = start.tournament
+                winRace(start.matchupId, s.playerName(next.seeds!![0]), 1)
+            }
+        }
+        return matchups to t
+    }
+
+    /** Scrolls the open dialog until [selector] is in the top part of the screen. */
+    private fun scrollDialogTo(selector: androidx.test.uiautomator.BySelector) {
+        repeat(8) {
+            val target = device.findObject(selector)
+            if (target != null && target.visibleBounds.top < device.displayHeight / 2) return
+            val scroller = device.findObjects(By.scrollable(true))
+                .filter { it.visibleBounds.height() >= device.displayHeight / 5 }
+                .minByOrNull { it.visibleBounds.width() * it.visibleBounds.height() }
+                ?: return
+            scroller.scroll(Direction.DOWN, 0.4f)
+            Thread.sleep(600)
+        }
+    }
+
+    @Test
+    fun captureTournamentStatsChecks() {
+        val (ms, cup) = finishedCup()
+        val s = cup.state()
+        val champ = s.playerName(s.champion!!)
+        val runnerUp = s.playerName(s.runnerUpSeed()!!)
+        for (scale in listOf(1f, 2f)) {
+            val tag = if (scale == 1f) "" else "-200"
+            shoot("zz-cup-finished$tag", ms, tournaments = listOf(cup), fontScale = scale) {
+                tap(By.desc("More options"))
+                tap(By.text("Tournaments"))
+                tap(By.descContains("Friday Cup"))
+                device.wait(Until.hasObject(By.desc("Share the results of this tournament")), 10_000)
+                Thread.sleep(1_500)
+            }
+            shoot("zz-card$tag", ms, tournaments = listOf(cup), fontScale = scale) {
+                openPlayerCard(champ)
+                scrollDialogTo(By.descStartsWith("Tournaments won"))
+                Thread.sleep(1_000)
+            }
+            shoot("zz-rivalry$tag", ms, tournaments = listOf(cup), fontScale = scale) {
+                openPlayerCard(champ)
+                tapInDialog(By.descStartsWith("Against $runnerUp"))
+                device.wait(Until.hasObject(By.text("Best run")), 10_000)
+                scrollDialogTo(By.text("In tournaments"))
+                Thread.sleep(1_000)
+            }
+        }
+        shoot("zz-leaderboard", ms, tournaments = listOf(cup)) {
+            tap(By.desc("Player leaderboard"))
+            device.wait(Until.hasObject(By.text("Tap a player for head-to-head records")), 10_000)
+            Thread.sleep(1_000)
+        }
+        shoot("zz-year", ms, tournaments = listOf(cup)) {
+            tap(By.desc("More options"))
+            tap(By.text("Year in review"))
+            device.wait(Until.hasObject(By.textContains("in review")), 10_000)
+            scrollDialogTo(By.descContains("Friday Cup"))
+            Thread.sleep(1_000)
+        }
+        shoot("zz-share", ms, tournaments = listOf(cup)) {
+            tap(By.desc("More options"))
+            tap(By.text("Tournaments"))
+            tap(By.descContains("Friday Cup"))
+            tap(By.desc("Share the results of this tournament"))
+            Thread.sleep(3_000)
+        }
+    }
 }

@@ -192,6 +192,7 @@ CAPTIONS = [
     ("6-player-card.png", "Every player's", "highlights"),
     ("7-rivalry.png", "Settle the", "rivalry"),
     ("8-light-theme.png", "Light or dark,", "your call"),
+    ("9-tournament.png", "Knockout night?", "Run the bracket"),
 ]
 
 

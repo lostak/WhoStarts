@@ -49,7 +49,8 @@ TOURNAMENTS
 • Knockout for 3 to 16 players (the top seeds get byes) or a round robin where everyone plays everyone
 • Seed by skill rating or a random draw; every match is a race (or a single game), handicapped by rating if you like
 • The bracket shows who's on the table and who plays next, moves winners on by itself and crowns the champion
-• Every match counts on the leaderboard, ratings and rivalries, and past tournaments keep their champions
+• Every match counts on the leaderboard, ratings and rivalries; titles won show on player cards, rivalries and the year in review
+• Share the final bracket and champion with the group chat
 
 KNOW WHO'S REALLY ON TOP
 • Player leaderboard across every matchup, for all time, this month or this year
@@ -84,9 +85,9 @@ Rack 'em up.
 |---|---|---|
 | App icon | `launch/graphics/icon-512.png` | 512 x 512 PNG |
 | Feature graphic | `launch/graphics/feature-graphic-free.png` | 1024 x 500 PNG |
-| Phone screenshots | `launch/graphics/phone-framed/1..8` | 1080 x 1920, upload in order 1 to 8 |
-| 7-inch tablet screenshots | `store/screenshots/tablet-7in/1..8` | 1206 x 2144 |
-| 10-inch tablet screenshots | `store/screenshots/tablet-10in/1..8` | 2640 x 1485 |
+| Phone screenshots | `launch/graphics/phone-framed/1..9` | 1080 x 1920, upload in order 1 to 9 |
+| 7-inch tablet screenshots | `store/screenshots/tablet-7in/1..9` | 1206 x 2144 |
+| 10-inch tablet screenshots | `store/screenshots/tablet-10in/1..9` | 2640 x 1485 |
 
 Phone screenshot captions (baked into the framed images):
 
@@ -98,6 +99,7 @@ Phone screenshot captions (baked into the framed images):
 6. Player card: "Every player's highlights"
 7. Rivalry: "Settle the rivalry"
 8. Light theme: "Light or dark, your call"
+9. Tournament bracket: "Knockout night? Run the bracket"
 
 Unframed phone shots are in `store/screenshots/phone/` if you'd rather use those. To re-render the graphics after a UI change, run `python3 tools/make_store_graphics.py`.
 

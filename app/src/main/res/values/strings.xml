@@ -479,4 +479,34 @@
     <string name="balls_team_unset_description">%1$s: balls not set</string>
     <!-- TalkBack's action on a solids/stripes chip -->
     <string name="change_balls">change solids and stripes</string>
+
+    <!-- Tournament stats: leaderboard rows, player cards, rivalries, the year in review and sharing a finished tournament -->
+    <!-- Under a leaderboard row: "Tournaments won 2 of 3" -->
+    <string name="leaderboard_tournaments">Tournaments won %1$d of %2$d</string>
+    <string name="leaderboard_tournaments_runner_up">Tournaments won %1$d of %2$d · runner-up %3$d</string>
+    <string name="leaderboard_tournaments_spoken">tournaments won: %1$d of %2$d</string>
+    <string name="leaderboard_tournaments_runner_up_spoken">tournaments won: %1$d of %2$d, runner-up %3$d</string>
+    <string name="rivalry_in_tournaments">In tournaments</string>
+    <!-- "Tournament matches · Ann 2 · Bo 1" -->
+    <string name="rivalry_tournament_record">Tournament matches · %1$s %2$d · %3$s %4$d</string>
+    <string name="rivalry_tournament_record_spoken">Tournament matches won: %1$s %2$d, %3$s %4$d</string>
+    <string name="rivalry_tournament_won_score">%1$s won %2$s</string>
+    <string name="rivalry_tournament_won">%1$s won</string>
+    <string name="rivalry_tournament_walkover">%1$s · walkover</string>
+    <!-- "Friday Cup · Final: Ann won, 3 games to 1" -->
+    <string name="rivalry_tournament_won_spoken">%1$s: %2$s won, %3$d games to %4$d</string>
+    <string name="rivalry_tournament_won_plain_spoken">%1$s: %2$s won</string>
+    <string name="rivalry_tournament_walkover_spoken">%1$s: %2$s went through on a walkover</string>
+    <string name="rivalry_tournament_title_spoken">, and %1$s took the title</string>
+    <plurals name="rivalry_tournament_more">
+        <item quantity="one">and 1 more tournament match</item>
+        <item quantity="other">and %1$d more tournament matches</item>
+    </plurals>
+    <string name="year_fact_tournaments">Tournaments</string>
+    <string name="year_tournaments_heading">Tournaments of the year</string>
+    <string name="year_tournament_champion">Champion %1$s</string>
+    <string name="year_tournament_champion_runner_up">Champion %1$s · runner-up %2$s</string>
+    <string name="year_tournament_spoken">%1$s: %2$s</string>
+    <string name="share_tournament_title">Share the results</string>
+    <string name="share_tournament_description">Share the results of this tournament</string>
 </resources>

@@ -49,7 +49,8 @@ TOURNAMENTS
 • Knockout for 3 to 16 players (the top seeds get byes) or a round robin where everyone plays everyone
 • Seed by skill rating or a random draw; every match is a race (or a single game), handicapped by rating if you like
 • The bracket shows who's on the table and who plays next, moves winners on by itself and crowns the champion
-• Every match counts on the leaderboard, ratings and rivalries, and past tournaments keep their champions
+• Every match counts on the leaderboard, ratings and rivalries; titles won show on player cards, rivalries and the year in review
+• Share the final bracket and champion with the group chat
 
 KNOW WHO'S REALLY ON TOP
 • Player leaderboard across every matchup, for all time, this month or this year
@@ -88,7 +89,7 @@ Same as the free app, except the feature graphic:
 |---|---|
 | App icon | `launch/graphics/icon-512.png` |
 | Feature graphic | `launch/graphics/feature-graphic-pro.png` |
-| Phone screenshots | `launch/graphics/phone-framed/1..8` |
+| Phone screenshots | `launch/graphics/phone-framed/1..9` |
 | Tablet screenshots | `store/screenshots/tablet-7in/` and `store/screenshots/tablet-10in/` |
 
 ## Pricing

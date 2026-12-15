@@ -61,12 +61,18 @@ private const val YEAR_TOP_PLACES = 5
  * the years that have games; Share sends the whole review to the group chat.
  */
 @Composable
-fun YearReviewDialog(matchups: List<Matchup>, now: Long, zone: ZoneId, onDismiss: () -> Unit) {
+fun YearReviewDialog(
+    matchups: List<Matchup>,
+    now: Long,
+    zone: ZoneId,
+    tournaments: List<TournamentState> = emptyList(),
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     val years = remember(matchups) { reviewYears(matchups, zone) }
     var picked by rememberSaveable { mutableStateOf<Int?>(null) }
     val year = picked?.takeIf { it in years } ?: defaultReviewYear(years, now, zone)
-    val review = remember(matchups, year) { year?.let { yearReview(matchups, it, now, zone) } }
+    val review = remember(matchups, year, tournaments) { year?.let { yearReview(matchups, it, now, zone, tournaments) } }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -181,6 +187,32 @@ private fun YearReviewBody(review: YearReview, zone: ZoneId) {
         }
     }
 
+    // With two or more tournaments, each one's champion (the Tournaments line above sums them up).
+    if (review.tournaments.size > 1) {
+        Text(
+            stringResource(R.string.year_tournaments_heading),
+            style = MaterialTheme.typography.labelMedium,
+            color = OnSurfaceMuted,
+            modifier = Modifier
+                .padding(top = 14.dp, bottom = 6.dp)
+                .semantics { heading() }
+        )
+        review.tournaments.forEach { f ->
+            val line = f.runnerUp?.let { stringResource(R.string.year_tournament_champion_runner_up, f.champion, it) }
+                ?: stringResource(R.string.year_tournament_champion, f.champion)
+            val spoken = stringResource(R.string.year_tournament_spoken, f.name, line)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .clearAndSetSemantics { contentDescription = spoken }
+            ) {
+                Text(f.name, color = CueCream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(line, color = BrassLight, fontSize = 13.sp)
+            }
+        }
+    }
+
     if (review.standings.size > 1) {
         Text(
             stringResource(R.string.year_top_of_table),
@@ -230,6 +262,7 @@ private fun factLabel(kind: YearFactKind): String = when (kind) {
     YearFactKind.BEST_RUN -> stringResource(R.string.best_run)
     YearFactKind.BIGGEST_NIGHT -> stringResource(R.string.year_fact_biggest_night)
     YearFactKind.RIVALRY -> stringResource(R.string.year_fact_rivalry)
+    YearFactKind.TOURNAMENTS -> stringResource(R.string.year_fact_tournaments)
     YearFactKind.RACES -> stringResource(R.string.races)
     YearFactKind.BUSIEST_MONTH -> stringResource(R.string.year_fact_busiest_month)
 }
