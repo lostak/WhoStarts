@@ -50,6 +50,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -84,6 +86,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -673,11 +676,12 @@ fun TournamentDialog(
                             color = CueCream,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
+                            lineHeight = 1.25.em,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.semantics { heading() }
                         )
-                        Text(tournamentSubtitle(state.tournament), color = OnSurfaceMuted, fontSize = 12.sp)
+                        Text(tournamentSubtitle(state.tournament), color = OnSurfaceMuted, fontSize = 12.sp, lineHeight = 1.3.em)
                     }
                     // A finished tournament's results, as text for the group chat.
                     if (state.isFinished) {
@@ -892,10 +896,12 @@ private fun ChampionBanner(state: TournamentState, zone: ZoneId) {
         }
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
+            ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
             Text(stringResource(R.string.tournament_champion), color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(name, color = CueCream, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (how.isNotEmpty()) Text(how, color = CueCream, fontSize = 13.sp)
             date?.let { Text(it, color = OnSurfaceMuted, fontSize = 12.sp) }
+            }
         }
     }
     Spacer(modifier = Modifier.height(12.dp))

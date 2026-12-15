@@ -75,7 +75,11 @@ fun periodScopeLabel(
     locale: Locale = Locale.getDefault()
 ): String {
     if (period == Period.ALL_TIME) {
-        return if (matchups.size == 1) "Across 1 matchup" else "Across all ${matchups.size} matchups"
+        return when (matchups.size) {
+            0 -> "No matchups yet"
+            1 -> "Across 1 matchup"
+            else -> "Across all ${matchups.size} matchups"
+        }
     }
     val games = matchups.playedSince(period.start(now, zone)).sumOf { it.history.size }
     val count = when (games) {

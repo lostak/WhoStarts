@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.pooltracker
 
 import androidx.compose.ui.res.stringResource
@@ -99,7 +101,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -109,6 +114,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -1010,6 +1016,36 @@ suspend fun View.playResultHaptic(feel: ResultFeel) {
     }
 }
 
+/**
+ * A card's small header, "TONIGHT · 22 games": the title in brass capitals and the
+ * detail after it, as one piece of text so it wraps as a whole at a large font
+ * size instead of squeezing the detail into a sliver beside the title.
+ */
+@Composable
+fun CardHeading(title: String, detail: String, modifier: Modifier = Modifier) {
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = Brass, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)) { append(title.uppercase()) }
+            withStyle(SpanStyle(color = OnSurfaceMuted)) { append("  ·  $detail") }
+        },
+        fontSize = 12.sp,
+        lineHeight = 1.4.em,
+        modifier = modifier
+    )
+}
+
+/**
+ * An AlertDialog title with a line or two under it. The title slot's own text style
+ * has a 32sp line height (made for one 24sp headline), which left wide gaps between
+ * wrapped lines of the smaller title and subtitle text here, worst at a large font size.
+ */
+@Composable
+fun DialogTitleColumn(content: @Composable ColumnScope.() -> Unit) {
+    ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+        Column(content = content)
+    }
+}
+
 /** A round badge's size ([badgeSizeDp]) at the phone's current font size. */
 @Composable
 fun badgeSize(baseDp: Int): Dp = badgeSizeDp(baseDp.toFloat(), LocalDensity.current.fontScale).dp
@@ -1289,17 +1325,29 @@ fun MatchupRow(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    // At a large font size the last winner gets the card's full width,
+                    // with Race and History under it, rather than a narrow column of broken words.
+                    val stackFooter = LocalDensity.current.fontScale >= STACK_FONT_SCALE
+                    if (stackFooter) {
                         Text(
                             text = matchup.lastWinnerLabel(),
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceMuted,
-                            modifier = Modifier.weight(1f)
+                            color = OnSurfaceMuted
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (stackFooter) Arrangement.End else Arrangement.SpaceBetween
+                    ) {
+                        if (!stackFooter) {
+                            Text(
+                                text = matchup.lastWinnerLabel(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceMuted,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         if (!racing) {
                             val startRaceDescription = stringResource(R.string.start_a_race)
                             TextButton(
@@ -1406,14 +1454,15 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
     val rule = matchup.effectiveBreakRule
     var menuOpen by remember { mutableStateOf(false) }
 
-    Row(
+    // The pill and the house rule share a line when they fit; otherwise the rule
+    // wraps under the pill, so a long name or a large font never cuts the pill short.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             modifier = Modifier
-                .weight(1f, fill = false)
+                .align(Alignment.CenterVertically)
                 .clip(RoundedCornerShape(50))
                 .background(accent.copy(alpha = if (breaker != null) 0.2f else 0.08f))
                 .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(50))
@@ -1435,14 +1484,13 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
                 color = if (breaker != null) CueCream else OnSurfaceMuted,
                 fontSize = 14.sp,
                 fontWeight = if (breaker != null) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
         val houseRuleDescription = stringResource(R.string.house_rule_description, rule.label.lowercase())
         val changeRuleLabel = stringResource(R.string.change_who_breaks)
-        Box {
+        Box(modifier = Modifier.align(Alignment.CenterVertically).padding(start = 8.dp)) {
             Row(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -2181,10 +2229,10 @@ fun TiebreakerShell(
 fun ColorPickerRow(selected: Color, onSelect: (Color) -> Unit) {
     val names = stringArrayResource(R.array.team_color_names)
     // One radio group: TalkBack reads "Brass, radio button, selected, 2 of 10".
-    Row(
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -2589,10 +2637,10 @@ fun PlayerInputRow(
         }
 
         if (suggestions.isNotEmpty()) {
-            Row(
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(top = 4.dp, start = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -2829,8 +2877,8 @@ fun HistoryDialog(
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
-                Text(matchup.teams.joinToString(" vs ") { it.displayName() }, fontSize = 17.sp)
+            DialogTitleColumn {
+                Text(matchup.teams.joinToString(" vs ") { it.displayName() }, fontSize = 17.sp, modifier = Modifier.semantics { heading() })
                 if (matchup.history.isNotEmpty()) {
                     // Announced when a chip changes the period: "December 2026 · 5 of 40 games".
                     Text(
@@ -2965,10 +3013,10 @@ fun HistoryDialog(
                     // TalkBack reads the whole strip as one sentence instead of a run of bare letters.
                     val formText = shown.recentFormDescription(12, scope)
                     val badges = matchup.formBadges()
-                    Row(
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                             .clearAndSetSemantics { contentDescription = formText },
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -3108,8 +3156,8 @@ fun EditResultDialog(
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
-                Text(stringResource(R.string.game_n_of_m, gameNumber, matchup.history.size), fontSize = 18.sp)
+            DialogTitleColumn {
+                Text(stringResource(R.string.game_n_of_m, gameNumber, matchup.history.size), fontSize = 18.sp, modifier = Modifier.semantics { heading() })
                 Text(dateText, color = OnSurfaceMuted, fontSize = 13.sp)
             }
         },
@@ -3304,13 +3352,19 @@ fun LeaderboardDialog(
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
-                Text(stringResource(R.string.player_leaderboard), fontSize = 18.sp)
+            DialogTitleColumn {
+                Text(stringResource(R.string.player_leaderboard), fontSize = 18.sp, modifier = Modifier.semantics { heading() })
                 Text(scopeLabel, color = OnSurfaceMuted, fontSize = 13.sp)
             }
         },
         text = {
-            Column {
+            // The chips scroll with the table (as in History), so at a large font size
+            // the players get the room rather than the controls above them.
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 540.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 if (period != null && onPeriodChange != null) {
                     PeriodChips(selected = period, onSelect = onPeriodChange)
                     Spacer(modifier = Modifier.height(10.dp))
@@ -3322,12 +3376,7 @@ fun LeaderboardDialog(
                 if (!anyGames) {
                     Text(emptyMessage, color = OnSurfaceMuted)
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 460.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (onOpenYearReview != null) {
                             // This year's leaderboard leads into the year in review.
                             TextButton(
@@ -3451,10 +3500,10 @@ fun LeaderboardDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PeriodChips(selected: Period, onSelect: (Period) -> Unit) {
-    Row(
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -3488,15 +3537,14 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LeaderboardSortChips(byRating: Boolean, onSelect: (Boolean) -> Unit) {
-    Row(
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(stringResource(R.string.sort_by), color = OnSurfaceMuted, fontSize = 12.sp)
+        Text(stringResource(R.string.sort_by), color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
         listOf(false to R.string.sort_most_wins, true to R.string.sort_rating).forEach { (rating, label) ->
             val isSelected = rating == byRating
             FilterChip(
@@ -3664,18 +3712,10 @@ fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    session.title(zone).uppercase(),
-                    color = Brass,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
-                )
-                Text(
-                    "  ·  " + pluralText(R.plurals.games_count, session.games, session.games),
-                    color = OnSurfaceMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.weight(1f)
+                CardHeading(
+                    session.title(zone),
+                    pluralText(R.plurals.games_count, session.games, session.games),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
                 Text(stringResource(R.string.standings), color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Icon(
@@ -3847,13 +3887,13 @@ fun PlayerProfileDialog(
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
+            DialogTitleColumn {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         profile.name,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f, fill = false).semantics { heading() }
                     )
                     // Rename (or merge) this player in every matchup.
                     if (onRename != null) {
@@ -3897,10 +3937,10 @@ fun PlayerProfileDialog(
 
                     DialogSectionHeading(stringResource(R.string.recent_form))
                     val formText = profile.recentFormDescription()
-                    Row(
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                             .clearAndSetSemantics { contentDescription = formText },
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -3928,13 +3968,15 @@ fun PlayerProfileDialog(
                     if (highlights.isNotEmpty()) {
                         DialogSectionHeading(stringResource(R.string.highlights))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            highlights.chunked(2).forEach { pair ->
+                            // Two tiles a row, or one at a large font size so the words in them don't break.
+                            val perRow = if (LocalDensity.current.fontScale >= STACK_FONT_SCALE) 1 else 2
+                            highlights.chunked(perRow).forEach { pair ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     pair.forEach { h -> HighlightTile(h, Modifier.weight(1f)) }
-                                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                    if (pair.size < perRow) Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }

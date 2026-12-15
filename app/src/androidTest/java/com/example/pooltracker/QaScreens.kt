@@ -194,22 +194,28 @@ class QaScreens {
         }
     }
 
-    private fun save(name: String) {
+    private fun save(name: String): Bitmap {
         val shot = instrumentation.uiAutomation.takeScreenshot()
         File(outDir, "$name.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return shot
     }
 
-    /** Saves the screen, then scrolls the front-most scroller and saves again until it stops moving. */
+    /**
+     * Saves the screen, then scrolls the front-most scroller and saves again, until a
+     * scroll leaves the screen as it was (the end) or [pages] are saved.
+     */
     private fun shootPages(name: String, pages: Int) {
-        save("$name-1")
+        var last = save("$name-1")
         device.dumpWindowHierarchy(File(outDir, "$name-1.xml"))
         for (page in 2..pages) {
             val scroller = frontScroller() ?: return
-            val moved = scroller.scroll(Direction.DOWN, 0.8f)
-            Thread.sleep(500)
-            save("$name-$page")
+            runCatching { scroller.scroll(Direction.DOWN, 0.8f) }
+            Thread.sleep(600)
+            val shot = instrumentation.uiAutomation.takeScreenshot()
+            if (shot.sameAs(last)) return
+            last = shot
+            File(outDir, "$name-$page.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
             device.dumpWindowHierarchy(File(outDir, "$name-$page.xml"))
-            if (!moved) return
         }
     }
 
@@ -235,17 +241,30 @@ class QaScreens {
     /** Taps [selector], scrolling the front-most scroller until it's in view. */
     private fun tapScrolling(selector: BySelector) {
         device.wait(Until.hasObject(selector), 3_000)
-        repeat(12) {
-            val target = device.findObject(selector)
-            if (target != null && target.visibleBounds.height() >= 40) {
-                target.click()
+        repeat(30) {
+            val clicked = runCatching {
+                val target = device.findObject(selector)
+                if (target != null && target.visibleBounds.height() >= 40) {
+                    target.click()
+                    true
+                } else false
+            }.getOrDefault(false)
+            if (clicked) {
                 Thread.sleep(400)
                 return
             }
-            frontScroller()?.scroll(Direction.DOWN, 0.5f) ?: return@repeat
+            runCatching { frontScroller()?.scroll(Direction.DOWN, 0.5f) }
             Thread.sleep(400)
         }
         tap(selector)
+    }
+
+    /** How long [selector] took to show after [action], noted in the log. */
+    private fun timed(label: String, selector: BySelector, action: () -> Unit) {
+        val started = System.currentTimeMillis()
+        action()
+        val shown = device.wait(Until.hasObject(selector), 20_000)
+        log.append("${config.tag} TIMING $label: ${System.currentTimeMillis() - started} ms${if (shown) "" else " (never showed)"}\n")
     }
 
     private fun menu(item: String) {
@@ -270,22 +289,36 @@ class QaScreens {
 
         shot("01-home", pages = 8)
         shot("02-menu", pages = 1) { tap(By.desc("More options")) }
-        shot("03-history", pages = 8) { tapScrolling(By.textStartsWith("History (")) ; device.wait(Until.hasObject(By.text("Momentum")), 15_000) }
+        // The biggest table: its History lists the newest games and offers the rest a page at a time.
+        val big = "History (${matchups.maxOf { it.history.size }})"
+        shot("03-history", pages = 14) {
+            device.wait(Until.hasObject(By.text(big)), 3_000)
+            repeat(10) { if (!device.hasObject(By.text(big))) runCatching { frontScroller()?.scroll(Direction.DOWN, 0.5f) } }
+            timed("history of ${matchups.maxOf { it.history.size }} games", By.text("Momentum")) { tap(By.text(big)) }
+        }
         shot("04-fix-result", pages = 2) {
             tapScrolling(By.textStartsWith("History ("))
             device.wait(Until.hasObject(By.text("Momentum")), 15_000)
             tapScrolling(By.textContains(" won · "))
         }
-        shot("05-leaderboard", pages = 4) { leaderboard() }
+        shot("05-leaderboard", pages = 4) {
+            timed("leaderboard", By.text("Tap a player for head-to-head records")) { tap(By.desc("Player leaderboard")) }
+        }
         shot("06-leaderboard-rating", pages = 3) { leaderboard(); tap(By.text("Rating")) }
-        shot("07-player-card", pages = 6) { playerCard("Mike") }
+        shot("07-player-card", pages = 6) {
+            leaderboard()
+            timed("player card", By.text("Highlights")) { tapScrolling(By.descContains("Mike: ")) }
+        }
         shot("08-rivalry", pages = 6) {
             playerCard("Mike")
             tapScrolling(By.descStartsWith("Against Dave"))
             device.wait(Until.hasObject(By.text("Best run")), 10_000)
         }
         shot("09-rename", pages = 2) { playerCard("Mike"); tap(By.desc("Rename Mike")) }
-        shot("10-year-review", pages = 6) { menu("Year in review") }
+        shot("10-year-review", pages = 6) {
+            tap(By.desc("More options"))
+            timed("year in review", By.textContains("in review")) { tap(By.text("Year in review")) }
+        }
         shot("11-tournaments", pages = 3) { menu("Tournaments") }
         shot("12-bracket-live", pages = 5) { tapScrolling(By.descStartsWith("Tournament Sunday")) }
         shot("13-bracket-finished", pages = 5) { menu("Tournaments"); tapScrolling(By.descStartsWith("Friday Cup")) }
@@ -305,9 +338,9 @@ class QaScreens {
             Thread.sleep(800)
         }
         screen("22-recap", nightAfter(), pages = 2)
-        screen("23-coin-flip", fresh(), tips = true, pages = 1) { tap(By.textContains("Flip a coin")); tap(By.text("Flip")); Thread.sleep(3_500) }
+        screen("23-coin-flip", fresh(), tips = true, pages = 1) { tapScrolling(By.textContains("Flip a coin")); tap(By.text("Flip")); Thread.sleep(3_500) }
         screen("24-first-matchup-tip", fresh(), tips = true, pages = 2)
-        screen("25-wheel", fresh().reversed(), pages = 1) { tap(By.textContains("Spin to decide")); tap(By.text("Spin")); Thread.sleep(4_000) }
+        screen("25-wheel", fresh().reversed(), pages = 1) { tapScrolling(By.textContains("Spin to decide")); tap(By.text("Spin")); Thread.sleep(4_000) }
     }
 
     private fun emptySuite() {

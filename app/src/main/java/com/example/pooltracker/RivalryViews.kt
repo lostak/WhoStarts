@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.pooltracker
 
 import androidx.compose.ui.res.stringResource
@@ -5,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,13 +72,14 @@ fun RivalryDialog(
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
+            DialogTitleColumn {
                 Text(
                     stringResource(R.string.rivalry_title, rivalry.a, rivalry.b),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(rivalry.subtitle(zone), color = OnSurfaceMuted, fontSize = 13.sp)
             }
@@ -109,10 +113,10 @@ fun RivalryDialog(
                 val recentText = rivalry.recentSpoken()
                 // The lettered circles grow with a large font size so the letters aren't cut off.
                 val circleSize = badgeSize(28)
-                Row(
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .clearAndSetSemantics { contentDescription = recentText },
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
