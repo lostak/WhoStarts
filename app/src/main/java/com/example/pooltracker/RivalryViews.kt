@@ -54,7 +54,13 @@ import java.time.ZoneId
  * recent strip has letters too so it never relies on colour alone.
  */
 @Composable
-fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, odds: String? = null, onDismiss: () -> Unit) {
+fun RivalryDialog(
+    rivalry: PairRivalry,
+    zone: ZoneId,
+    odds: String? = null,
+    tournamentMeetings: List<TournamentMeeting> = emptyList(),
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     val (badgeA, badgeB) = rivalry.badges()
     AlertDialog(
@@ -164,6 +170,11 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, odds: String? = null, onDi
                     breaks.forEach { line ->
                         Text(line, color = CueCream, fontSize = 14.sp, modifier = Modifier.padding(vertical = 3.dp))
                     }
+                }
+
+                if (tournamentMeetings.isNotEmpty()) {
+                    RivalrySectionHeading(stringResource(R.string.rivalry_in_tournaments))
+                    TournamentMeetings(rivalry, tournamentMeetings)
                 }
 
                 if (rivalry.matchups.size > 1) {
@@ -294,6 +305,79 @@ private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: Pair
         }
         Spacer(modifier = Modifier.height(4.dp))
         SplitBar(record.aWins, record.bWins, record.othersWon, height = 5)
+    }
+}
+
+/** How many tournament matches between the two the rivalry lists, newest first. */
+private const val RIVALRY_TOURNAMENT_ROWS = 5
+
+/**
+ * Their tournament matches: how many each has won (walkovers left out) and
+ * the latest few ("Friday Cup · Final", "Ann won 3–1"), each read as one sentence.
+ */
+@Composable
+private fun TournamentMeetings(rivalry: PairRivalry, meetings: List<TournamentMeeting>) {
+    val (aWon, bWon) = remember(meetings) { tournamentRecord(meetings) }
+    if (aWon + bWon > 0) {
+        val record = stringResource(R.string.rivalry_tournament_record, rivalry.a, aWon, rivalry.b, bWon)
+        val recordSpoken = stringResource(R.string.rivalry_tournament_record_spoken, rivalry.a, aWon, rivalry.b, bWon)
+        Text(
+            record,
+            color = CueCream,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .padding(bottom = 4.dp)
+                .clearAndSetSemantics { contentDescription = recordSpoken }
+        )
+    }
+    meetings.take(RIVALRY_TOURNAMENT_ROWS).forEach { m ->
+        val label = stringResource(R.string.tournament_match_tag, m.state.tournament.name, matchTitle(m.state, m.match))
+        val winner = rivalry.nameOf(m.winner)
+        val scores = m.scores
+        val result = when {
+            m.walkover -> stringResource(R.string.rivalry_tournament_walkover, winner)
+            scores != null -> {
+                val (w, l) = if (m.winner == Meeting.A) scores[0] to scores[1] else scores[1] to scores[0]
+                stringResource(R.string.rivalry_tournament_won_score, winner, "$w–$l")
+            }
+            else -> stringResource(R.string.rivalry_tournament_won, winner)
+        }
+        val spoken = when {
+            m.walkover -> stringResource(R.string.rivalry_tournament_walkover_spoken, label, winner)
+            scores != null -> {
+                val (w, l) = if (m.winner == Meeting.A) scores[0] to scores[1] else scores[1] to scores[0]
+                stringResource(R.string.rivalry_tournament_won_spoken, label, winner, w, l)
+            }
+            else -> stringResource(R.string.rivalry_tournament_won_plain_spoken, label, winner)
+        } + if (m.isFinal) stringResource(R.string.rivalry_tournament_title_spoken, winner) else ""
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 5.dp)
+                .clearAndSetSemantics { contentDescription = spoken },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                label,
+                color = CueCream,
+                fontSize = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            Text(
+                result,
+                color = if (m.winner == Meeting.A) Brass else RivalBlue,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End
+            )
+        }
+    }
+    val more = meetings.size - RIVALRY_TOURNAMENT_ROWS
+    if (more > 0) {
+        Text(pluralText(R.plurals.rivalry_tournament_more, more, more), color = OnSurfaceMuted, fontSize = 12.sp)
     }
 }
 

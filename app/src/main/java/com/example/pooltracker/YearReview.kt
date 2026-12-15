@@ -26,6 +26,7 @@ enum class YearFactKind(val label: String) {
     BEST_RUN("Best run"),
     BIGGEST_NIGHT("Biggest night"),
     RIVALRY("Rivalry of the year"),
+    TOURNAMENTS("Tournaments"),
     RACES("Races"),
     BUSIEST_MONTH("Busiest month")
 }
@@ -44,6 +45,7 @@ data class YearFact(val kind: YearFactKind, val value: String, val spoken: Strin
  * [biggestNight] is the session with the most games, [rivalry] the two
  * opponents who met most, [races] the races finished, won most by
  * [raceLeaders], and [busiestMonth] the month with the most games.
+ * [tournaments] are the tournaments that finished in the year, newest first.
  */
 data class YearReview(
     val year: Int,
@@ -62,7 +64,8 @@ data class YearReview(
     val races: Int,
     val raceLeaders: List<PlayerStanding>,
     val busiestMonth: Month?,
-    val busiestMonthGames: Int
+    val busiestMonthGames: Int,
+    val tournaments: List<TournamentFinish> = emptyList()
 )
 
 /** The first and last millisecond of [year] in [zone]. */
@@ -104,9 +107,16 @@ private fun count(n: Int, one: String, many: String) = if (n == 1) "1 $one" else
  * The review of [year] in [zone] across every matchup (archived ones too),
  * or null if nothing was played that year. A night that could still be going
  * at [now] (last game under [SESSION_GAP_MS] ago) doesn't crown an MVP yet,
- * just like the player card's "MVP of the night".
+ * just like the player card's "MVP of the night". Tournaments in [tournaments]
+ * that finished during the year are counted too.
  */
-fun yearReview(matchups: List<Matchup>, year: Int, now: Long, zone: ZoneId): YearReview? {
+fun yearReview(
+    matchups: List<Matchup>,
+    year: Int,
+    now: Long,
+    zone: ZoneId,
+    tournaments: List<TournamentState> = emptyList()
+): YearReview? {
     val bounds = yearBounds(year, zone)
     val played = matchups.playedBetween(bounds.first, bounds.last)
     val games = played.sumOf { it.history.size }
@@ -176,7 +186,8 @@ fun yearReview(matchups: List<Matchup>, year: Int, now: Long, zone: ZoneId): Yea
         races = races,
         raceLeaders = raceLeaders,
         busiestMonth = busiest?.key?.month,
-        busiestMonthGames = busiest?.value ?: 0
+        busiestMonthGames = busiest?.value ?: 0,
+        tournaments = finishedTournaments(tournaments, bounds.first, bounds.last + 1)
     )
 }
 
@@ -285,6 +296,10 @@ fun YearReview.facts(zone: ZoneId): List<YearFact> {
             "${r.a} vs ${r.b} · ${count(r.games, "game", "games")} · $head",
             "${r.a} against ${r.b}, ${count(r.games, "game", "games")}. ${head.replace("–", " to ")}"
         )
+    }
+
+    yearTournamentLine(tournaments)?.let { (value, spoken) ->
+        out += YearFact(YearFactKind.TOURNAMENTS, value, spoken)
     }
 
     if (races > 0) {

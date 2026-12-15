@@ -827,6 +827,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 matchups = recapScope.session.matchups,
                 shareText = recapScope.shareText(now, zone),
                 ratings = RatingBoard(ratingTracks, RatingWindow.THAT_NIGHT, recapScope.session.start, recapScope.session.end + 1),
+                tournaments = TournamentScope(tournamentStates, recapScope.session.start, recapScope.session.end + 1),
                 renaming = playerRenaming,
                 onDismiss = { showLeaderboard = false }
             )
@@ -837,6 +838,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 matchups = sessionScope.matchups,
                 shareText = sessionScope.shareText(zone),
                 ratings = RatingBoard(ratingTracks, RatingWindow.TONIGHT, sessionScope.start),
+                tournaments = TournamentScope(tournamentStates, sessionScope.start),
                 renaming = playerRenaming,
                 onDismiss = { showLeaderboard = false }
             )
@@ -853,6 +855,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 period = period,
                 onPeriodChange = { leaderboardPeriod = it },
                 ratings = RatingBoard(ratingTracks, RatingWindow.of(period), period.start(now, zone)),
+                tournaments = TournamentScope(tournamentStates, period.start(now, zone)),
                 renaming = playerRenaming,
                 onOpenYearReview = if (period == Period.THIS_YEAR) ({ showYearReview = true }) else null,
                 onDismiss = { showLeaderboard = false }
@@ -863,6 +866,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     if (showYearReview) {
         YearReviewDialog(
             matchups = viewModel.matchups.toList(),
+            tournaments = tournamentStates,
             now = now,
             zone = zone,
             onDismiss = { showYearReview = false }
@@ -3247,6 +3251,7 @@ fun LeaderboardDialog(
     onPeriodChange: ((Period) -> Unit)? = null,
     shareText: String? = null,
     ratings: RatingBoard? = null,
+    tournaments: TournamentScope = TournamentScope.EMPTY,
     renaming: PlayerRenaming? = null,
     onOpenYearReview: (() -> Unit)? = null,
     onDismiss: () -> Unit
@@ -3319,6 +3324,7 @@ fun LeaderboardDialog(
                                 rank = ranks[i],
                                 ratings = ratings,
                                 byRating = ratingBoard != null,
+                                tournaments = tournaments.tally(s.name),
                                 onSelect = { profileOf = s.name }
                             )
                         }
@@ -3352,6 +3358,7 @@ fun LeaderboardDialog(
             scopeLabel = scopeLabel,
             mvp = mvpHighlight(matchups, profile.name, System.currentTimeMillis()),
             rating = ratings?.highlight(profile.name),
+            tournaments = tournaments.tally(profile.name),
             onOpenRival = { opponent -> rivalOf = opponent },
             onRename = renaming?.let { { renamingName = profile.name } },
             renamed = renamed?.takeIf { playerKey(it.plan.to) == playerKey(profile.name) },
@@ -3395,6 +3402,7 @@ fun LeaderboardDialog(
                 rivalry = rivalry,
                 zone = remember { ZoneId.systemDefault() },
                 odds = ratings?.tracks?.oddsLine(rivalPlayer, rivalOpponent),
+                tournamentMeetings = tournaments.meetings(rivalry.a, rivalry.b),
                 onDismiss = { rivalOf = null }
             )
         }
@@ -3487,11 +3495,22 @@ fun LeaderboardRow(
     rank: Int?,
     ratings: RatingBoard? = null,
     byRating: Boolean = false,
+    tournaments: TournamentTally? = null,
     onSelect: () -> Unit
 ) {
     val ratingLine = ratings?.takeIf { standing.games > 0 }?.rowLabel(standing.name)
+    // "Tournaments won 2 of 3 · runner-up 1", once they've played in a finished one.
+    val tournamentLine = tournaments?.takeIf { it.entered > 0 }?.let { t ->
+        if (t.runnerUp > 0) stringResource(R.string.leaderboard_tournaments_runner_up, t.won, t.entered, t.runnerUp)
+        else stringResource(R.string.leaderboard_tournaments, t.won, t.entered)
+    }
+    val tournamentSpoken = tournaments?.takeIf { it.entered > 0 }?.let { t ->
+        if (t.runnerUp > 0) stringResource(R.string.leaderboard_tournaments_runner_up_spoken, t.won, t.entered, t.runnerUp)
+        else stringResource(R.string.leaderboard_tournaments_spoken, t.won, t.entered)
+    }
     val spoken = standing.spokenSummary(rank) +
-        (ratings?.takeIf { standing.games > 0 }?.let { ", " + it.spokenRow(standing.name) } ?: "")
+        (ratings?.takeIf { standing.games > 0 }?.let { ", " + it.spokenRow(standing.name) } ?: "") +
+        (tournamentSpoken?.let { ", $it" } ?: "")
     val selectLabel = stringResource(R.string.show_head_to_head)
     val medal = medalColor(rank)
     Row(
@@ -3548,6 +3567,9 @@ fun LeaderboardRow(
                 Text(line, color = ChalkBlue, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             standing.raceLabel()?.let { line ->
+                Text(line, color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            tournamentLine?.let { line ->
                 Text(line, color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             if (standing.games > 0) {
@@ -3751,14 +3773,15 @@ private fun HighlightTile(highlight: Highlight, modifier: Modifier = Modifier) {
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = highlight.spoken }
     ) {
-        Text(highlight.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Two lines for the title and three for the value, so large text wraps rather than cutting words off.
+        Text(highlight.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             highlight.value,
             color = CueCream,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -3774,6 +3797,7 @@ fun PlayerProfileDialog(
     scopeLabel: String,
     mvp: Highlight? = null,
     rating: Highlight? = null,
+    tournaments: TournamentTally? = null,
     onOpenRival: ((String) -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     renamed: RenameDone? = null,
@@ -3865,7 +3889,7 @@ fun PlayerProfileDialog(
                         }
                     }
 
-                    val highlights = listOfNotNull(rating) + withMvpHighlight(profile.highlights(), mvp)
+                    val highlights = withTournamentHighlight(listOfNotNull(rating) + withMvpHighlight(profile.highlights(), mvp), tournaments)
                     if (highlights.isNotEmpty()) {
                         DialogSectionHeading(stringResource(R.string.highlights))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
