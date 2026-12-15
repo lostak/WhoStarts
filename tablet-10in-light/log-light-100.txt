@@ -1,0 +1,33 @@
+light-100 01-home opened in 0 ms
+light-100 02-menu opened in 798 ms
+light-100 03-history opened in 5460 ms
+light-100 04-fix-result opened in 14261 ms
+light-100 05-leaderboard opened in 4659 ms
+light-100 06-leaderboard-rating opened in 4573 ms
+light-100 07-player-card opened in 7246 ms
+light-100 08-rivalry opened in 7797 ms
+light-100 09-rename opened in 7207 ms
+light-100 10-year-review opened in 3934 ms
+light-100 11-tournaments opened in 3013 ms
+light-100 12-bracket-live opened in 1033 ms
+light-100 13-bracket-finished opened in 5353 ms
+light-100 14-new-tournament opened in 5018 ms
+light-100 15-start-race opened in 17712 ms
+light-100 16-matchup-settings opened in 1911 ms
+light-100 17-add-matchup opened in 1431 ms
+light-100 18-quick-menu opened in 1508 ms
+light-100 19-archive opened in 31596 ms
+light-100 20-theme opened in 3109 ms
+light-100 21-result-bar FAILED: Couldn't find BySelector [TEXT='^\QCorner Pocket Legends\E.*$']
+light-100 22-recap opened in 0 ms
+light-100 23-coin-flip FAILED: Couldn't find BySelector [TEXT='^.*\QFlip a coin\E.*$']
+light-100 24-first-matchup-tip opened in 0 ms
+light-100 25-wheel opened in 6634 ms
+light-100 40-empty-home opened in 0 ms
+light-100 41-empty-menu opened in 1266 ms
+light-100 42-empty-leaderboard opened in 2888 ms
+light-100 43-empty-new-tournament opened in 1676 ms
+light-100 44-empty-add-matchup opened in 559 ms
+light-100 45-empty-month-leaderboard opened in 3140 ms
+light-100 46-empty-month-history opened in 3216 ms
+light-100 47-all-archived opened in 1 ms
