@@ -1,0 +1,33 @@
+dark-100 01-home opened in 10 ms
+dark-100 02-menu opened in 736 ms
+dark-100 03-history opened in 15599 ms
+dark-100 04-fix-result opened in 20129 ms
+dark-100 05-leaderboard opened in 2843 ms
+dark-100 06-leaderboard-rating opened in 3067 ms
+dark-100 07-player-card opened in 4819 ms
+dark-100 08-rivalry opened in 9031 ms
+dark-100 09-rename opened in 4916 ms
+dark-100 10-year-review opened in 3410 ms
+dark-100 11-tournaments opened in 3076 ms
+dark-100 12-bracket-live opened in 591 ms
+dark-100 13-bracket-finished opened in 5576 ms
+dark-100 14-new-tournament opened in 5604 ms
+dark-100 15-start-race opened in 19927 ms
+dark-100 16-matchup-settings opened in 614 ms
+dark-100 17-add-matchup opened in 1685 ms
+dark-100 18-quick-menu opened in 1506 ms
+dark-100 19-archive FAILED: Couldn't find BySelector [TEXT='^\QArchived (\E.*$']
+dark-100 20-theme opened in 2781 ms
+dark-100 21-result-bar opened in 20043 ms
+dark-100 22-recap opened in 0 ms
+dark-100 23-coin-flip FAILED: Couldn't find BySelector [TEXT='^.*\QFlip a coin\E.*$']
+dark-100 24-first-matchup-tip opened in 0 ms
+dark-100 25-wheel opened in 6668 ms
+dark-100 40-empty-home opened in 0 ms
+dark-100 41-empty-menu opened in 1017 ms
+dark-100 42-empty-leaderboard opened in 2709 ms
+dark-100 43-empty-new-tournament opened in 1248 ms
+dark-100 44-empty-add-matchup opened in 1501 ms
+dark-100 45-empty-month-leaderboard opened in 2825 ms
+dark-100 46-empty-month-history opened in 2921 ms
+dark-100 47-all-archived opened in 4 ms

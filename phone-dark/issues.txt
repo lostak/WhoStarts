@@ -1,0 +1,46 @@
+dark-100-01-home-1: no TalkBack label: android.view.View at [726,1886][1006,1920]
+dark-100-01-home-2: no TalkBack label: android.view.View at [726,1886][1006,1920]
+dark-100-07-player-card-1: under 48dp: 272x30dp 'Against Dave: 488 wins, 421 losses' (android.widget.Button)
+dark-100-07-player-card-2: under 48dp: 272x30dp 'Against Dave: 488 wins, 421 losses' (android.widget.Button)
+dark-100-14-new-tournament-1: no TalkBack label: android.view.View at [183,1621][897,1668]
+dark-100-14-new-tournament-1: under 48dp: 272x18dp '' (android.view.View)
+dark-100-14-new-tournament-2: no TalkBack label: android.view.View at [183,1621][897,1668]
+dark-100-14-new-tournament-2: under 48dp: 272x18dp '' (android.view.View)
+dark-100-16-matchup-settings-1: under 48dp: 224x45dp 'Dave' (android.widget.EditText)
+dark-100-16-matchup-settings-1: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-100-16-matchup-settings-1: under 48dp: 48x36dp '' (android.view.View)
+dark-100-16-matchup-settings-2: under 48dp: 224x45dp 'Dave' (android.widget.EditText)
+dark-100-16-matchup-settings-2: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-100-16-matchup-settings-2: under 48dp: 48x36dp '' (android.view.View)
+dark-100-17-add-matchup-1: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-100-17-add-matchup-2: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-100-21-result-bar-1: no TalkBack label: android.view.View at [552,231][995,234]
+dark-100-21-result-bar-1: no TalkBack label: android.view.View at [85,231][527,234]
+dark-100-21-result-bar-1: under 48dp: 168x1dp '' (android.view.View)
+dark-100-21-result-bar-1: under 48dp: 169x1dp '' (android.view.View)
+dark-100-21-result-bar-1: under 48dp: 69x6dp 'House rule: winner breaks' (android.widget.Spinner)
+dark-100-43-empty-new-tournament-1: no TalkBack label: android.view.View at [441,1656][678,1668]
+dark-100-43-empty-new-tournament-1: under 48dp: 90x5dp '' (android.view.View)
+dark-100-43-empty-new-tournament-2: no TalkBack label: android.view.View at [441,1656][678,1668]
+dark-100-43-empty-new-tournament-2: under 48dp: 90x5dp '' (android.view.View)
+dark-100-44-empty-add-matchup-1: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-100-44-empty-add-matchup-2: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-200-12-bracket-live-1: under 48dp: 212x31dp '' (android.view.View)
+dark-200-12-bracket-live-2: under 48dp: 212x31dp '' (android.view.View)
+dark-200-16-matchup-settings-1: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-200-16-matchup-settings-2: no TalkBack label: android.view.View at [183,1630][634,1654]
+dark-200-16-matchup-settings-2: under 48dp: 172x9dp '' (android.view.View)
+dark-200-16-matchup-settings-2: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-200-17-add-matchup-1: no TalkBack label: android.widget.EditText at [183,1507][897,1583]
+dark-200-17-add-matchup-1: under 48dp: 272x29dp '' (android.widget.EditText)
+dark-200-17-add-matchup-1: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-200-17-add-matchup-2: no TalkBack label: android.widget.EditText at [183,1507][897,1583]
+dark-200-17-add-matchup-2: under 48dp: 272x29dp '' (android.widget.EditText)
+dark-200-17-add-matchup-2: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-200-21-result-bar-1: under 48dp: 152x30dp 'House rule: winner breaks' (android.widget.Spinner)
+dark-200-44-empty-add-matchup-1: no TalkBack label: android.widget.EditText at [183,1507][897,1583]
+dark-200-44-empty-add-matchup-1: under 48dp: 272x29dp '' (android.widget.EditText)
+dark-200-44-empty-add-matchup-1: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
+dark-200-44-empty-add-matchup-2: no TalkBack label: android.widget.EditText at [183,1507][897,1583]
+dark-200-44-empty-add-matchup-2: under 48dp: 272x29dp '' (android.widget.EditText)
+dark-200-44-empty-add-matchup-2: under 48dp: 46x48dp 'Orange' (android.widget.RadioButton)
