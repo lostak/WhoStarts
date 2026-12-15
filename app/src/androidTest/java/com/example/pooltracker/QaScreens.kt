@@ -175,22 +175,21 @@ class QaScreens {
         Storage.saveTournaments(context, tournaments)
         Storage.saveThemeMode(context, config.theme)
         Storage.saveDismissedTips(context, if (tips) emptySet() else setOf(Tip.ALL_KEY))
-        try {
-            ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            try {
                 device.wait(Until.hasObject(By.textContains("WhoStarts")), 10_000)
                 Thread.sleep(800)
                 dismissSystemDialogs()
-                val started = System.currentTimeMillis()
                 open()
                 device.waitForIdle()
-                log.append("${config.tag} $name opened in ${System.currentTimeMillis() - started} ms\n")
                 Thread.sleep(700)
                 shootPages("${config.tag}-$name", pages)
+            } catch (t: Throwable) {
+                // What the screen showed when the step failed, while the app is still open.
+                log.append("${config.tag} $name FAILED: ${t.message}\n")
+                runCatching { device.dumpWindowHierarchy(File(outDir, "FAILED-${config.tag}-$name.xml")) }
+                runCatching { save("FAILED-${config.tag}-$name") }
             }
-        } catch (t: Throwable) {
-            log.append("${config.tag} $name FAILED: ${t.message}\n")
-            runCatching { device.dumpWindowHierarchy(File(outDir, "FAILED-${config.tag}-$name.xml")) }
-            runCatching { save("FAILED-${config.tag}-$name") }
         }
     }
 
@@ -324,7 +323,11 @@ class QaScreens {
         shot("13-bracket-finished", pages = 5) { menu("Tournaments"); tapScrolling(By.descStartsWith("Friday Cup")) }
         shot("14-new-tournament", pages = 6) { menu("Tournaments"); tap(By.text("New tournament")) }
         shot("15-start-race", pages = 4) { tapScrolling(By.desc("Start a race")) }
-        shot("16-matchup-settings", pages = 5) { tap(By.desc("Matchup settings")) }
+        // From the long-press menu: at 200% the + button can sit over the card's gear.
+        shot("16-matchup-settings", pages = 5) {
+            device.wait(Until.findObject(By.textContains("  vs  ")), 10_000)!!.longClick()
+            tap(By.text("Matchup settings"))
+        }
         shot("17-add-matchup", pages = 3) { tap(By.desc("Add matchup")) }
         shot("18-quick-menu", pages = 1) {
             device.wait(Until.findObject(By.textContains("  vs  ")), 10_000)!!.longClick()
@@ -333,7 +336,7 @@ class QaScreens {
         shot("19-archive", pages = 2) { tapScrolling(By.textStartsWith("Archived (")) }
         shot("20-theme", pages = 2) { menu("Theme") }
         shot("21-result-bar", pages = 1) {
-            tapScrolling(By.textStartsWith("Corner Pocket Legends"))
+            tapScrolling(By.text("Corner Pocket Legends"))
             tap(By.text("Corner Pocket Legends won"))
             Thread.sleep(800)
         }
