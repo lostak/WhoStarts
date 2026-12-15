@@ -325,10 +325,12 @@ class QaScreens {
 
     @Test
     fun captureAll() {
-        val configs = listOf(
-            Config(ThemeMode.DARK, 1f), Config(ThemeMode.DARK, 2f),
-            Config(ThemeMode.LIGHT, 1f), Config(ThemeMode.LIGHT, 2f)
-        )
+        // The workflow runs one theme and font size at a time (-e theme dark -e font 2.0), so
+        // each run is short enough to pull its shots before the next; with neither, all four.
+        val args = InstrumentationRegistry.getArguments()
+        val themes = args.getString("theme")?.let { listOf(ThemeMode.valueOf(it.uppercase())) } ?: listOf(ThemeMode.DARK, ThemeMode.LIGHT)
+        val fonts = args.getString("font")?.let { listOf(it.toFloat()) } ?: listOf(1f, 2f)
+        val configs = themes.flatMap { t -> fonts.map { f -> Config(t, f) } }
         try {
             for (c in configs) {
                 config = c
@@ -339,7 +341,7 @@ class QaScreens {
             }
         } finally {
             device.executeShellCommand("settings put system font_scale 1.0")
-            File(outDir, "log.txt").writeText(log.toString())
+            File(outDir, "log-${configs.joinToString("+") { it.tag }}.txt").writeText(log.toString())
         }
     }
 }

@@ -308,6 +308,12 @@ private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: Pair
     }
 }
 
+/**
+ * From this font size up (Settings > Display > Font size), a row with a label and a
+ * value side by side puts the value underneath, so neither is squeezed or cut off.
+ */
+const val STACK_FONT_SCALE = 1.5f
+
 /** How many tournament matches between the two the rivalry lists, newest first. */
 private const val RIVALRY_TOURNAMENT_ROWS = 5
 
@@ -331,6 +337,7 @@ private fun TournamentMeetings(rivalry: PairRivalry, meetings: List<TournamentMe
                 .clearAndSetSemantics { contentDescription = recordSpoken }
         )
     }
+    val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE
     meetings.take(RIVALRY_TOURNAMENT_ROWS).forEach { m ->
         val label = stringResource(R.string.tournament_match_tag, m.state.tournament.name, matchTitle(m.state, m.match))
         val winner = rivalry.nameOf(m.winner)
@@ -351,28 +358,42 @@ private fun TournamentMeetings(rivalry: PairRivalry, meetings: List<TournamentMe
             }
             else -> stringResource(R.string.rivalry_tournament_won_plain_spoken, label, winner)
         } + if (m.isFinal) stringResource(R.string.rivalry_tournament_title_spoken, winner) else ""
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 5.dp)
-                .clearAndSetSemantics { contentDescription = spoken },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                label,
-                color = CueCream,
-                fontSize = 14.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
-            )
-            Text(
-                result,
-                color = if (m.winner == Meeting.A) Brass else RivalBlue,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.End
-            )
+        val resultColor = if (m.winner == Meeting.A) Brass else RivalBlue
+        if (stacked) {
+            // Large text: the result goes under the match rather than squeezing its name to a sliver.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp)
+                    .clearAndSetSemantics { contentDescription = spoken }
+            ) {
+                Text(label, color = CueCream, fontSize = 14.sp)
+                Text(result, color = resultColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp)
+                    .clearAndSetSemantics { contentDescription = spoken },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    label,
+                    color = CueCream,
+                    fontSize = 14.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                Text(
+                    result,
+                    color = resultColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.End
+                )
+            }
         }
     }
     val more = meetings.size - RIVALRY_TOURNAMENT_ROWS

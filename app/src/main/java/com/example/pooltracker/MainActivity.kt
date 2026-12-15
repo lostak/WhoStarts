@@ -205,9 +205,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         }
     }
     val zone = remember { ZoneId.systemDefault() }
-    val session = currentSession(viewModel.matchups, maxOf(clock, System.currentTimeMillis()))
+    // Worked out again only when a game is saved or the minute ticks over, not every
+    // time a dialog opens: with years of games these go through every one of them.
+    val allMatchups = viewModel.matchups.toList()
+    val session = remember(allMatchups, clock) { currentSession(allMatchups, maxOf(clock, System.currentTimeMillis())) }
     // Once the Tonight card has gone, the night's recap (MVP, best run) until it's closed.
-    val recap = nightRecap(viewModel.matchups, maxOf(clock, System.currentTimeMillis()), viewModel.dismissedRecap)
+    val dismissedRecap = viewModel.dismissedRecap
+    val recap = remember(allMatchups, clock, dismissedRecap) {
+        nightRecap(allMatchups, maxOf(clock, System.currentTimeMillis()), dismissedRecap)
+    }
     // Whether the leaderboard was opened from the recap card (that night only).
     var leaderboardForRecap by rememberSaveable { mutableStateOf(false) }
 
@@ -819,7 +825,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         val sessionScope = session?.takeIf { leaderboardForSession }
         val recapScope = recap?.takeIf { leaderboardForRecap }
         // Ratings always come from every game ever played; each scope shows how they moved in it.
-        val ratingTracks = playerRatings(viewModel.matchups.toList())
+        val ratingTracks = remember(allMatchups) { playerRatings(allMatchups) }
         if (recapScope != null) {
             LeaderboardDialog(
                 scopeLabel = "${recapScope.session.recapTitle(now, zone)} · ${recapScope.session.gamesAndLength()}",
@@ -2803,6 +2809,8 @@ fun HistoryDialog(
     // The game being fixed, by when it was played, so the dialog survives turning the phone.
     var editingAt by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = editingAt?.let { at -> matchup.history.firstOrNull { it.timestamp == at } }
+    // How many games Full history lists; more come a page at a time. Back to one page when the period changes.
+    var fullHistoryShown by rememberSaveable(period) { mutableStateOf(FULL_HISTORY_PAGE) }
     val colors = matchup.teamColors()
     // Everything below is built from the games in the chosen period.
     val shown = matchup.inPeriod(period, now, zone)
@@ -2994,7 +3002,8 @@ fun HistoryDialog(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
 
-                    shown.history.reversed().forEach { result ->
+                    val (listed, older) = shown.fullHistoryPage(fullHistoryShown)
+                    listed.forEach { result ->
                         val c = colors.getOrElse(result.winnerTeam - 1) { BrassGold }
                         Row(
                             modifier = Modifier
@@ -3024,6 +3033,21 @@ fun HistoryDialog(
                                 contentDescription = null,
                                 tint = OnSurfaceMuted.copy(alpha = 0.6f),
                                 modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    if (older > 0) {
+                        val more = minOf(older, FULL_HISTORY_PAGE)
+                        TextButton(
+                            onClick = { fullHistoryShown += FULL_HISTORY_PAGE },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                pluralText(R.plurals.full_history_show_more, older, more, older),
+                                color = ChalkBlue,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -3352,11 +3376,15 @@ fun LeaderboardDialog(
         } else null
     )
 
-    profileOf?.let { name -> playerProfile(matchups, name) }?.let { profile ->
+    // Built once per player (and again when a game is saved), not on every redraw:
+    // "MVP of the night" goes through every night ever played.
+    val profile = remember(matchups, profileOf) { profileOf?.let { name -> playerProfile(matchups, name) } }
+    val mvp = remember(matchups, profile?.name) { profile?.let { mvpHighlight(matchups, it.name, System.currentTimeMillis()) } }
+    profile?.let { profile ->
         PlayerProfileDialog(
             profile = profile,
             scopeLabel = scopeLabel,
-            mvp = mvpHighlight(matchups, profile.name, System.currentTimeMillis()),
+            mvp = mvp,
             rating = ratings?.highlight(profile.name),
             tournaments = tournaments.tally(profile.name),
             onOpenRival = { opponent -> rivalOf = opponent },
@@ -3396,8 +3424,11 @@ fun LeaderboardDialog(
     // A rivalry opens on top of the player card; Back returns to the card.
     val rivalPlayer = profileOf
     val rivalOpponent = rivalOf
+    val rivalry = remember(matchups, rivalPlayer, rivalOpponent) {
+        if (rivalPlayer != null && rivalOpponent != null) pairRivalry(matchups, rivalPlayer, rivalOpponent) else null
+    }
     if (rivalPlayer != null && rivalOpponent != null) {
-        pairRivalry(matchups, rivalPlayer, rivalOpponent)?.let { rivalry ->
+        rivalry?.let { rivalry ->
             RivalryDialog(
                 rivalry = rivalry,
                 zone = remember { ZoneId.systemDefault() },

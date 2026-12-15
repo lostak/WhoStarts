@@ -35,14 +35,11 @@ fun currentSession(
     gapMs: Long = SESSION_GAP_MS,
     staleMs: Long = SESSION_STALE_MS
 ): Session? {
-    val times = matchups.flatMap { m -> m.history.map { it.timestamp } }.sortedDescending()
-    val end = times.firstOrNull() ?: return null
+    // The last game first: most of the time there's no session on, and that's all it takes to tell.
+    val end = matchups.maxOfOrNull { m -> m.history.maxOfOrNull { it.timestamp } ?: Long.MIN_VALUE }
+        ?.takeIf { it != Long.MIN_VALUE } ?: return null
     if (now - end > staleMs) return null
-    var start = end
-    for (t in times.drop(1)) {
-        if (start - t > gapMs) break
-        start = t
-    }
+    val start = latestSessionBounds(matchups, gapMs)!!.first
     val played = matchups.playedSince(start)
     return Session(
         start = start,

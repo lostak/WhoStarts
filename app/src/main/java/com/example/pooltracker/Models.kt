@@ -96,6 +96,19 @@ data class Matchup(
     }
 }
 
+/** How many games History's "Full history" lists at first, and adds with each "Show more". */
+const val FULL_HISTORY_PAGE = 50
+
+/**
+ * The newest [shown] games, newest first, for History's "Full history", and how
+ * many older ones aren't listed yet. Listing every game of a table with years of
+ * history made History slow to open; the rest come a page at a time.
+ */
+fun Matchup.fullHistoryPage(shown: Int): Pair<List<GameResult>, Int> {
+    val count = shown.coerceIn(0, history.size)
+    return history.takeLast(count).asReversed() to history.size - count
+}
+
 /** A run of consecutive wins by one team (1-based [team]). */
 data class Streak(val team: Int, val length: Int)
 

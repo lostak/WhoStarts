@@ -93,7 +93,7 @@
     <string name="versus">vs</string>
     <!-- "Team 2" -->
     <string name="team_number">Team %1$d</string>
-    <string name="color">Color</string>
+    <string name="color">Colour</string>
     <!-- "Add team (2 of 4)" -->
     <string name="add_team_count">Add team (%1$d of %2$d)</string>
     <string name="new_matchup">New matchup</string>
@@ -102,7 +102,7 @@
     <string name="archive_matchup_hint">Hides it from the home screen. Its games stay on the leaderboard.</string>
     <string name="delete_matchup">Delete matchup</string>
     <plurals name="delete_matchup_confirm">
-        <item quantity="one">Delete this matchup and all %1$d recorded games?</item>
+        <item quantity="one">Delete this matchup and its %1$d recorded game?</item>
         <item quantity="other">Delete this matchup and all %1$d recorded games?</item>
     </plurals>
     <string name="team_name_optional">Team name (optional)</string>
@@ -121,6 +121,11 @@
     <string name="recent_form">Recent form</string>
     <string name="full_history">Full history</string>
     <string name="full_history_hint">Tap a game to fix the winner or who broke, or delete it.</string>
+    <!-- Under the newest games in Full history: "Show 50 more · 850 older games" -->
+    <plurals name="full_history_show_more">
+        <item quantity="one">Show %1$d more · %2$d older game</item>
+        <item quantity="other">Show %1$d more · %2$d older games</item>
+    </plurals>
     <string name="fix_or_delete">fix or delete</string>
     <!-- "Dec 12, 9:30 PM — Ann won" -->
     <string name="history_line_won">%1$s — %2$s won</string>

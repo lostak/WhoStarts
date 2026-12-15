@@ -1,0 +1,40 @@
+package com.example.pooltracker
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** History's "Full history" lists the newest games a page at a time. */
+class FullHistoryPageTest {
+
+    private fun matchup(games: Int) = Matchup(
+        teams = listOf(Team(players = listOf("Ann")), Team(players = listOf("Bo"))),
+        history = (1..games).map { GameResult(it * 1_000L, if (it % 3 == 0) 2 else 1) }.toMutableList()
+    )
+
+    @Test
+    fun listsTheNewestFirstAndCountsTheRest() {
+        val (listed, older) = matchup(120).fullHistoryPage(FULL_HISTORY_PAGE)
+        assertEquals(50, listed.size)
+        assertEquals(120_000L, listed.first().timestamp)
+        assertEquals(71_000L, listed.last().timestamp)
+        assertEquals(70, older)
+    }
+
+    @Test
+    fun showMoreAddsAPageUntilEverythingIsListed() {
+        val m = matchup(120)
+        assertEquals(20, m.fullHistoryPage(2 * FULL_HISTORY_PAGE).second)
+        val (all, none) = m.fullHistoryPage(3 * FULL_HISTORY_PAGE)
+        assertEquals(120, all.size)
+        assertEquals(1_000L, all.last().timestamp)
+        assertEquals(0, none)
+    }
+
+    @Test
+    fun aShortHistoryIsListedWhole() {
+        val (listed, older) = matchup(7).fullHistoryPage(FULL_HISTORY_PAGE)
+        assertEquals(listOf(7_000L, 6_000L, 5_000L, 4_000L, 3_000L, 2_000L, 1_000L), listed.map { it.timestamp })
+        assertEquals(0, older)
+        assertEquals(0 to 0, matchup(0).fullHistoryPage(FULL_HISTORY_PAGE).let { it.first.size to it.second })
+    }
+}

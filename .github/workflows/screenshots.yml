@@ -24,14 +24,9 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
+      # A QA run splits each device by theme, so every job stays well inside its time limit.
       matrix:
-        include:
-          - name: phone
-            profile: pixel_2
-          - name: tablet-7in
-            profile: Nexus 7 2013
-          - name: tablet-10in
-            profile: pixel_tablet
+        include: ${{ fromJSON((inputs.suite || 'store') == 'qa' && '[{"name":"phone-dark","profile":"pixel_2","theme":"dark"},{"name":"phone-light","profile":"pixel_2","theme":"light"},{"name":"tablet-10in-dark","profile":"pixel_tablet","theme":"dark"},{"name":"tablet-10in-light","profile":"pixel_tablet","theme":"light"}]' || '[{"name":"phone","profile":"pixel_2"},{"name":"tablet-7in","profile":"Nexus 7 2013"},{"name":"tablet-10in","profile":"pixel_tablet"}]') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -75,9 +70,9 @@ jobs:
             adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
             adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4
             adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
-            if [ "$SUITE" = "qa" ]; then adb shell am instrument -w -e class com.example.pooltracker.QaScreens com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; else adb shell am instrument -w -e class com.example.pooltracker.StoreScreenshots com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; fi
             mkdir -p screens
-            if [ "$SUITE" = "qa" ]; then adb pull /sdcard/Android/data/com.lostak.whostarts/files/qa/. screens/; else adb pull /sdcard/Android/data/com.lostak.whostarts/files/screens/. screens/; fi
+            if [ "$SUITE" = "qa" ]; then for f in 1.0 2.0; do adb shell am instrument -w -e class com.example.pooltracker.QaScreens -e theme ${{ matrix.theme }} -e font $f com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; adb pull /sdcard/Android/data/com.lostak.whostarts/files/qa/. screens/; done; fi
+            if [ "$SUITE" != "qa" ]; then adb shell am instrument -w -e class com.example.pooltracker.StoreScreenshots com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; adb pull /sdcard/Android/data/com.lostak.whostarts/files/screens/. screens/; fi
             ls screens | wc -l
 
       - name: Pad to exact 16:9 / 9:16

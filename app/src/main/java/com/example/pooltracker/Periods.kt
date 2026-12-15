@@ -47,12 +47,10 @@ enum class Period(val label: String) {
  */
 fun List<Matchup>.playedSince(start: Long?): List<Matchup> {
     if (start == null) return this
-    return map { m ->
-        m.copy(
-            history = m.history.filter { it.timestamp >= start }.toMutableList(),
-            races = m.races.filter { m.racePlayedSince(it, start) }
-        )
-    }.filter { it.history.isNotEmpty() }
+    return mapNotNull { m ->
+        val history = m.history.filter { it.timestamp >= start }.toMutableList()
+        if (history.isEmpty()) null else m.copy(history = history, races = m.racesPlayedSince(start))
+    }
 }
 
 /**
