@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,7 +74,7 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
         Column(modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${title.uppercase()} · RECAP",
+                    stringResource(R.string.recap_heading, title.uppercase()),
                     color = Brass,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -91,11 +92,12 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = "Close the recap", tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close_recap), tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
                 }
             }
 
             // The summary: one button for TalkBack that reads the whole night.
+            val openLabel = stringResource(R.string.open_standings_for, title.lowercase())
             Column(
                 modifier = Modifier
                     .padding(end = 16.dp)
@@ -105,7 +107,7 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
                     .clearAndSetSemantics {
                         contentDescription = spoken
                         role = Role.Button
-                        onClick(label = "open the standings for ${title.lowercase()}") { onOpen(); true }
+                        onClick(label = openLabel) { onOpen(); true }
                     }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -127,7 +129,7 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
                     Column(modifier = Modifier.weight(1f)) {
                         val name = recap.mvpName()
                         if (name != null) {
-                            Text("MVP", color = BrassLight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text(stringResource(R.string.mvp), color = BrassLight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             Text(name, color = CueCream, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             recap.mvpStat()?.let { Text(it, color = BrassLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                         } else {
@@ -143,11 +145,11 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
                 }
                 recap.bestRunLine()?.let { line ->
                     Spacer(modifier = Modifier.height(10.dp))
-                    RecapFact(label = "Best run", value = line)
+                    RecapFact(label = stringResource(R.string.best_run), value = line)
                 }
                 session.raceLine()?.let { line ->
                     Spacer(modifier = Modifier.height(4.dp))
-                    RecapFact(label = "Races", value = line)
+                    RecapFact(label = stringResource(R.string.races), value = line)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
@@ -175,13 +177,14 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = { context.openShareSheet(recap.shareText(now, zone), "Share the recap") }) {
+                val shareTitle = stringResource(R.string.share_recap_title)
+                TextButton(onClick = { context.openShareSheet(recap.shareText(now, zone), shareTitle) }) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = BrassLight, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share", color = BrassLight, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_share), color = BrassLight, fontWeight = FontWeight.SemiBold)
                 }
                 TextButton(onClick = onOpen) {
-                    Text("Standings", color = BrassLight, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.standings), color = BrassLight, fontWeight = FontWeight.SemiBold)
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,

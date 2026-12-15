@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -82,8 +83,8 @@ class WidgetConfigActivity : ComponentActivity() {
                     choices = choices,
                     selected = selected,
                     notice = when (fallback) {
-                        PinFallback.ARCHIVED -> "The matchup this widget was pinned to is archived, so it's showing the latest. Unarchive it in the app to bring it back, or pick another."
-                        PinFallback.DELETED -> "The matchup this widget was pinned to was deleted, so it's showing the latest. Pick another, or keep following."
+                        PinFallback.ARCHIVED -> getString(R.string.widget_pin_archived)
+                        PinFallback.DELETED -> getString(R.string.widget_pin_deleted)
                         null -> null
                     },
                     onPick = ::pick,
@@ -112,9 +113,9 @@ private fun WidgetConfigScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Widget shows") },
+                title = { Text(stringResource(R.string.widget_shows)) },
                 navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -153,7 +154,7 @@ private fun WidgetConfigScreen(
             }
             item {
                 Text(
-                    "Pick a matchup to keep this widget on it, or let it follow whichever you played last.",
+                    stringResource(R.string.widget_pick_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)

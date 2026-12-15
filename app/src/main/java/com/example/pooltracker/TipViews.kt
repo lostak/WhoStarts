@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,7 +62,7 @@ fun TipCard(
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onGotIt) {
-                    Icon(Icons.Default.Close, contentDescription = "Dismiss tip", tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.dismiss_tip), tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
                 }
             }
             Column(modifier = Modifier.padding(end = 12.dp)) {
@@ -81,15 +82,15 @@ fun TipCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onHideAll) { Text("Hide tips", color = OnSurfaceMuted) }
+                TextButton(onClick = onHideAll) { Text(stringResource(R.string.hide_tips), color = OnSurfaceMuted) }
                 Spacer(modifier = Modifier.width(4.dp))
                 if (tip == Tip.WIDGET && canPinWidget) {
                     Button(
                         onClick = onAddWidget,
                         colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
-                    ) { Text("Add widget", fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.add_widget), fontWeight = FontWeight.Bold) }
                 } else {
-                    TextButton(onClick = onGotIt) { Text("Got it", color = BrassLight, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onGotIt) { Text(stringResource(R.string.action_got_it), color = BrassLight, fontWeight = FontWeight.Bold) }
                 }
             }
         }

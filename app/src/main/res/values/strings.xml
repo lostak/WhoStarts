@@ -1,4 +1,253 @@
 <resources>
+    <!-- Everything the app's screens say. Keep wording here, not in the Kotlin
+         views: StringResourcesTest fails if a Compose Text() gets a hard-coded
+         English literal. Labels built from game data (streaks, callouts, recaps,
+         share text) still live in the plain-Kotlin model files, which the JVM
+         unit tests check word for word. -->
+
+    <!-- The brand, shown in the top bar of both editions. -->
+    <string name="brand_name" translatable="false">WhoStarts</string>
+
+    <!-- Common actions -->
+    <string name="action_undo">Undo</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+    <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_add">Add</string>
+    <string name="action_keep">Keep</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_share">Share</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_merge">Merge</string>
+    <string name="action_replace">Replace</string>
+    <string name="action_got_it">Got it</string>
+
+    <!-- Top bar and More options -->
+    <string name="player_leaderboard">Player leaderboard</string>
+    <string name="more_options">More options</string>
+    <string name="vibrate_on_results">Vibrate on results</string>
+    <string name="theme">Theme</string>
+    <string name="add_home_screen_widget">Add home-screen widget</string>
+    <string name="back_up_to_file">Back up to a file</string>
+    <string name="restore_from_backup">Restore from a backup</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="add_matchup">Add matchup</string>
+
+    <!-- Messages in the bar at the bottom -->
+    <string name="race_stopped_message">Race stopped · its games stay in History</string>
+    <string name="widget_added">Widget added to your home screen</string>
+    <string name="widget_add_manually">Long-press your home screen, tap Widgets and find WhoStarts</string>
+    <string name="backup_save_failed">Couldn\'t save the backup there. Try another folder.</string>
+    <string name="backup_open_failed">Couldn\'t open that file.</string>
+    <string name="no_picker_to_save">This phone has no file picker to save to.</string>
+    <string name="no_picker_to_open">This phone has no file picker to open a backup from.</string>
+    <!-- "Ann won" (the team or player's name) -->
+    <string name="team_won">%1$s won</string>
+
+    <!-- Home screen when it's empty -->
+    <string name="all_archived_title">Everything\'s archived</string>
+    <string name="all_archived_body">Bring a matchup back, or add a new one</string>
+    <string name="no_matchups_title">No matchups yet</string>
+    <string name="no_matchups_body">Add who\'s playing, then tap the winner after each game</string>
+    <string name="add_first_matchup">Add your first matchup</string>
+
+    <!-- Matchup card -->
+    <!-- "3-way" under a three-team matchup's title -->
+    <string name="n_way">%1$d-way</string>
+    <string name="matchup_settings">Matchup settings</string>
+    <string name="start_a_race">Start a race</string>
+    <string name="stop_race">Stop race</string>
+    <string name="archive_matchup">Archive matchup</string>
+    <string name="race">Race</string>
+    <!-- "History (12)": the number of games recorded -->
+    <string name="history_count">History (%1$d)</string>
+    <string name="coin_flip_prompt">🪙 Flip a coin to decide who breaks</string>
+    <string name="wheel_spin_prompt">🎯 Spin to decide who breaks</string>
+    <string name="who_breaks_first">Who breaks first?</string>
+    <!-- TalkBack: "House rule: loser breaks" -->
+    <string name="house_rule_description">House rule: %1$s</string>
+    <string name="change_who_breaks">change who breaks</string>
+    <string name="unpick_winner">un-pick</string>
+    <string name="pick_as_winner">pick as winner</string>
+    <string name="balls_stripes">stripes</string>
+    <string name="balls_solids">solids</string>
+    <string name="balls_unset">set balls</string>
+
+    <!-- Coin flip and wheel spin -->
+    <string name="who_breaks">Who breaks?</string>
+    <string name="flipping">Flipping…</string>
+    <string name="flip">Flip</string>
+    <string name="flip_again">Flip again</string>
+    <string name="spinning">Spinning…</string>
+    <string name="spin">Spin</string>
+    <string name="spin_again">Spin again</string>
+    <!-- "Ann breaks!" -->
+    <string name="team_breaks_result">%1$s breaks!</string>
+    <string name="tiebreaker_note">Not recorded as a game. The card remembers who breaks first.</string>
+
+    <!-- New matchup and Matchup settings -->
+    <string name="versus">vs</string>
+    <!-- "Team 2" -->
+    <string name="team_number">Team %1$d</string>
+    <string name="color">Color</string>
+    <!-- "Add team (2 of 4)" -->
+    <string name="add_team_count">Add team (%1$d of %2$d)</string>
+    <string name="new_matchup">New matchup</string>
+    <string name="new_matchup_hint">Add a third or fourth team for free-for-all games. Solids/stripes is available on two-team matchups.</string>
+    <string name="remove_team_warning">Removing a team also clears that team\'s recorded results.</string>
+    <string name="archive_matchup_hint">Hides it from the home screen. Its games stay on the leaderboard.</string>
+    <string name="delete_matchup">Delete matchup</string>
+    <plurals name="delete_matchup_confirm">
+        <item quantity="one">Delete this matchup and all %1$d recorded games?</item>
+        <item quantity="other">Delete this matchup and all %1$d recorded games?</item>
+    </plurals>
+    <string name="team_name_optional">Team name (optional)</string>
+    <string name="add_player">Add player</string>
+    <string name="player_name">Player name</string>
+    <string name="remove_player">Remove player</string>
+
+    <!-- History -->
+    <string name="the_break">The break</string>
+    <plurals name="best_streak">
+        <item quantity="one">Best streak: %1$d in a row</item>
+        <item quantity="other">Best streak: %1$d in a row</item>
+    </plurals>
+    <string name="momentum">Momentum</string>
+    <string name="cumulative_wins">Cumulative wins</string>
+    <string name="recent_form">Recent form</string>
+    <string name="full_history">Full history</string>
+    <string name="full_history_hint">Tap a game to fix the winner or who broke, or delete it.</string>
+    <string name="fix_or_delete">fix or delete</string>
+    <!-- "Dec 12, 9:30 PM — Ann won" -->
+    <string name="history_line_won">%1$s — %2$s won</string>
+    <!-- Added after a history line: " · Bo broke" -->
+    <string name="history_line_broke">" · %1$s broke"</string>
+
+    <!-- Fixing one game -->
+    <!-- "Game 9 of 40" -->
+    <string name="game_n_of_m">Game %1$d of %2$d</string>
+    <string name="who_won">Who won?</string>
+    <string name="who_broke">Who broke?</string>
+    <string name="not_sure">Not sure</string>
+    <string name="delete_this_game">Delete this game</string>
+    <!-- "Delete game 9 (Ann won)? ..." -->
+    <string name="delete_game_confirm">Delete game %1$d (%2$s won)? Win counts and streaks will update.</string>
+
+    <!-- Leaderboard and player cards -->
+    <string name="leaderboard_empty">No games recorded yet. Record a few results and see who\'s on top.</string>
+    <string name="leaderboard_tap_hint">Tap a player for head-to-head records</string>
+    <string name="share_standings_title">Share standings</string>
+    <string name="share_standings_description">Share these standings</string>
+    <string name="show_head_to_head">show head-to-head</string>
+    <string name="open_session_leaderboard">open this session\'s leaderboard</string>
+    <plurals name="games_count">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <string name="standings">Standings</string>
+    <string name="no_games_yet">No games recorded yet.</string>
+    <string name="highlights">Highlights</string>
+    <string name="head_to_head">Head-to-head</string>
+    <string name="partners">Partners</string>
+    <string name="rivalry_tap_hint">Tap an opponent for your rivalry</string>
+    <!-- One-letter badges in a player's recent form: Won / Lost -->
+    <string name="form_win_letter">W</string>
+    <string name="form_loss_letter">L</string>
+    <!-- "vs Bo" -->
+    <string name="versus_name">vs %1$s</string>
+    <!-- "with Cy" (a doubles partner) -->
+    <string name="with_name">with %1$s</string>
+    <string name="open_rivalry_with">open the rivalry with %1$s</string>
+
+    <!-- The "X won" bar and the long-press menu -->
+    <string name="rematch">Rematch</string>
+    <string name="coin_flip_menu">Flip a coin to decide who breaks</string>
+    <string name="wheel_spin_menu">Spin to decide who breaks</string>
+    <string name="start_a_race_menu">Start a race…</string>
+    <!-- "Stop race to 5 (3–2)" -->
+    <string name="stop_race_to">Stop race to %1$d (%2$s)</string>
+    <!-- TalkBack: "Stop race. Race to 5. Ann 3, Bo 2..." -->
+    <string name="stop_race_description">Stop race. %1$s</string>
+
+    <!-- Archive -->
+    <string name="archived_matchups">Archived matchups</string>
+    <string name="archive_hint">Their games still count on the leaderboard. Restore one to play it again.</string>
+    <string name="history">History</string>
+    <string name="history_of">History of %1$s</string>
+    <string name="restore_to_home">Restore %1$s to the home screen</string>
+
+    <!-- Races -->
+    <string name="race_again">Race again</string>
+    <string name="race_again_description">Race again, first to %1$d</string>
+    <!-- "Race to 5" -->
+    <string name="race_to">Race to %1$d</string>
+    <string name="start_race_hint">First to win this many games takes the set. Games already played don\'t count.</string>
+    <string name="race_replaces">This replaces the race to %1$d (%2$s).</string>
+    <string name="one_game_shorter">One game shorter</string>
+    <string name="one_game_longer">One game longer</string>
+    <string name="start_race_to">Start race to %1$d</string>
+    <string name="races">Races</string>
+    <plurals name="races_count">
+        <item quantity="one">%1$d race</item>
+        <item quantity="other">%1$d races</item>
+    </plurals>
+    <!-- "Race to 5 · 3–2 · under way" -->
+    <string name="race_under_way">Race to %1$d · %2$s · under way</string>
+    <string name="race_not_finished">Race to %1$d · %2$s · not finished</string>
+
+    <!-- Night recap -->
+    <!-- "LAST NIGHT · RECAP" -->
+    <string name="recap_heading">%1$s · RECAP</string>
+    <string name="close_recap">Close the recap</string>
+    <string name="open_standings_for">open the standings for %1$s</string>
+    <string name="mvp">MVP</string>
+    <string name="best_run">Best run</string>
+    <string name="share_recap_title">Share the recap</string>
+
+    <!-- Rivalries -->
+    <!-- "Ann vs Bo" -->
+    <string name="rivalry_title">%1$s vs %2$s</string>
+    <plurals name="rivalry_last_games">
+        <item quantity="one">Last %1$d games</item>
+        <item quantity="other">Last %1$d games</item>
+    </plurals>
+    <string name="how_they_meet">How they meet</string>
+    <string name="on_the_break">On the break</string>
+    <string name="matchups">Matchups</string>
+    <string name="share_rivalry_title">Share rivalry</string>
+    <string name="share_rivalry_description">Share this rivalry</string>
+    <!-- TalkBack, after the score: ". Win share: Ann 60%, Bo 40%" -->
+    <string name="rivalry_win_share_spoken">. Win share: %1$s %2$d%%, %3$s %4$d%%</string>
+    <string name="no_wins_yet">No wins yet</string>
+    <plurals name="rivalry_run">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d in a row</item>
+    </plurals>
+    <!-- TalkBack, after a record: ", 2 won by someone else" -->
+    <string name="won_by_someone_else">", %1$d won by someone else"</string>
+
+    <!-- Restore a backup -->
+    <string name="restore_this_backup">Restore this backup?</string>
+    <string name="merge_into_phone">Merge into this phone</string>
+    <string name="merge_into_phone_hint">Adds what\'s new and keeps everything here</string>
+    <string name="replace_everything">Replace everything</string>
+    <string name="replace_everything_hint">This phone ends up exactly like the backup</string>
+
+    <!-- Getting-started tips -->
+    <string name="dismiss_tip">Dismiss tip</string>
+    <string name="hide_tips">Hide tips</string>
+    <string name="add_widget">Add widget</string>
+
+    <!-- Home-screen widget -->
     <string name="widget_config_label">WhoStarts widget</string>
     <string name="widget_description">Who breaks next and the score, with a button to record each win</string>
+    <string name="widget_shows">Widget shows</string>
+    <string name="widget_pick_hint">Pick a matchup to keep this widget on it, or let it follow whichever you played last.</string>
+    <string name="widget_pin_archived">The matchup this widget was pinned to is archived, so it\'s showing the latest. Unarchive it in the app to bring it back, or pick another.</string>
+    <string name="widget_pin_deleted">The matchup this widget was pinned to was deleted, so it\'s showing the latest. Pick another, or keep following.</string>
+    <!-- TalkBack on the widget's Undo pill: "Undo: Ann won" -->
+    <string name="widget_undo_description">Undo: %1$s</string>
 </resources>

@@ -206,7 +206,7 @@ class WhoStartsWidget : AppWidgetProvider() {
 
             if (state.undoLabel != null) {
                 views.setViewVisibility(R.id.widget_undo, View.VISIBLE)
-                views.setContentDescription(R.id.widget_undo, "Undo: ${state.undoLabel}")
+                views.setContentDescription(R.id.widget_undo, context.getString(R.string.widget_undo_description, state.undoLabel))
                 views.setOnClickPendingIntent(R.id.widget_undo, broadcast(context, requestCode(widgetId, 10), ACTION_UNDO) {})
             } else {
                 views.setViewVisibility(R.id.widget_undo, View.GONE)
