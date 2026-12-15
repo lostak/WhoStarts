@@ -94,6 +94,20 @@ fun latestSession(matchups: List<Matchup>, gapMs: Long = SESSION_GAP_MS): Sessio
     return sessionBetween(matchups, start, end)
 }
 
+/**
+ * Each of [names]' longest run of wins across every matchup in [matchups],
+ * counted in the order the games were played (so a run can hop between tables).
+ */
+internal fun longestRuns(matchups: List<Matchup>, names: List<String>): Map<String, Int> =
+    names.associateWith { name ->
+        val key = playerKey(name)
+        val form = matchups.flatMap { m ->
+            val seat = m.seats()[key] ?: return@flatMap emptyList()
+            m.history.map { it.timestamp to (it.winnerTeam in seat.teams) }
+        }.sortedBy { it.first }.map { it.second }
+        longestWinRun(form)
+    }
+
 /** Sort key for the night's best record: most wins, then best win rate, then most races won. */
 private val nightOrder = compareByDescending<PlayerStanding> { it.wins }
     .thenByDescending { it.wins.toDouble() / maxOf(it.games, 1) }
@@ -123,13 +137,7 @@ fun Session.recap(): NightRecap {
         else emptyList()
 
     // Each player's longest run of wins across the night, in time order.
-    val runs = standings.associate { s ->
-        val form = matchups.flatMap { m ->
-            val seat = m.seats()[playerKey(s.name)] ?: return@flatMap emptyList()
-            m.history.map { it.timestamp to (it.winnerTeam in seat.teams) }
-        }.sortedBy { it.first }.map { it.second }
-        s.name to longestWinRun(form)
-    }
+    val runs = longestRuns(matchups, standings.map { it.name })
     val best = runs.values.maxOrNull() ?: 0
     val bestRun = if (best >= RECAP_MIN_RUN) best else 0
     val runners = if (bestRun == 0) emptyList() else standings.map { it.name }.filter { runs[it] == bestRun }
