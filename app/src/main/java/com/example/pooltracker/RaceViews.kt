@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -108,11 +109,12 @@ fun RaceRow(
                     .padding(vertical = 8.dp)
                     .semantics { contentDescription = matchup.raceResultDescription(state) }
             )
+            val raceAgainDescription = stringResource(R.string.race_again_description, state.target)
             TextButton(
                 onClick = onRaceAgain,
-                modifier = Modifier.semantics { contentDescription = "Race again, first to ${state.target}" }
+                modifier = Modifier.semantics { contentDescription = raceAgainDescription }
             ) {
-                Text("Race again", color = Brass, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.race_again), color = Brass, fontWeight = FontWeight.Bold)
             }
         } else {
             Column(
@@ -126,7 +128,7 @@ fun RaceRow(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Race to ${state.target}",
+                        stringResource(R.string.race_to, state.target),
                         color = Brass,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -145,7 +147,7 @@ fun RaceRow(
             IconButton(onClick = onStop) {
                 Icon(
                     Icons.Default.Close,
-                    contentDescription = "Stop race",
+                    contentDescription = stringResource(R.string.stop_race),
                     tint = OnSurfaceMuted,
                     modifier = Modifier.size(18.dp)
                 )
@@ -229,11 +231,11 @@ fun StartRaceDialog(
         titleContentColor = CueCream,
         textContentColor = CueCream,
         icon = { Icon(FlagIcon, contentDescription = null, tint = Brass) },
-        title = { Text("Start a race", modifier = Modifier.semantics { heading() }) },
+        title = { Text(stringResource(R.string.start_a_race), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    "First to win this many games takes the set. Games already played don't count.",
+                    stringResource(R.string.start_race_hint),
                     color = OnSurfaceMuted,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
@@ -241,7 +243,7 @@ fun StartRaceDialog(
                 if (replacing != null) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "This replaces the race to ${replacing.target} (${replacing.scoreLabel()}).",
+                        stringResource(R.string.race_replaces, replacing.target, replacing.scoreLabel()),
                         color = Brass,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
@@ -253,11 +255,12 @@ fun StartRaceDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RACE_QUICK_PICKS.forEach { n ->
+                        val chipDescription = stringResource(R.string.race_to, n)
                         FilterChip(
                             selected = target == n,
                             onClick = { target = n },
                             label = { Text("$n", fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.semantics { contentDescription = "Race to $n" },
+                            modifier = Modifier.semantics { contentDescription = chipDescription },
                             colors = FilterChipDefaults.filterChipColors(
                                 labelColor = CueCream,
                                 selectedContainerColor = Brass,
@@ -267,14 +270,16 @@ fun StartRaceDialog(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
+                val shorterDescription = stringResource(R.string.one_game_shorter)
+                val longerDescription = stringResource(R.string.one_game_longer)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(
                         onClick = { target = (target - 1).coerceAtLeast(RACE_TARGET_RANGE.first) },
                         enabled = target > RACE_TARGET_RANGE.first,
-                        modifier = Modifier.semantics { contentDescription = "One game shorter" }
+                        modifier = Modifier.semantics { contentDescription = shorterDescription }
                     ) { Text("−", fontSize = 18.sp, color = CueCream) }
                     Text(
-                        "Race to $target",
+                        stringResource(R.string.race_to, target),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = CueCream,
@@ -286,7 +291,7 @@ fun StartRaceDialog(
                     OutlinedButton(
                         onClick = { target = (target + 1).coerceAtMost(RACE_TARGET_RANGE.last) },
                         enabled = target < RACE_TARGET_RANGE.last,
-                        modifier = Modifier.semantics { contentDescription = "One game longer" }
+                        modifier = Modifier.semantics { contentDescription = longerDescription }
                     ) { Text("+", fontSize = 18.sp, color = CueCream) }
                 }
             }
@@ -295,10 +300,10 @@ fun StartRaceDialog(
             Button(
                 onClick = { onStart(target) },
                 colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
-            ) { Text("Start race to $target", fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.start_race_to, target), fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurfaceMuted) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
         }
     )
 }
@@ -320,7 +325,7 @@ fun RacesSection(
     val dateFormat = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
     Spacer(modifier = Modifier.height(16.dp))
     Text(
-        "Races",
+        stringResource(R.string.races),
         style = MaterialTheme.typography.labelMedium,
         color = OnSurfaceMuted,
         modifier = Modifier.semantics { heading() }
@@ -345,7 +350,7 @@ fun RacesSection(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(matchup.teamName(i + 1), color = CueCream, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Text(
-                    if (won[i] == 1) "1 race" else "${won[i]} races",
+                    pluralText(R.plurals.races_count, won[i], won[i]),
                     color = readableText(colors.getOrElse(i) { BrassGold }),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
@@ -357,8 +362,8 @@ fun RacesSection(
             val date = Instant.ofEpochMilli(state.endedAt ?: state.race.startedAt).atZone(zone).toLocalDate().format(dateFormat)
             val line = when {
                 state.isOver -> matchup.raceResultLabel(state)
-                state === states.last() -> "Race to ${state.target} · ${state.scoreLabel()} · under way"
-                else -> "Race to ${state.target} · ${state.scoreLabel()} · not finished"
+                state === states.last() -> stringResource(R.string.race_under_way, state.target, state.scoreLabel())
+                else -> stringResource(R.string.race_not_finished, state.target, state.scoreLabel())
             }
             Text("$line · $date", color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 1.dp))
         }

@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -48,7 +49,7 @@ fun Context.writeBackup(uri: Uri, matchups: List<Matchup>, savedAt: Long, haptic
 
 /** Reads and checks the backup file the player picked. Throws [BackupException] (or an IO error). */
 fun Context.readBackup(uri: Uri): Backup {
-    val input = contentResolver.openInputStream(uri) ?: throw BackupException("Couldn't open that file.")
+    val input = contentResolver.openInputStream(uri) ?: throw BackupException(getString(R.string.backup_open_failed))
     return decodeBackup(input.use { readBackupText(it) })
 }
 
@@ -93,7 +94,7 @@ fun RestoreBackupDialog(
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
-        title = { Text("Restore this backup?", modifier = Modifier.semantics { heading() }) },
+        title = { Text(stringResource(R.string.restore_this_backup), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(
                 modifier = Modifier
@@ -112,14 +113,14 @@ fun RestoreBackupDialog(
                     Column(modifier = Modifier.selectableGroup()) {
                         RestoreChoice(
                             selected = mode == RestoreMode.MERGE,
-                            title = "Merge into this phone",
-                            subtitle = "Adds what's new and keeps everything here",
+                            title = stringResource(R.string.merge_into_phone),
+                            subtitle = stringResource(R.string.merge_into_phone_hint),
                             onClick = { mode = RestoreMode.MERGE }
                         )
                         RestoreChoice(
                             selected = mode == RestoreMode.REPLACE,
-                            title = "Replace everything",
-                            subtitle = "This phone ends up exactly like the backup",
+                            title = stringResource(R.string.replace_everything),
+                            subtitle = stringResource(R.string.replace_everything_hint),
                             onClick = { mode = RestoreMode.REPLACE }
                         )
                     }
@@ -144,18 +145,20 @@ fun RestoreBackupDialog(
             }
         },
         confirmButton = {
-            val label = when {
-                !canChoose -> "Restore"
-                mode == RestoreMode.MERGE -> "Merge"
-                else -> "Replace"
-            }
+            val label = stringResource(
+                when {
+                    !canChoose -> R.string.action_restore
+                    mode == RestoreMode.MERGE -> R.string.action_merge
+                    else -> R.string.action_replace
+                }
+            )
             TextButton(
                 onClick = { onConfirm(effective) },
                 enabled = !(effective == RestoreMode.MERGE && plan.nothingNew)
             ) { Text(label, color = if (effective == RestoreMode.MERGE && plan.nothingNew) OnSurfaceMuted else Brass, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurfaceMuted) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
         }
     )
 }

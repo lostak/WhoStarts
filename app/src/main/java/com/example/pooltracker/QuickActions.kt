@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,10 +71,10 @@ val ArchiveIcon: ImageVector by lazy {
  */
 class ResultSnackbarVisuals(
     override val message: String,
+    override val actionLabel: String,
     val rematchDescription: String?,
     val onRematch: () -> Unit
 ) : SnackbarVisuals {
-    override val actionLabel: String = "Undo"
     override val withDismissAction: Boolean = false
     // Two buttons to choose from: give it a little longer than a plain message.
     override val duration: SnackbarDuration = SnackbarDuration.Long
@@ -98,7 +99,7 @@ fun ResultSnackbar(data: SnackbarData, visuals: ResultSnackbarVisuals) {
                         modifier = Modifier.semantics { contentDescription = rematch }
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                        Text("Rematch", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.rematch), fontWeight = FontWeight.Bold)
                     }
                 }
                 TextButton(onClick = { data.performAction() }, colors = buttonColors) {
@@ -140,7 +141,7 @@ fun MatchupQuickMenu(
             )
         } else {
             DropdownMenuItem(
-                text = { Text(if (matchup.isHeadToHead) "Flip a coin to decide who breaks" else "Spin to decide who breaks") },
+                text = { Text(stringResource(if (matchup.isHeadToHead) R.string.coin_flip_menu else R.string.wheel_spin_menu)) },
                 leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = Brass) },
                 onClick = { onDismiss(); onFlipCoin() }
             )
@@ -149,31 +150,32 @@ fun MatchupQuickMenu(
         val race = matchup.currentRace()
         if (race == null) {
             DropdownMenuItem(
-                text = { Text("Start a race…") },
+                text = { Text(stringResource(R.string.start_a_race_menu)) },
                 leadingIcon = { Icon(FlagIcon, contentDescription = null, tint = Brass) },
                 onClick = { onDismiss(); onStartRace() }
             )
         } else {
+            val stopDescription = stringResource(R.string.stop_race_description, matchup.raceDescription(race))
             DropdownMenuItem(
-                text = { Text("Stop race to ${race.target} (${race.scoreLabel()})") },
+                text = { Text(stringResource(R.string.stop_race_to, race.target, race.scoreLabel())) },
                 leadingIcon = { Icon(FlagIcon, contentDescription = null, tint = OnSurfaceMuted) },
-                modifier = Modifier.semantics { contentDescription = "Stop race. ${matchup.raceDescription(race)}" },
+                modifier = Modifier.semantics { contentDescription = stopDescription },
                 onClick = { onDismiss(); onStopRace() }
             )
         }
         DropdownMenuItem(
-            text = { Text("History (${matchup.history.size})") },
+            text = { Text(stringResource(R.string.history_count, matchup.history.size)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
             onClick = { onDismiss(); onHistory() }
         )
         DropdownMenuItem(
-            text = { Text("Matchup settings") },
+            text = { Text(stringResource(R.string.matchup_settings)) },
             leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
             onClick = { onDismiss(); onSettings() }
         )
         HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
         DropdownMenuItem(
-            text = { Text("Archive matchup") },
+            text = { Text(stringResource(R.string.archive_matchup)) },
             leadingIcon = { Icon(ArchiveIcon, contentDescription = null) },
             onClick = { onDismiss(); onArchive() }
         )
@@ -198,7 +200,7 @@ fun ArchiveDialog(
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
-        title = { Text("Archived matchups", modifier = Modifier.semantics { heading() }) },
+        title = { Text(stringResource(R.string.archived_matchups), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(
                 modifier = Modifier
@@ -207,7 +209,7 @@ fun ArchiveDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Their games still count on the leaderboard. Restore one to play it again.",
+                    stringResource(R.string.archive_hint),
                     color = OnSurfaceMuted,
                     fontSize = 12.sp
                 )
@@ -222,16 +224,18 @@ fun ArchiveDialog(
                                 Text(m.title(), color = CueCream, fontWeight = FontWeight.Bold)
                                 Text(m.archiveSummary(zone), color = OnSurfaceMuted, fontSize = 12.sp)
                             }
+                            val historyDescription = stringResource(R.string.history_of, m.title())
+                            val restoreDescription = stringResource(R.string.restore_to_home, m.title())
                             Row {
                                 Spacer(modifier = Modifier.weight(1f))
                                 TextButton(
                                     onClick = { onHistory(m) },
-                                    modifier = Modifier.semantics { contentDescription = "History of ${m.title()}" }
-                                ) { Text("History", color = ChalkBlue) }
+                                    modifier = Modifier.semantics { contentDescription = historyDescription }
+                                ) { Text(stringResource(R.string.history), color = ChalkBlue) }
                                 TextButton(
                                     onClick = { onRestore(m) },
-                                    modifier = Modifier.semantics { contentDescription = "Restore ${m.title()} to the home screen" }
-                                ) { Text("Restore", color = Brass, fontWeight = FontWeight.Bold) }
+                                    modifier = Modifier.semantics { contentDescription = restoreDescription }
+                                ) { Text(stringResource(R.string.action_restore), color = Brass, fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
@@ -240,7 +244,7 @@ fun ArchiveDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close", color = Brass, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close), color = Brass, fontWeight = FontWeight.Bold) }
         }
     )
 }

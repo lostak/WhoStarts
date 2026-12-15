@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -63,7 +64,7 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
         title = {
             Column {
                 Text(
-                    "${rivalry.a} vs ${rivalry.b}",
+                    stringResource(R.string.rivalry_title, rivalry.a, rivalry.b),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -91,7 +92,7 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
                     )
                 }
 
-                RivalrySectionHeading("Last ${rivalry.recent().size.coerceAtLeast(1)} games")
+                RivalrySectionHeading(rivalry.recent().size.coerceAtLeast(1).let { pluralText(R.plurals.rivalry_last_games, it, it) })
                 val recentText = rivalry.recentSpoken()
                 Row(
                     modifier = Modifier
@@ -130,7 +131,7 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
                     }
                 }
 
-                RivalrySectionHeading("Best run")
+                RivalrySectionHeading(stringResource(R.string.best_run))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -143,36 +144,38 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
 
                 val formats = rivalry.formatLines()
                 if (formats.isNotEmpty()) {
-                    RivalrySectionHeading("How they meet")
+                    RivalrySectionHeading(stringResource(R.string.how_they_meet))
                     formats.forEach { (label, record) -> RivalryRecordRow(label, record, rivalry) }
                 }
 
                 val breaks = rivalry.breakLines()
                 if (breaks.isNotEmpty()) {
-                    RivalrySectionHeading("On the break")
+                    RivalrySectionHeading(stringResource(R.string.on_the_break))
                     breaks.forEach { line ->
                         Text(line, color = CueCream, fontSize = 14.sp, modifier = Modifier.padding(vertical = 3.dp))
                     }
                 }
 
                 if (rivalry.matchups.size > 1) {
-                    RivalrySectionHeading("Matchups")
+                    RivalrySectionHeading(stringResource(R.string.matchups))
                     rivalry.matchups.forEach { m -> RivalryRecordRow(m.title, m.record, rivalry) }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Back", color = Brass, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_back), color = Brass, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             val share = remember(rivalry) { rivalry.shareText(zone) }
+            val shareTitle = stringResource(R.string.share_rivalry_title)
+            val shareDescription = stringResource(R.string.share_rivalry_description)
             TextButton(
-                onClick = { context.openShareSheet(share, "Share rivalry") },
-                modifier = Modifier.semantics { contentDescription = "Share this rivalry" }
+                onClick = { context.openShareSheet(share, shareTitle) },
+                modifier = Modifier.semantics { contentDescription = shareDescription }
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, tint = RivalBlue, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Share", color = RivalBlue)
+                Text(stringResource(R.string.action_share), color = RivalBlue)
             }
         }
     )
@@ -182,7 +185,7 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
 @Composable
 private fun Scoreboard(rivalry: PairRivalry) {
     val (shareA, shareB) = rivalry.shares()
-    val spoken = rivalry.spokenSummary() + ". Win share: ${rivalry.a} $shareA%, ${rivalry.b} $shareB%"
+    val spoken = rivalry.spokenSummary() + stringResource(R.string.rivalry_win_share_spoken, rivalry.a, shareA, rivalry.b, shareB)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -248,7 +251,7 @@ private fun RunTile(name: String, run: Int, accent: Color, modifier: Modifier) {
     ) {
         Text(name, color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            if (run == 0) "No wins yet" else if (run == 1) "1 game" else "$run in a row",
+            if (run == 0) stringResource(R.string.no_wins_yet) else pluralText(R.plurals.rivalry_run, run, run),
             color = CueCream,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold
@@ -259,7 +262,7 @@ private fun RunTile(name: String, run: Int, accent: Color, modifier: Modifier) {
 /** One line: a label, the record between them ("9–5") and its split bar. */
 @Composable
 private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: PairRivalry) {
-    val others = if (record.othersWon > 0) ", ${record.othersWon} won by someone else" else ""
+    val others = if (record.othersWon > 0) stringResource(R.string.won_by_someone_else, record.othersWon) else ""
     val spoken = "$label: ${rivalry.a} ${record.aWins}, ${rivalry.b} ${record.bWins}$others"
     Column(
         modifier = Modifier

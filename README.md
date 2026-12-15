@@ -89,9 +89,11 @@ under `app/build/outputs/apk/debug/` and transfer it to a phone to install
 - `Tips.kt` — the getting-started tips: which one shows next and when each is done; `TipViews.kt` draws the card.
 - `Storage.kt` — saves/loads matchups as JSON in SharedPreferences. Each team has a stable id, so removing a team in settings keeps every other team's results and the coin toss with the right team (older saves are given ids on load).
 - `PoolViewModel.kt` — holds app state and talks to `Storage`.
+- `res/values/strings.xml` — the words on every screen (buttons, titles, dialogs, TalkBack labels, the widget picker), with plurals for counts ("1 game" / "12 games"), so the app can be translated by adding a `values-xx/strings.xml`. The views read them with `stringResource(...)` and `pluralText(...)` (`Strings.kt`). `StringResourcesTest` fails the build if a Compose `Text("...")` or TalkBack label gets hard-coded English again, and checks strings.xml for the mistakes that break a build (bare apostrophes, unnumbered format arguments). Sentences built from game data (callouts, streaks, recaps, share text) are still in the plain-Kotlin model files, where the JVM tests check them word for word.
 
 ## Extending it later
 - Swap `Storage` for a Room database if the list grows large.
+- Translations: copy `res/values/strings.xml` to `res/values-<language>/strings.xml` and translate it; next, move the sentence builders in the model files (callouts, streak and recap lines) to plurals resources.
 
 ## Launching on Google Play
 See [`launch/README.md`](launch/README.md) for the store listings, Data safety and content rating answers, graphics, and the release checklist. The privacy policy lives in `docs/privacy.html` (served by GitHub Pages) and `PRIVACY.md`.

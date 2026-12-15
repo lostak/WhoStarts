@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import android.content.ActivityNotFoundException
 import android.os.Build
 import android.os.Bundle
@@ -203,6 +204,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val orderedMatchups = homeIds.mapNotNull { byId[it] }.filterNot { it.archived }
     val archived = archivedOrder(viewModel.matchups)
     val now = maxOf(clock, System.currentTimeMillis())
+    val undoLabel = stringResource(R.string.action_undo)
+    val raceStoppedMessage = stringResource(R.string.race_stopped_message)
 
     // Rematch: start the next rack with the breaker the house rule picks, then say
     // so ("Game 9 · Bo breaks · open table"). TalkBack reads the bar.
@@ -234,8 +237,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
                 val action = snackbarHostState.showSnackbar(
-                    message = "Race stopped · its games stay in History",
-                    actionLabel = "Undo",
+                    message = raceStoppedMessage,
+                    actionLabel = undoLabel,
                     duration = SnackbarDuration.Short
                 )
                 if (action == SnackbarResult.ActionPerformed) viewModel.restoreRaces(matchupId, before)
@@ -250,7 +253,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             snackbarHostState.currentSnackbarData?.dismiss()
             val action = snackbarHostState.showSnackbar(
                 message = m.archivedMessage(),
-                actionLabel = "Undo",
+                actionLabel = undoLabel,
                 duration = SnackbarDuration.Short
             )
             if (action == SnackbarResult.ActionPerformed) viewModel.setArchived(m.id, false)
@@ -287,7 +290,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             if (pending.shouldOpenPicker(at, viewModel.matchups)) {
                 WhoStartsWidget.openSettings(context, pending.widgetId)
             } else {
-                showMessage("Widget added to your home screen")
+                showMessage(context.getString(R.string.widget_added))
             }
         }
     }
@@ -318,7 +321,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     }
     val addWidget: () -> Unit = {
         if (!WhoStartsWidget.requestPin(context)) {
-            showMessage("Long-press your home screen, tap Widgets and find WhoStarts")
+            showMessage(context.getString(R.string.widget_add_manually))
         }
     }
     val tip = nextTip(viewModel.matchups, widgetPlaced, viewModel.dismissedTips)
@@ -330,7 +333,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 val saved = withContext(Dispatchers.IO) {
                     runCatching { context.writeBackup(uri, snapshot, System.currentTimeMillis(), haptics) }.isSuccess
                 }
-                showMessage(if (saved) backedUpMessage(snapshot) else "Couldn't save the backup there. Try another folder.")
+                showMessage(if (saved) backedUpMessage(snapshot) else context.getString(R.string.backup_save_failed))
             }
         }
     }
@@ -339,7 +342,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             scope.launch {
                 val read = withContext(Dispatchers.IO) { runCatching { context.readBackup(uri) } }
                 read.onSuccess { pendingRestore = it }
-                    .onFailure { showMessage((it as? BackupException)?.message ?: "Couldn't open that file.") }
+                    .onFailure { showMessage((it as? BackupException)?.message ?: context.getString(R.string.backup_open_failed)) }
             }
         }
     }
@@ -361,7 +364,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EightBallMark(size = 28.dp)
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text("WhoStarts", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.brand_name), fontWeight = FontWeight.Bold)
                     }
                 },
                 actions = {
@@ -369,15 +372,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     val uriHandler = LocalUriHandler.current
                     if (viewModel.matchups.isNotEmpty()) {
                         IconButton(onClick = { leaderboardForSession = false; leaderboardForRecap = false; showLeaderboard = true }) {
-                            Icon(Icons.Default.Star, contentDescription = "Player leaderboard", tint = CueCream)
+                            Icon(Icons.Default.Star, contentDescription = stringResource(R.string.player_leaderboard), tint = CueCream)
                         }
                     }
                     IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = CueCream)
+                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options), tint = CueCream)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("Player leaderboard") },
+                            text = { Text(stringResource(R.string.player_leaderboard)) },
                             onClick = {
                                 menuOpen = false
                                 leaderboardForSession = false
@@ -387,7 +390,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         )
                         val haptics = viewModel.hapticsOn
                         DropdownMenuItem(
-                            text = { Text("Vibrate on results") },
+                            text = { Text(stringResource(R.string.vibrate_on_results)) },
                             trailingIcon = {
                                 Switch(
                                     checked = haptics,
@@ -405,7 +408,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         DropdownMenuItem(
                             text = {
                                 Column {
-                                    Text("Theme")
+                                    Text(stringResource(R.string.theme))
                                     Text(themeSummary, color = OnSurfaceMuted, fontSize = 12.sp)
                                 }
                             },
@@ -416,7 +419,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         )
                         if (canPinWidget) {
                             DropdownMenuItem(
-                                text = { Text("Add home-screen widget") },
+                                text = { Text(stringResource(R.string.add_home_screen_widget)) },
                                 onClick = {
                                     menuOpen = false
                                     addWidget()
@@ -425,31 +428,31 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         }
                         HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
                         DropdownMenuItem(
-                            text = { Text("Back up to a file") },
+                            text = { Text(stringResource(R.string.back_up_to_file)) },
                             enabled = viewModel.matchups.isNotEmpty(),
                             onClick = {
                                 menuOpen = false
                                 try {
                                     createBackup.launch(backupFileName(System.currentTimeMillis(), zone))
                                 } catch (_: ActivityNotFoundException) {
-                                    showMessage("This phone has no file picker to save to.")
+                                    showMessage(context.getString(R.string.no_picker_to_save))
                                 }
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Restore from a backup") },
+                            text = { Text(stringResource(R.string.restore_from_backup)) },
                             onClick = {
                                 menuOpen = false
                                 try {
                                     openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                                 } catch (_: ActivityNotFoundException) {
-                                    showMessage("This phone has no file picker to open a backup from.")
+                                    showMessage(context.getString(R.string.no_picker_to_open))
                                 }
                             }
                         )
                         HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
                         DropdownMenuItem(
-                            text = { Text("Privacy policy") },
+                            text = { Text(stringResource(R.string.privacy_policy)) },
                             onClick = {
                                 menuOpen = false
                                 uriHandler.openUri(PRIVACY_POLICY_URL)
@@ -470,7 +473,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 containerColor = Brass,
                 contentColor = OnBrass
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add matchup")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_matchup))
             }
         }
     ) { padding ->
@@ -485,9 +488,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     EightBallMark(size = 56.dp)
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("Everything's archived", color = OnSurfaceMuted, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.all_archived_title), color = OnSurfaceMuted, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Bring a matchup back, or add a new one",
+                        stringResource(R.string.all_archived_body),
                         color = OnSurfaceMuted,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
@@ -512,9 +515,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     EightBallMark(size = 56.dp)
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("No matchups yet", color = OnSurfaceMuted, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.no_matchups_title), color = OnSurfaceMuted, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Add who's playing, then tap the winner after each game",
+                        stringResource(R.string.no_matchups_body),
                         color = OnSurfaceMuted,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
@@ -527,7 +530,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add your first matchup", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.add_first_matchup), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -604,7 +607,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                     // Under "loser breaks" or "take turns" it also says who breaks next.
                                     val updated = viewModel.matchups.find { it.id == matchup.id }
                                     val message = updated?.resultMessageWithBreak()
-                                        ?: "${matchup.teamName(team)} won"
+                                        ?: context.getString(R.string.team_won, matchup.teamName(team))
                                     // Rematch on the same bar: one tap starts the next rack.
                                     val rematch = updated?.takeIf { it.canRematch }
                                         ?.rematchDescription(System.currentTimeMillis())
@@ -613,7 +616,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                         // refers to the result the player just saved.
                                         snackbarHostState.currentSnackbarData?.dismiss()
                                         val action = snackbarHostState.showSnackbar(
-                                            ResultSnackbarVisuals(message, rematch) { startRematch(matchup.id) }
+                                            ResultSnackbarVisuals(message, undoLabel, rematch) { startRematch(matchup.id) }
                                         )
                                         if (action == SnackbarResult.ActionPerformed) {
                                             viewModel.undoResult(matchup.id, saved)
@@ -771,7 +774,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     val action = snackbarHostState.showSnackbar(
                         message = message,
-                        actionLabel = "Undo",
+                        actionLabel = undoLabel,
                         duration = SnackbarDuration.Long
                     )
                     if (action == SnackbarResult.ActionPerformed) {
@@ -904,6 +907,9 @@ fun MatchupRow(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val stopRaceAction = stringResource(R.string.stop_race)
+                        val startRaceAction = stringResource(R.string.start_a_race)
+                        val archiveAction = stringResource(R.string.archive_matchup)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -914,10 +920,10 @@ fun MatchupRow(
                                             add(CustomAccessibilityAction(matchup.rematchDescription(now)) { onRematch(); true })
                                         }
                                         add(
-                                            if (racing) CustomAccessibilityAction("Stop race") { onStopRace(); true }
-                                            else CustomAccessibilityAction("Start a race") { showStartRace = true; true }
+                                            if (racing) CustomAccessibilityAction(stopRaceAction) { onStopRace(); true }
+                                            else CustomAccessibilityAction(startRaceAction) { showStartRace = true; true }
                                         )
-                                        add(CustomAccessibilityAction("Archive matchup") { onArchive(); true })
+                                        add(CustomAccessibilityAction(archiveAction) { onArchive(); true })
                                     }
                                 }
                         ) {
@@ -928,14 +934,14 @@ fun MatchupRow(
                             )
                             if (!matchup.isHeadToHead) {
                                 Text(
-                                    text = "${matchup.teamCount}-way",
+                                    text = stringResource(R.string.n_way, matchup.teamCount),
                                     fontSize = 11.sp,
                                     color = OnSurfaceMuted
                                 )
                             }
                         }
                         IconButton(onClick = { showSettings = true }) {
-                            Icon(Icons.Default.Settings, contentDescription = "Matchup settings", tint = OnSurfaceMuted)
+                            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.matchup_settings), tint = OnSurfaceMuted)
                         }
                     }
 
@@ -1011,7 +1017,7 @@ fun MatchupRow(
                                     onClick = { pendingWinner = null },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Cancel", color = OnSurfaceMuted)
+                                    Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted)
                                 }
                                 Button(
                                     onClick = {
@@ -1030,7 +1036,7 @@ fun MatchupRow(
                                 ) {
                                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("$stagedName won", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(stringResource(R.string.team_won, stagedName), fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }
@@ -1043,8 +1049,8 @@ fun MatchupRow(
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
                             Text(
-                                if (matchup.isHeadToHead) "🪙 Flip a coin to decide who breaks"
-                                else "🎯 Spin to decide who breaks",
+                                if (matchup.isHeadToHead) stringResource(R.string.coin_flip_prompt)
+                                else stringResource(R.string.wheel_spin_prompt),
                                 color = ChalkBlue,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1065,17 +1071,18 @@ fun MatchupRow(
                             modifier = Modifier.weight(1f)
                         )
                         if (!racing) {
+                            val startRaceDescription = stringResource(R.string.start_a_race)
                             TextButton(
                                 onClick = { showStartRace = true },
-                                modifier = Modifier.semantics { contentDescription = "Start a race" }
+                                modifier = Modifier.semantics { contentDescription = startRaceDescription }
                             ) {
                                 Icon(FlagIcon, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Race", color = ChalkBlue)
+                                Text(stringResource(R.string.race), color = ChalkBlue)
                             }
                         }
                         TextButton(onClick = onHistoryClick) {
-                            Text("History (${matchup.history.size})", color = ChalkBlue)
+                            Text(stringResource(R.string.history_count, matchup.history.size), color = ChalkBlue)
                         }
                     }
                 }
@@ -1193,7 +1200,7 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                matchup.breakPillLabel(now) ?: "Who breaks first?",
+                matchup.breakPillLabel(now) ?: stringResource(R.string.who_breaks_first),
                 color = if (breaker != null) CueCream else OnSurfaceMuted,
                 fontSize = 14.sp,
                 fontWeight = if (breaker != null) FontWeight.Bold else FontWeight.Medium,
@@ -1202,6 +1209,8 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
+        val houseRuleDescription = stringResource(R.string.house_rule_description, rule.label.lowercase())
+        val changeRuleLabel = stringResource(R.string.change_who_breaks)
         Box {
             Row(
                 modifier = Modifier
@@ -1209,9 +1218,9 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { menuOpen = true }
                     .clearAndSetSemantics {
-                        contentDescription = "House rule: ${rule.label.lowercase()}"
+                        contentDescription = houseRuleDescription
                         role = Role.DropdownList
-                        onClick(label = "change who breaks") { menuOpen = true; true }
+                        onClick(label = changeRuleLabel) { menuOpen = true; true }
                     }
                     .padding(start = 8.dp, end = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1410,6 +1419,7 @@ fun TeamSegment(
         label = "pendingBorder"
     )
     var segSize by remember { mutableStateOf(IntSize.Zero) }
+    val tapLabel = stringResource(if (isPending) R.string.unpick_winner else R.string.pick_as_winner)
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -1425,7 +1435,7 @@ fun TeamSegment(
                 role = Role.Button
                 if (stateText != null) stateDescription = stateText
                 // A screen-reader activation has no finger position: burst from the centre.
-                onClick(label = if (isPending) "un-pick" else "pick as winner") {
+                onClick(label = tapLabel) {
                     onTap(Offset(segSize.width / 2f, segSize.height / 2f), segSize.width.toFloat())
                     true
                 }
@@ -1551,7 +1561,7 @@ fun BallChip(
         BallGlyph(striped = striped, dimmed = !assigned, accent = accent)
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = if (assigned) (if (striped) "stripes" else "solids") else "set balls",
+            text = stringResource(if (assigned) (if (striped) R.string.balls_stripes else R.string.balls_solids) else R.string.balls_unset),
             fontSize = 11.sp,
             fontWeight = if (assigned) FontWeight.SemiBold else FontWeight.Normal,
             color = if (assigned) CueCream else OnSurfaceMuted,
@@ -1651,13 +1661,13 @@ fun CoinFlipDialog(
     }
 
     TiebreakerShell(
-        title = "Who breaks?",
+        title = stringResource(R.string.who_breaks),
         isBusy = isFlipping,
-        busyLabel = "Flipping…",
-        resultLabel = resultTeam?.let { "${if (it == 1) teamAName else teamBName} breaks!" },
+        busyLabel = stringResource(R.string.flipping),
+        resultLabel = resultTeam?.let { stringResource(R.string.team_breaks_result, if (it == 1) teamAName else teamBName) },
         resultColor = if (resultTeam == 2) colorB else colorA,
-        actionLabel = "Flip",
-        againLabel = "Flip again",
+        actionLabel = stringResource(R.string.flip),
+        againLabel = stringResource(R.string.flip_again),
         onAction = { startFlip() },
         onDismiss = onDismiss
     ) {
@@ -1751,13 +1761,13 @@ fun WheelSpinDialog(
     }
 
     TiebreakerShell(
-        title = "Who breaks?",
+        title = stringResource(R.string.who_breaks),
         isBusy = isSpinning,
-        busyLabel = "Spinning…",
-        resultLabel = resultIndex?.let { "${teamNames[it]} breaks!" },
+        busyLabel = stringResource(R.string.spinning),
+        resultLabel = resultIndex?.let { stringResource(R.string.team_breaks_result, teamNames[it]) },
         resultColor = resultIndex?.let { colors.getOrElse(it) { BrassGold } } ?: BrassGold,
-        actionLabel = "Spin",
-        againLabel = "Spin again",
+        actionLabel = stringResource(R.string.spin),
+        againLabel = stringResource(R.string.spin_again),
         onAction = { startSpin() },
         onDismiss = onDismiss
     ) {
@@ -1861,7 +1871,7 @@ fun TiebreakerShell(
                 Text(title, color = CueCream, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Not recorded as a game. The card remembers who breaks first.",
+                    stringResource(R.string.tiebreaker_note),
                     color = OnSurfaceMuted,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center
@@ -1891,7 +1901,7 @@ fun TiebreakerShell(
                                 onClick = onDismiss,
                                 colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
                             ) {
-                                Text("Done", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.action_done), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1903,7 +1913,7 @@ fun TiebreakerShell(
                             Text(actionLabel, fontWeight = FontWeight.Bold)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurfaceMuted) }
+                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
                     }
                 }
             }
@@ -1979,7 +1989,7 @@ fun TeamDraftEditor(drafts: SnapshotStateList<TeamDraft>, knownPlayers: List<Str
         drafts.forEachIndexed { index, draft ->
             if (index > 0) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("vs", color = OnSurfaceMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(stringResource(R.string.versus), color = OnSurfaceMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
@@ -1996,11 +2006,11 @@ fun TeamDraftEditor(drafts: SnapshotStateList<TeamDraft>, knownPlayers: List<Str
                             .background(draft.color)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Team ${index + 1}", color = Brass, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.team_number, index + 1), color = Brass, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 if (drafts.size > 2) {
                     TextButton(onClick = { drafts.removeAt(index) }) {
-                        Text("Remove", color = OnSurfaceMuted, fontSize = 12.sp)
+                        Text(stringResource(R.string.action_remove), color = OnSurfaceMuted, fontSize = 12.sp)
                     }
                 }
             }
@@ -2015,7 +2025,7 @@ fun TeamDraftEditor(drafts: SnapshotStateList<TeamDraft>, knownPlayers: List<Str
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Color", color = OnSurfaceMuted, fontSize = 12.sp)
+            Text(stringResource(R.string.color), color = OnSurfaceMuted, fontSize = 12.sp)
             Spacer(modifier = Modifier.height(6.dp))
             ColorPickerRow(selected = draft.color, onSelect = { draft.color = it })
         }
@@ -2030,7 +2040,7 @@ fun TeamDraftEditor(drafts: SnapshotStateList<TeamDraft>, knownPlayers: List<Str
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = ChalkBlue)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Add team (${drafts.size} of $MAX_TEAMS)", color = ChalkBlue)
+                Text(stringResource(R.string.add_team_count, drafts.size, MAX_TEAMS), color = ChalkBlue)
             }
         }
     }
@@ -2054,7 +2064,7 @@ fun AddMatchupDialog(
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
-        title = { Text("New matchup") },
+        title = { Text(stringResource(R.string.new_matchup)) },
         text = {
             Column(
                 modifier = Modifier
@@ -2064,7 +2074,7 @@ fun AddMatchupDialog(
                 TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    "Add a third or fourth team for free-for-all games. Solids/stripes is available on two-team matchups.",
+                    stringResource(R.string.new_matchup_hint),
                     color = OnSurfaceMuted,
                     fontSize = 11.sp
                 )
@@ -2077,10 +2087,10 @@ fun AddMatchupDialog(
                         onConfirm(drafts.map { it.toTeam() })
                     }
                 }
-            ) { Text("Add", color = Brass, fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.action_add), color = Brass, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurfaceMuted) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
         }
     )
 }
@@ -2119,7 +2129,7 @@ fun MatchupSettingsDialog(
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
-        title = { Text("Matchup settings") },
+        title = { Text(stringResource(R.string.matchup_settings)) },
         text = {
             Column(
                 modifier = Modifier
@@ -2131,7 +2141,7 @@ fun MatchupSettingsDialog(
                 if (matchup.history.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        "Removing a team also clears that team's recorded results.",
+                        stringResource(R.string.remove_team_warning),
                         color = OnSurfaceMuted,
                         fontSize = 11.sp
                     )
@@ -2151,10 +2161,10 @@ fun MatchupSettingsDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Archive matchup", color = ChalkBlue)
+                        Text(stringResource(R.string.archive_matchup), color = ChalkBlue)
                     }
                     Text(
-                        "Hides it from the home screen. Its games stay on the leaderboard.",
+                        stringResource(R.string.archive_matchup_hint),
                         color = OnSurfaceMuted,
                         fontSize = 11.sp,
                         modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)
@@ -2167,24 +2177,24 @@ fun MatchupSettingsDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Delete matchup", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.delete_matchup), color = MaterialTheme.colorScheme.error)
                     }
                 } else {
                     Text(
-                        "Delete this matchup and all ${matchup.history.size} recorded games?",
+                        pluralText(R.plurals.delete_matchup_confirm, matchup.history.size, matchup.history.size),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 13.sp
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { confirmDelete = false }) { Text("Keep", color = OnSurfaceMuted) }
+                        TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_keep), color = OnSurfaceMuted) }
                         Button(
                             onClick = onDelete,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError
                             )
-                        ) { Text("Delete", fontWeight = FontWeight.Bold) }
+                        ) { Text(stringResource(R.string.action_delete), fontWeight = FontWeight.Bold) }
                     }
                 }
             }
@@ -2197,10 +2207,10 @@ fun MatchupSettingsDialog(
                         onSave(drafts.map { it.toTeam() })
                     }
                 }
-            ) { Text("Save", color = Brass, fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.action_save), color = Brass, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurfaceMuted) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
         }
     )
 }
@@ -2217,7 +2227,7 @@ fun TeamInputSection(
         OutlinedTextField(
             value = teamName,
             onValueChange = onTeamNameChange,
-            label = { Text("Team name (optional)") },
+            label = { Text(stringResource(R.string.team_name_optional)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brass, cursorColor = Brass)
@@ -2239,7 +2249,7 @@ fun TeamInputSection(
         TextButton(onClick = { players.add("") }) {
             Icon(Icons.Default.Add, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text("Add player", color = ChalkBlue)
+            Text(stringResource(R.string.add_player), color = ChalkBlue)
         }
     }
 }
@@ -2258,13 +2268,13 @@ fun PlayerInputRow(
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
-                label = { Text("Player name") },
+                label = { Text(stringResource(R.string.player_name)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brass, cursorColor = Brass)
             )
             IconButton(onClick = onRemove) {
-                Icon(Icons.Default.Close, contentDescription = "Remove player", tint = OnSurfaceMuted)
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.remove_player), tint = OnSurfaceMuted)
             }
         }
 
@@ -2416,7 +2426,7 @@ fun BreakStatsSection(matchup: Matchup, colors: List<Color>, scope: String?) {
     val spoken = matchup.breakStatsDescription(stats, scope)
     Spacer(modifier = Modifier.height(16.dp))
     Text(
-        "The break",
+        stringResource(R.string.the_break),
         style = MaterialTheme.typography.labelMedium,
         color = OnSurfaceMuted,
         modifier = Modifier.semantics { heading() }
@@ -2559,7 +2569,7 @@ fun HistoryDialog(
                                 Text(team.displayName(), color = CueCream, fontSize = 14.sp)
                                 if (bestStreaks[i] >= 2) {
                                     Text(
-                                        "Best streak: ${bestStreaks[i]} in a row",
+                                        pluralText(R.plurals.best_streak, bestStreaks[i], bestStreaks[i]),
                                         color = OnSurfaceMuted,
                                         fontSize = 11.sp
                                     )
@@ -2598,7 +2608,7 @@ fun HistoryDialog(
                     if (shown.history.size >= 2) {
                         Spacer(modifier = Modifier.height(18.dp))
                         Text(
-                            if (matchup.isHeadToHead) "Momentum" else "Cumulative wins",
+                            stringResource(if (matchup.isHeadToHead) R.string.momentum else R.string.cumulative_wins),
                             style = MaterialTheme.typography.labelMedium,
                             color = OnSurfaceMuted,
                             modifier = Modifier.semantics { heading() }
@@ -2640,7 +2650,7 @@ fun HistoryDialog(
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        "Recent form",
+                        stringResource(R.string.recent_form),
                         style = MaterialTheme.typography.labelMedium,
                         color = OnSurfaceMuted,
                         modifier = Modifier.semantics { heading() }
@@ -2679,13 +2689,13 @@ fun HistoryDialog(
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        "Full history",
+                        stringResource(R.string.full_history),
                         style = MaterialTheme.typography.labelMedium,
                         color = OnSurfaceMuted,
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        "Tap a game to fix the winner or who broke, or delete it.",
+                        stringResource(R.string.full_history_hint),
                         color = OnSurfaceMuted,
                         fontSize = 11.sp
                     )
@@ -2698,7 +2708,7 @@ fun HistoryDialog(
                                 .fillMaxWidth()
                                 .heightIn(min = 40.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable(onClickLabel = "fix or delete") { editing = result }
+                                .clickable(onClickLabel = stringResource(R.string.fix_or_delete)) { editing = result }
                                 .padding(vertical = 4.dp, horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -2710,8 +2720,8 @@ fun HistoryDialog(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "${formatter.format(Date(result.timestamp))} — ${matchup.teamName(result.winnerTeam)} won" +
-                                    (result.breakerTeam?.let { " · ${matchup.teamName(it)} broke" } ?: ""),
+                                stringResource(R.string.history_line_won, formatter.format(Date(result.timestamp)), matchup.teamName(result.winnerTeam)) +
+                                    (result.breakerTeam?.let { stringResource(R.string.history_line_broke, matchup.teamName(it)) } ?: ""),
                                 fontSize = 13.sp,
                                 color = CueCream,
                                 modifier = Modifier.weight(1f)
@@ -2728,7 +2738,7 @@ fun HistoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close", color = Brass, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close), color = Brass, fontWeight = FontWeight.Bold) }
         }
     )
 
@@ -2778,7 +2788,7 @@ fun EditResultDialog(
         textContentColor = CueCream,
         title = {
             Column {
-                Text("Game $gameNumber of ${matchup.history.size}", fontSize = 18.sp)
+                Text(stringResource(R.string.game_n_of_m, gameNumber, matchup.history.size), fontSize = 18.sp)
                 Text(dateText, color = OnSurfaceMuted, fontSize = 13.sp)
             }
         },
@@ -2789,7 +2799,7 @@ fun EditResultDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    "Who won?",
+                    stringResource(R.string.who_won),
                     style = MaterialTheme.typography.labelMedium,
                     color = OnSurfaceMuted,
                     modifier = Modifier.semantics { heading() }
@@ -2829,7 +2839,7 @@ fun EditResultDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    "Who broke?",
+                    stringResource(R.string.who_broke),
                     style = MaterialTheme.typography.labelMedium,
                     color = OnSurfaceMuted,
                     modifier = Modifier.semantics { heading() }
@@ -2868,7 +2878,7 @@ fun EditResultDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(matchup.teamName(choice), color = CueCream, fontSize = 15.sp)
                             } else {
-                                Text("Not sure", color = OnSurfaceMuted, fontSize = 15.sp)
+                                Text(stringResource(R.string.not_sure), color = OnSurfaceMuted, fontSize = 15.sp)
                             }
                         }
                     }
@@ -2887,25 +2897,25 @@ fun EditResultDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Delete this game", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.delete_this_game), color = MaterialTheme.colorScheme.error)
                     }
                 } else {
                     Text(
-                        "Delete game $gameNumber (${matchup.teamName(result.winnerTeam)} won)? Win counts and streaks will update.",
+                        stringResource(R.string.delete_game_confirm, gameNumber, matchup.teamName(result.winnerTeam)),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 13.sp,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { confirmDelete = false }) { Text("Keep", color = OnSurfaceMuted) }
+                        TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_keep), color = OnSurfaceMuted) }
                         Button(
                             onClick = onDelete,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError
                             )
-                        ) { Text("Delete", fontWeight = FontWeight.Bold) }
+                        ) { Text(stringResource(R.string.action_delete), fontWeight = FontWeight.Bold) }
                     }
                 }
             }
@@ -2917,10 +2927,10 @@ fun EditResultDialog(
                     else onSave(selected, breaker)
                 },
                 enabled = !confirmDelete
-            ) { Text("Save", color = if (confirmDelete) OnSurfaceMuted else Brass, fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.action_save), color = if (confirmDelete) OnSurfaceMuted else Brass, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurfaceMuted) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
         }
     )
 }
@@ -2943,7 +2953,7 @@ fun LeaderboardDialog(
     scopeLabel: String,
     standings: List<PlayerStanding>,
     matchups: List<Matchup>,
-    emptyMessage: String = "No games recorded yet. Record a few results and see who's on top.",
+    emptyMessage: String = stringResource(R.string.leaderboard_empty),
     period: Period? = null,
     onPeriodChange: ((Period) -> Unit)? = null,
     shareText: String? = null,
@@ -2963,7 +2973,7 @@ fun LeaderboardDialog(
         textContentColor = CueCream,
         title = {
             Column {
-                Text("Player leaderboard", fontSize = 18.sp)
+                Text(stringResource(R.string.player_leaderboard), fontSize = 18.sp)
                 Text(scopeLabel, color = OnSurfaceMuted, fontSize = 13.sp)
             }
         },
@@ -2983,7 +2993,7 @@ fun LeaderboardDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            "Tap a player for head-to-head records",
+                            stringResource(R.string.leaderboard_tap_hint),
                             color = OnSurfaceMuted,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(bottom = 4.dp)
@@ -2996,18 +3006,20 @@ fun LeaderboardDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close", color = Brass, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close), color = Brass, fontWeight = FontWeight.Bold) }
         },
         // Share the standings as text, e.g. to the group chat after a night's play.
         dismissButton = if (shareText != null && anyGames) {
             {
+                val shareTitle = stringResource(R.string.share_standings_title)
+                val shareDescription = stringResource(R.string.share_standings_description)
                 TextButton(
-                    onClick = { context.openShareSheet(shareText, "Share standings") },
-                    modifier = Modifier.semantics { contentDescription = "Share these standings" }
+                    onClick = { context.openShareSheet(shareText, shareTitle) },
+                    modifier = Modifier.semantics { contentDescription = shareDescription }
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share", color = ChalkBlue)
+                    Text(stringResource(R.string.action_share), color = ChalkBlue)
                 }
             }
         } else null
@@ -3073,6 +3085,7 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit) {
 @Composable
 fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
     val spoken = standing.spokenSummary(rank)
+    val selectLabel = stringResource(R.string.show_head_to_head)
     val medal = medalColor(rank)
     Row(
         modifier = Modifier
@@ -3083,7 +3096,7 @@ fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
             .clearAndSetSemantics {
                 contentDescription = spoken
                 role = Role.Button
-                onClick(label = "show head-to-head") { onSelect(); true }
+                onClick(label = selectLabel) { onSelect(); true }
             }
             .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -3164,6 +3177,7 @@ fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
 @Composable
 fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
     val spoken = session.spokenSummary(zone)
+    val openLabel = stringResource(R.string.open_session_leaderboard)
     val topWins = session.standings.maxOfOrNull { it.wins } ?: 0
     Card(
         modifier = Modifier
@@ -3173,7 +3187,7 @@ fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
             .clearAndSetSemantics {
                 contentDescription = spoken
                 role = Role.Button
-                onClick(label = "open this session's leaderboard") { onOpen(); true }
+                onClick(label = openLabel) { onOpen(); true }
             },
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = FeltGreenDark),
@@ -3190,12 +3204,12 @@ fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
                     letterSpacing = 1.2.sp
                 )
                 Text(
-                    "  ·  " + if (session.games == 1) "1 game" else "${session.games} games",
+                    "  ·  " + pluralText(R.plurals.games_count, session.games, session.games),
                     color = OnSurfaceMuted,
                     fontSize = 12.sp,
                     modifier = Modifier.weight(1f)
                 )
-                Text("Standings", color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.standings), color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
@@ -3376,7 +3390,7 @@ fun PlayerProfileDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 if (profile.games == 0) {
-                    Text("No games recorded yet.", color = OnSurfaceMuted)
+                    Text(stringResource(R.string.no_games_yet), color = OnSurfaceMuted)
                 } else {
                     profile.runLabel()?.let { run ->
                         Text(
@@ -3387,7 +3401,7 @@ fun PlayerProfileDialog(
                         )
                     }
 
-                    DialogSectionHeading("Recent form")
+                    DialogSectionHeading(stringResource(R.string.recent_form))
                     val formText = profile.recentFormDescription()
                     Row(
                         modifier = Modifier
@@ -3407,7 +3421,7 @@ fun PlayerProfileDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    if (won) "W" else "L",
+                                    stringResource(if (won) R.string.form_win_letter else R.string.form_loss_letter),
                                     color = if (won) Cream else LossRed,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -3418,7 +3432,7 @@ fun PlayerProfileDialog(
 
                     val highlights = withMvpHighlight(profile.highlights(), mvp)
                     if (highlights.isNotEmpty()) {
-                        DialogSectionHeading("Highlights")
+                        DialogSectionHeading(stringResource(R.string.highlights))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             highlights.chunked(2).forEach { pair ->
                                 Row(
@@ -3433,10 +3447,10 @@ fun PlayerProfileDialog(
                     }
 
                     if (rivals.isNotEmpty()) {
-                        DialogSectionHeading("Head-to-head")
+                        DialogSectionHeading(stringResource(R.string.head_to_head))
                         if (onOpenRival != null) {
                             Text(
-                                "Tap an opponent for your rivalry",
+                                stringResource(R.string.rivalry_tap_hint),
                                 color = OnSurfaceMuted,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(bottom = 2.dp)
@@ -3444,23 +3458,23 @@ fun PlayerProfileDialog(
                         }
                         rivals.forEach { r ->
                             RecordRow(
-                                name = "vs ${r.opponent}",
+                                name = stringResource(R.string.versus_name, r.opponent),
                                 record = r.recordLabel(),
                                 wins = r.wins,
                                 losses = r.losses,
                                 others = r.othersWon,
                                 spoken = r.spokenSummary(),
                                 onClick = onOpenRival?.let { open -> { open(r.opponent) } },
-                                clickLabel = "open the rivalry with ${r.opponent}"
+                                clickLabel = stringResource(R.string.open_rivalry_with, r.opponent)
                             )
                         }
                     }
 
                     if (partners.isNotEmpty()) {
-                        DialogSectionHeading("Partners")
+                        DialogSectionHeading(stringResource(R.string.partners))
                         partners.forEach { p ->
                             RecordRow(
-                                name = "with ${p.partner}",
+                                name = stringResource(R.string.with_name, p.partner),
                                 record = p.recordLabel(),
                                 wins = p.wins,
                                 losses = p.losses,
@@ -3473,7 +3487,7 @@ fun PlayerProfileDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Back", color = Brass, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_back), color = Brass, fontWeight = FontWeight.Bold) }
         }
     )
 }

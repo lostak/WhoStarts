@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +40,7 @@ fun ThemeDialog(current: ThemeMode, onPick: (ThemeMode) -> Unit, onDismiss: () -
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
-        title = { Text("Theme", modifier = Modifier.semantics { heading() }) },
+        title = { Text(stringResource(R.string.theme), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(modifier = Modifier.selectableGroup()) {
                 ThemeMode.entries.forEach { mode ->
@@ -73,7 +74,7 @@ fun ThemeDialog(current: ThemeMode, onPick: (ThemeMode) -> Unit, onDismiss: () -
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done", color = Brass, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done), color = Brass, fontWeight = FontWeight.Bold) }
         }
     )
 }
