@@ -337,6 +337,19 @@ fun Matchup.racesWon(states: List<RaceState>): List<Int> =
 fun Matchup.racePlayedSince(race: Race, start: Long): Boolean =
     history.none { it.timestamp >= race.startedAt && it.timestamp < start }
 
+/** This matchup's game times, oldest first. */
+internal fun Matchup.sortedTimes(): LongArray = LongArray(history.size) { history[it].timestamp }.also { it.sort() }
+
+/**
+ * The races [racePlayedSince] keeps for [start], with one sort of the history rather
+ * than a pass over it per race (a long-running table has hundreds of races).
+ */
+internal fun Matchup.racesPlayedSince(start: Long): List<Race> {
+    if (races.isEmpty()) return races
+    val times = sortedTimes()
+    return races.filter { !anyBetween(times, it.startedAt, start) }
+}
+
 /** The races in History's period: those played wholly at or after [start] (all of them when null). */
 fun Matchup.racesSince(start: Long?): List<RaceState> =
     raceStates().filter { it.games > 0 && (start == null || racePlayedSince(it.race, start)) }

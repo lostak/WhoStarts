@@ -73,23 +73,10 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
     ) {
         Column(modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.recap_heading, title.uppercase()),
-                    color = Brass,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    "  ·  " + session.gamesAndLength(),
-                    color = OnSurfaceMuted,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                CardHeading(
+                    stringResource(R.string.recap_heading, title),
+                    session.gamesAndLength(),
+                    modifier = Modifier.weight(1f).semantics { heading() }
                 )
                 IconButton(onClick = onClose) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close_recap), tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))

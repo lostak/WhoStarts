@@ -77,6 +77,8 @@ class PeriodsTest {
     @Test fun scopeLabelNamesThePeriodAndItsGames() {
         assertEquals("Across all 3 matchups", periodScopeLabel(all, Period.ALL_TIME, now, utc, Locale.UK))
         assertEquals("Across 1 matchup", periodScopeLabel(listOf(annBo), Period.ALL_TIME, now, utc, Locale.UK))
+        // A first run: the leaderboard from the menu before any matchup exists.
+        assertEquals("No matchups yet", periodScopeLabel(emptyList(), Period.ALL_TIME, now, utc, Locale.UK))
         assertEquals("December 2026 · 2 games", periodScopeLabel(all, Period.THIS_MONTH, now, utc, Locale.UK))
         assertEquals("2026 · 3 games", periodScopeLabel(all, Period.THIS_YEAR, now, utc, Locale.UK))
         val january = at(2027, 1, 2)

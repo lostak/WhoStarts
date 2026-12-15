@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.pooltracker
 
 import androidx.compose.ui.res.stringResource
@@ -5,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,17 +68,20 @@ fun RivalryDialog(
     val (badgeA, badgeB) = rivalry.badges()
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
+            DialogTitleColumn {
                 Text(
                     stringResource(R.string.rivalry_title, rivalry.a, rivalry.b),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(rivalry.subtitle(zone), color = OnSurfaceMuted, fontSize = 13.sp)
             }
@@ -108,11 +114,11 @@ fun RivalryDialog(
                 RivalrySectionHeading(rivalry.recent().size.coerceAtLeast(1).let { pluralText(R.plurals.rivalry_last_games, it, it) })
                 val recentText = rivalry.recentSpoken()
                 // The lettered circles grow with a large font size so the letters aren't cut off.
-                val badgeSize = (28f * LocalDensity.current.fontScale.coerceIn(1f, 1.7f)).dp
-                Row(
+                val circleSize = badgeSize(28)
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .clearAndSetSemantics { contentDescription = recentText },
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -129,7 +135,7 @@ fun RivalryDialog(
                         }
                         Box(
                             modifier = Modifier
-                                .size(badgeSize)
+                                .size(circleSize)
                                 .clip(CircleShape)
                                 .background(fill)
                                 .border(1.5.dp, if (m == Meeting.OTHER) OnSurfaceMuted else fill, CircleShape),
@@ -308,6 +314,12 @@ private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: Pair
     }
 }
 
+/**
+ * From this font size up (Settings > Display > Font size), a row with a label and a
+ * value side by side puts the value underneath, so neither is squeezed or cut off.
+ */
+const val STACK_FONT_SCALE = 1.5f
+
 /** How many tournament matches between the two the rivalry lists, newest first. */
 private const val RIVALRY_TOURNAMENT_ROWS = 5
 
@@ -331,6 +343,7 @@ private fun TournamentMeetings(rivalry: PairRivalry, meetings: List<TournamentMe
                 .clearAndSetSemantics { contentDescription = recordSpoken }
         )
     }
+    val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE
     meetings.take(RIVALRY_TOURNAMENT_ROWS).forEach { m ->
         val label = stringResource(R.string.tournament_match_tag, m.state.tournament.name, matchTitle(m.state, m.match))
         val winner = rivalry.nameOf(m.winner)
@@ -351,28 +364,42 @@ private fun TournamentMeetings(rivalry: PairRivalry, meetings: List<TournamentMe
             }
             else -> stringResource(R.string.rivalry_tournament_won_plain_spoken, label, winner)
         } + if (m.isFinal) stringResource(R.string.rivalry_tournament_title_spoken, winner) else ""
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 5.dp)
-                .clearAndSetSemantics { contentDescription = spoken },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                label,
-                color = CueCream,
-                fontSize = 14.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
-            )
-            Text(
-                result,
-                color = if (m.winner == Meeting.A) Brass else RivalBlue,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.End
-            )
+        val resultColor = if (m.winner == Meeting.A) Brass else RivalBlue
+        if (stacked) {
+            // Large text: the result goes under the match rather than squeezing its name to a sliver.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp)
+                    .clearAndSetSemantics { contentDescription = spoken }
+            ) {
+                Text(label, color = CueCream, fontSize = 14.sp)
+                Text(result, color = resultColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp)
+                    .clearAndSetSemantics { contentDescription = spoken },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    label,
+                    color = CueCream,
+                    fontSize = 14.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                Text(
+                    result,
+                    color = resultColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.End
+                )
+            }
         }
     }
     val more = meetings.size - RIVALRY_TOURNAMENT_ROWS

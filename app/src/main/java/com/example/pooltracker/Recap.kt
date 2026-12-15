@@ -43,12 +43,12 @@ data class NightRecap(
 
 /** Games from [start] to [end] (inclusive) only, with the races played within them. */
 internal fun List<Matchup>.playedBetween(start: Long, end: Long): List<Matchup> =
-    map { m ->
-        m.copy(
-            history = m.history.filter { it.timestamp in start..end }.toMutableList(),
-            races = m.races.filter { it.startedAt <= end && m.racePlayedSince(it, start) }
-        )
-    }.filter { it.history.isNotEmpty() }
+    mapNotNull { m ->
+        val history = m.history.filter { it.timestamp in start..end }.toMutableList()
+        if (history.isEmpty()) return@mapNotNull null
+        val played = m.racesPlayedSince(start)
+        m.copy(history = history, races = played.filter { it.startedAt <= end })
+    }
 
 private fun sessionBetween(matchups: List<Matchup>, start: Long, end: Long): Session {
     val played = matchups.playedBetween(start, end)
@@ -61,37 +61,119 @@ private fun sessionBetween(matchups: List<Matchup>, start: Long, end: Long): Ses
     )
 }
 
+/** Every game's time across [matchups], oldest first (a primitive array, so big histories sort fast). */
+internal fun sortedGameTimes(matchups: List<Matchup>): LongArray {
+    val times = LongArray(matchups.sumOf { it.history.size })
+    var i = 0
+    for (m in matchups) for (g in m.history) times[i++] = g.timestamp
+    times.sort()
+    return times
+}
+
+/** The first game of the latest run of [times] (sorted) with no break longer than [gapMs]. */
+private fun latestRunStart(times: LongArray, gapMs: Long): Long {
+    var start = times.last()
+    for (i in times.size - 2 downTo 0) {
+        if (start - times[i] > gapMs) break
+        start = times[i]
+    }
+    return start
+}
+
 /**
  * Every session in [matchups], oldest first: runs of games with no break longer
  * than [gapMs] between them, across every matchup.
+ *
+ * Each matchup's games are sorted into their sessions in one pass, so a history
+ * of thousands of games over hundreds of nights takes milliseconds (the player
+ * card's "MVP of the night" and the Year in review go through every night).
  */
 fun allSessions(matchups: List<Matchup>, gapMs: Long = SESSION_GAP_MS): List<Session> {
-    val times = matchups.flatMap { m -> m.history.map { it.timestamp } }.sorted()
+    val times = sortedGameTimes(matchups)
     if (times.isEmpty()) return emptyList()
-    val out = mutableListOf<Session>()
+    val starts = ArrayList<Long>()
+    val ends = ArrayList<Long>()
     var start = times[0]
     var end = times[0]
-    for (t in times.drop(1)) {
+    for (i in 1 until times.size) {
+        val t = times[i]
         if (t - end > gapMs) {
-            out += sessionBetween(matchups, start, end)
+            starts += start
+            ends += end
             start = t
         }
         end = t
     }
-    out += sessionBetween(matchups, start, end)
-    return out
+    starts += start
+    ends += end
+
+    val perSession = Array(starts.size) { mutableListOf<Matchup>() }
+    for (m in matchups) {
+        if (m.history.isEmpty()) continue
+        // This matchup's games by session, in the order the history has them.
+        val bySession = sortedMapOf<Int, MutableList<GameResult>>()
+        for (g in m.history) {
+            val idx = sessionIndex(starts, g.timestamp)
+            bySession.getOrPut(idx) { mutableListOf() } += g
+        }
+        val ownTimes = m.sortedTimes()
+        for ((idx, games) in bySession) {
+            val s = starts[idx]
+            val e = ends[idx]
+            perSession[idx] += m.copy(
+                history = games,
+                // As in [playedBetween]: races begun by the session's end with none of their games before it.
+                races = m.races.filter { it.startedAt <= e && (it.startedAt >= s || !anyBetween(ownTimes, it.startedAt, s)) }
+            )
+        }
+    }
+    return starts.indices.map { i ->
+        val played = perSession[i]
+        Session(
+            start = starts[i],
+            end = ends[i],
+            games = played.sumOf { it.history.size },
+            matchups = played,
+            standings = playerStandings(played).filter { it.games > 0 }
+        )
+    }
+}
+
+/** The index of the last session in [starts] (sorted) that began at or before [t]. */
+private fun sessionIndex(starts: List<Long>, t: Long): Int {
+    var lo = 0
+    var hi = starts.size - 1
+    while (lo < hi) {
+        val mid = (lo + hi + 1) / 2
+        if (starts[mid] <= t) lo = mid else hi = mid - 1
+    }
+    return lo
+}
+
+/** Whether sorted [times] has any at or after [from] and before [until]. */
+internal fun anyBetween(times: LongArray, from: Long, until: Long): Boolean {
+    if (from >= until) return false
+    var lo = 0
+    var hi = times.size
+    while (lo < hi) {
+        val mid = (lo + hi) / 2
+        if (times[mid] < from) lo = mid + 1 else hi = mid
+    }
+    return lo < times.size && times[lo] < until
 }
 
 /** The most recent session in [matchups], however long ago; null before the first game. */
 fun latestSession(matchups: List<Matchup>, gapMs: Long = SESSION_GAP_MS): Session? {
-    val times = matchups.flatMap { m -> m.history.map { it.timestamp } }.sortedDescending()
-    val end = times.firstOrNull() ?: return null
-    var start = end
-    for (t in times.drop(1)) {
-        if (start - t > gapMs) break
-        start = t
-    }
-    return sessionBetween(matchups, start, end)
+    val times = sortedGameTimes(matchups)
+    if (times.isEmpty()) return null
+    return sessionBetween(matchups, latestRunStart(times, gapMs), times.last())
+}
+
+/** When the latest session in [matchups] began and ended, without building it; null before the first game. */
+internal fun latestSessionBounds(matchups: List<Matchup>, gapMs: Long = SESSION_GAP_MS): LongRange? {
+    val times = sortedGameTimes(matchups)
+    if (times.isEmpty()) return null
+    return latestRunStart(times, gapMs)..times.last()
 }
 
 /**
@@ -151,10 +233,13 @@ fun Session.recap(): NightRecap {
  * start of the session the user closed the recap of). Null otherwise.
  */
 fun nightRecap(matchups: List<Matchup>, now: Long, dismissedStart: Long? = null): NightRecap? {
-    val latest = latestSession(matchups) ?: return null
-    val age = now - latest.end
-    if (age <= SESSION_STALE_MS || age > RECAP_WINDOW_MS) return null
-    if (latest.games < RECAP_MIN_GAMES || latest.start == dismissedStart) return null
+    // Whether there's a recap to show is known from the times alone, so the
+    // home screen only builds the night when it has one.
+    val bounds = latestSessionBounds(matchups) ?: return null
+    val age = now - bounds.last
+    if (age <= SESSION_STALE_MS || age > RECAP_WINDOW_MS || bounds.first == dismissedStart) return null
+    val latest = sessionBetween(matchups, bounds.first, bounds.last)
+    if (latest.games < RECAP_MIN_GAMES) return null
     return latest.recap()
 }
 

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.pooltracker
 
 import androidx.compose.ui.res.stringResource
@@ -49,6 +51,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
@@ -99,7 +102,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -109,6 +115,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -205,9 +213,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         }
     }
     val zone = remember { ZoneId.systemDefault() }
-    val session = currentSession(viewModel.matchups, maxOf(clock, System.currentTimeMillis()))
+    // Worked out again only when a game is saved or the minute ticks over, not every
+    // time a dialog opens: with years of games these go through every one of them.
+    val allMatchups = viewModel.matchups.toList()
+    val session = remember(allMatchups, clock) { currentSession(allMatchups, maxOf(clock, System.currentTimeMillis())) }
     // Once the Tonight card has gone, the night's recap (MVP, best run) until it's closed.
-    val recap = nightRecap(viewModel.matchups, maxOf(clock, System.currentTimeMillis()), viewModel.dismissedRecap)
+    val dismissedRecap = viewModel.dismissedRecap
+    val recap = remember(allMatchups, clock, dismissedRecap) {
+        nightRecap(allMatchups, maxOf(clock, System.currentTimeMillis()), dismissedRecap)
+    }
     // Whether the leaderboard was opened from the recap card (that night only).
     var leaderboardForRecap by rememberSaveable { mutableStateOf(false) }
 
@@ -819,7 +833,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         val sessionScope = session?.takeIf { leaderboardForSession }
         val recapScope = recap?.takeIf { leaderboardForRecap }
         // Ratings always come from every game ever played; each scope shows how they moved in it.
-        val ratingTracks = playerRatings(viewModel.matchups.toList())
+        val ratingTracks = remember(allMatchups) { playerRatings(allMatchups) }
         if (recapScope != null) {
             LeaderboardDialog(
                 scopeLabel = "${recapScope.session.recapTitle(now, zone)} · ${recapScope.session.gamesAndLength()}",
@@ -1003,6 +1017,60 @@ suspend fun View.playResultHaptic(feel: ResultFeel) {
         performHapticFeedback(if (i == 0) click else HapticFeedbackConstants.LONG_PRESS)
     }
 }
+
+/**
+ * A card's small header, "TONIGHT · 22 games": the title in brass capitals and the
+ * detail after it, as one piece of text so it wraps as a whole at a large font
+ * size instead of squeezing the detail into a sliver beside the title.
+ */
+@Composable
+fun CardHeading(title: String, detail: String, modifier: Modifier = Modifier) {
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = Brass, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)) { append(title.uppercase()) }
+            // A number stays on the same line as its unit ("22 games", "3 hr").
+            withStyle(SpanStyle(color = OnSurfaceMuted)) { append("  ·  " + detail.replace(Regex("""(\d) """), "$1\u00A0")) }
+        },
+        fontSize = 12.sp,
+        lineHeight = 1.4.em,
+        modifier = modifier
+    )
+}
+
+/**
+ * An AlertDialog title with a line or two under it. The title slot's own text style
+ * has a 32sp line height (made for one 24sp headline), which left wide gaps between
+ * wrapped lines of the smaller title and subtitle text here, worst at a large font size.
+ */
+@Composable
+fun DialogTitleColumn(content: @Composable ColumnScope.() -> Unit) {
+    ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+        Column(content = content)
+    }
+}
+
+/**
+ * Dialogs full of names and numbers (History, the leaderboard, a player card, a
+ * rivalry, the year in review, the matchup and tournament forms) use the phone's
+ * width, less a 16dp margin, rather than Android's narrow default (about two
+ * thirds of it), so rows, chips and long names fit, above all at a large font
+ * size. A tablet, or a phone on its side, keeps the usual centred dialog.
+ */
+@Composable
+fun wideDialogProperties(): DialogProperties =
+    DialogProperties(usePlatformDefaultWidth = LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP)
+
+@Composable
+fun Modifier.wideDialog(): Modifier =
+    if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
+    else this.fillMaxWidth().padding(horizontal = 16.dp)
+
+/** Screens this wide (dp) or more keep Android's own dialog width. */
+const val WIDE_DIALOG_MAX_SCREEN_DP = 600
+
+/** A round badge's size ([badgeSizeDp]) at the phone's current font size. */
+@Composable
+fun badgeSize(baseDp: Int): Dp = badgeSizeDp(baseDp.toFloat(), LocalDensity.current.fontScale).dp
 
 /** A small stylized eight-ball mark used as the in-app logo. */
 @Composable
@@ -1279,17 +1347,29 @@ fun MatchupRow(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    // At a large font size the last winner gets the card's full width,
+                    // with Race and History under it, rather than a narrow column of broken words.
+                    val stackFooter = LocalDensity.current.fontScale >= STACK_FONT_SCALE
+                    if (stackFooter) {
                         Text(
                             text = matchup.lastWinnerLabel(),
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceMuted,
-                            modifier = Modifier.weight(1f)
+                            color = OnSurfaceMuted
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (stackFooter) Arrangement.End else Arrangement.SpaceBetween
+                    ) {
+                        if (!stackFooter) {
+                            Text(
+                                text = matchup.lastWinnerLabel(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceMuted,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         if (!racing) {
                             val startRaceDescription = stringResource(R.string.start_a_race)
                             TextButton(
@@ -1396,14 +1476,15 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
     val rule = matchup.effectiveBreakRule
     var menuOpen by remember { mutableStateOf(false) }
 
-    Row(
+    // The pill and the house rule share a line when they fit; otherwise the rule
+    // wraps under the pill, so a long name or a large font never cuts the pill short.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             modifier = Modifier
-                .weight(1f, fill = false)
+                .align(Alignment.CenterVertically)
                 .clip(RoundedCornerShape(50))
                 .background(accent.copy(alpha = if (breaker != null) 0.2f else 0.08f))
                 .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(50))
@@ -1425,14 +1506,13 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
                 color = if (breaker != null) CueCream else OnSurfaceMuted,
                 fontSize = 14.sp,
                 fontWeight = if (breaker != null) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
         val houseRuleDescription = stringResource(R.string.house_rule_description, rule.label.lowercase())
         val changeRuleLabel = stringResource(R.string.change_who_breaks)
-        Box {
+        Box(modifier = Modifier.align(Alignment.CenterVertically).padding(start = 8.dp)) {
             Row(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -2171,10 +2251,10 @@ fun TiebreakerShell(
 fun ColorPickerRow(selected: Color, onSelect: (Color) -> Unit) {
     val names = stringArrayResource(R.array.team_color_names)
     // One radio group: TalkBack reads "Brass, radio button, selected, 2 of 10".
-    Row(
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -2352,6 +2432,8 @@ fun AddMatchupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -2417,6 +2499,8 @@ fun MatchupSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -2579,10 +2663,10 @@ fun PlayerInputRow(
         }
 
         if (suggestions.isNotEmpty()) {
-            Row(
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(top = 4.dp, start = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -2695,12 +2779,17 @@ fun MomentumLineChart(
             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
+        // A dot per game in the winner's colour while they have room; with hundreds of
+        // games they'd melt into a blob, so then only the latest game gets one.
+        val showAll = chartShowsEveryDot(points.size, w, 12.dp.toPx())
         points.forEachIndexed { i, p ->
-            drawCircle(
-                color = if (history[i].winnerTeam == 1) colorA else colorB,
-                radius = 4.5.dp.toPx(),
-                center = p
-            )
+            if (showAll || i == points.lastIndex) {
+                drawCircle(
+                    color = if (history[i].winnerTeam == 1) colorA else colorB,
+                    radius = 4.5.dp.toPx(),
+                    center = p
+                )
+            }
         }
     }
 }
@@ -2803,6 +2892,8 @@ fun HistoryDialog(
     // The game being fixed, by when it was played, so the dialog survives turning the phone.
     var editingAt by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = editingAt?.let { at -> matchup.history.firstOrNull { it.timestamp == at } }
+    // How many games Full history lists; more come a page at a time. Back to one page when the period changes.
+    var fullHistoryShown by rememberSaveable(period) { mutableStateOf(FULL_HISTORY_PAGE) }
     val colors = matchup.teamColors()
     // Everything below is built from the games in the chosen period.
     val shown = matchup.inPeriod(period, now, zone)
@@ -2813,12 +2904,14 @@ fun HistoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
-                Text(matchup.teams.joinToString(" vs ") { it.displayName() }, fontSize = 17.sp)
+            DialogTitleColumn {
+                Text(matchup.teams.joinToString(" vs ") { it.displayName() }, fontSize = 17.sp, modifier = Modifier.semantics { heading() })
                 if (matchup.history.isNotEmpty()) {
                     // Announced when a chip changes the period: "December 2026 · 5 of 40 games".
                     Text(
@@ -2953,10 +3046,10 @@ fun HistoryDialog(
                     // TalkBack reads the whole strip as one sentence instead of a run of bare letters.
                     val formText = shown.recentFormDescription(12, scope)
                     val badges = matchup.formBadges()
-                    Row(
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                             .clearAndSetSemantics { contentDescription = formText },
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -2965,7 +3058,7 @@ fun HistoryDialog(
                             val initial = badges.getOrElse(result.winnerTeam - 1) { "?" }
                             Box(
                                 modifier = Modifier
-                                    .size(26.dp)
+                                    .size(badgeSize(26))
                                     .clip(CircleShape)
                                     .background(c),
                                 contentAlignment = Alignment.Center
@@ -2994,7 +3087,8 @@ fun HistoryDialog(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
 
-                    shown.history.reversed().forEach { result ->
+                    val (listed, older) = shown.fullHistoryPage(fullHistoryShown)
+                    listed.forEach { result ->
                         val c = colors.getOrElse(result.winnerTeam - 1) { BrassGold }
                         Row(
                             modifier = Modifier
@@ -3024,6 +3118,21 @@ fun HistoryDialog(
                                 contentDescription = null,
                                 tint = OnSurfaceMuted.copy(alpha = 0.6f),
                                 modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    if (older > 0) {
+                        val more = minOf(older, FULL_HISTORY_PAGE)
+                        TextButton(
+                            onClick = { fullHistoryShown += FULL_HISTORY_PAGE },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                pluralText(R.plurals.full_history_show_more, older, more, older),
+                                color = ChalkBlue,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -3080,8 +3189,8 @@ fun EditResultDialog(
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
-                Text(stringResource(R.string.game_n_of_m, gameNumber, matchup.history.size), fontSize = 18.sp)
+            DialogTitleColumn {
+                Text(stringResource(R.string.game_n_of_m, gameNumber, matchup.history.size), fontSize = 18.sp, modifier = Modifier.semantics { heading() })
                 Text(dateText, color = OnSurfaceMuted, fontSize = 13.sp)
             }
         },
@@ -3272,17 +3381,25 @@ fun LeaderboardDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
-                Text(stringResource(R.string.player_leaderboard), fontSize = 18.sp)
+            DialogTitleColumn {
+                Text(stringResource(R.string.player_leaderboard), fontSize = 18.sp, modifier = Modifier.semantics { heading() })
                 Text(scopeLabel, color = OnSurfaceMuted, fontSize = 13.sp)
             }
         },
         text = {
-            Column {
+            // The chips scroll with the table (as in History), so at a large font size
+            // the players get the room rather than the controls above them.
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 540.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 if (period != null && onPeriodChange != null) {
                     PeriodChips(selected = period, onSelect = onPeriodChange)
                     Spacer(modifier = Modifier.height(10.dp))
@@ -3294,12 +3411,7 @@ fun LeaderboardDialog(
                 if (!anyGames) {
                     Text(emptyMessage, color = OnSurfaceMuted)
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 460.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (onOpenYearReview != null) {
                             // This year's leaderboard leads into the year in review.
                             TextButton(
@@ -3352,11 +3464,15 @@ fun LeaderboardDialog(
         } else null
     )
 
-    profileOf?.let { name -> playerProfile(matchups, name) }?.let { profile ->
+    // Built once per player (and again when a game is saved), not on every redraw:
+    // "MVP of the night" goes through every night ever played.
+    val profile = remember(matchups, profileOf) { profileOf?.let { name -> playerProfile(matchups, name) } }
+    val mvp = remember(matchups, profile?.name) { profile?.let { mvpHighlight(matchups, it.name, System.currentTimeMillis()) } }
+    profile?.let { profile ->
         PlayerProfileDialog(
             profile = profile,
             scopeLabel = scopeLabel,
-            mvp = mvpHighlight(matchups, profile.name, System.currentTimeMillis()),
+            mvp = mvp,
             rating = ratings?.highlight(profile.name),
             tournaments = tournaments.tally(profile.name),
             onOpenRival = { opponent -> rivalOf = opponent },
@@ -3396,8 +3512,11 @@ fun LeaderboardDialog(
     // A rivalry opens on top of the player card; Back returns to the card.
     val rivalPlayer = profileOf
     val rivalOpponent = rivalOf
+    val rivalry = remember(matchups, rivalPlayer, rivalOpponent) {
+        if (rivalPlayer != null && rivalOpponent != null) pairRivalry(matchups, rivalPlayer, rivalOpponent) else null
+    }
     if (rivalPlayer != null && rivalOpponent != null) {
-        pairRivalry(matchups, rivalPlayer, rivalOpponent)?.let { rivalry ->
+        rivalry?.let { rivalry ->
             RivalryDialog(
                 rivalry = rivalry,
                 zone = remember { ZoneId.systemDefault() },
@@ -3416,10 +3535,10 @@ fun LeaderboardDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PeriodChips(selected: Period, onSelect: (Period) -> Unit) {
-    Row(
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -3453,15 +3572,14 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LeaderboardSortChips(byRating: Boolean, onSelect: (Boolean) -> Unit) {
-    Row(
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(stringResource(R.string.sort_by), color = OnSurfaceMuted, fontSize = 12.sp)
+        Text(stringResource(R.string.sort_by), color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
         listOf(false to R.string.sort_most_wins, true to R.string.sort_rating).forEach { (rating, label) ->
             val isSelected = rating == byRating
             FilterChip(
@@ -3529,7 +3647,7 @@ fun LeaderboardRow(
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(badgeSize(30))
                 .clip(CircleShape)
                 .background(medal ?: FeltGreen),
             contentAlignment = Alignment.Center
@@ -3629,18 +3747,10 @@ fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    session.title(zone).uppercase(),
-                    color = Brass,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
-                )
-                Text(
-                    "  ·  " + pluralText(R.plurals.games_count, session.games, session.games),
-                    color = OnSurfaceMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.weight(1f)
+                CardHeading(
+                    session.title(zone),
+                    pluralText(R.plurals.games_count, session.games, session.games),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
                 Text(stringResource(R.string.standings), color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Icon(
@@ -3808,17 +3918,19 @@ fun PlayerProfileDialog(
     val partners = profile.partners.filter { it.games > 0 }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
+            DialogTitleColumn {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         profile.name,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f, fill = false).semantics { heading() }
                     )
                     // Rename (or merge) this player in every matchup.
                     if (onRename != null) {
@@ -3862,10 +3974,10 @@ fun PlayerProfileDialog(
 
                     DialogSectionHeading(stringResource(R.string.recent_form))
                     val formText = profile.recentFormDescription()
-                    Row(
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                             .clearAndSetSemantics { contentDescription = formText },
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -3873,7 +3985,7 @@ fun PlayerProfileDialog(
                             // Letters as well as colour, so W and L don't rely on colour alone.
                             Box(
                                 modifier = Modifier
-                                    .size(26.dp)
+                                    .size(badgeSize(26))
                                     .clip(CircleShape)
                                     .background(if (won) WinGreen else Color.Transparent)
                                     .border(1.5.dp, if (won) WinGreen else LossRed, CircleShape),
@@ -3893,13 +4005,15 @@ fun PlayerProfileDialog(
                     if (highlights.isNotEmpty()) {
                         DialogSectionHeading(stringResource(R.string.highlights))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            highlights.chunked(2).forEach { pair ->
+                            // Two tiles a row, or one at a large font size so the words in them don't break.
+                            val perRow = if (LocalDensity.current.fontScale >= STACK_FONT_SCALE) 1 else 2
+                            highlights.chunked(perRow).forEach { pair ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     pair.forEach { h -> HighlightTile(h, Modifier.weight(1f)) }
-                                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                    if (pair.size < perRow) Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }

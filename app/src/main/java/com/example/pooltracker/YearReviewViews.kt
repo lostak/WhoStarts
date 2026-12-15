@@ -1,8 +1,11 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.pooltracker
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -76,11 +80,13 @@ fun YearReviewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            Column {
+            DialogTitleColumn {
                 Text(
                     review?.title() ?: stringResource(R.string.year_in_review),
                     fontSize = 20.sp,
@@ -166,23 +172,30 @@ private fun YearReviewBody(review: YearReview, zone: ZoneId) {
     val facts = remember(review) { review.facts(zone) }
     if (facts.isNotEmpty()) {
         Spacer(modifier = Modifier.height(8.dp))
+        // Label beside value, or above it at a large font size, where a narrow label column broke every line.
+        val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE
         facts.forEach { fact ->
             val label = factLabel(fact.kind)
             val spoken = stringResource(R.string.year_fact_spoken, label, fact.spoken)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp)
-                    .clearAndSetSemantics { contentDescription = spoken },
-                verticalAlignment = Alignment.Top
-            ) {
-                Text(
-                    label,
-                    color = OnSurfaceMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.widthIn(min = 96.dp, max = 112.dp).padding(end = 8.dp, top = 1.dp)
-                )
-                Text(fact.value, color = CueCream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            val rowModifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 5.dp)
+                .clearAndSetSemantics { contentDescription = spoken }
+            if (stacked) {
+                Column(modifier = rowModifier) {
+                    Text(label, color = OnSurfaceMuted, fontSize = 12.sp)
+                    Text(fact.value, color = CueCream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Row(modifier = rowModifier, verticalAlignment = Alignment.Top) {
+                    Text(
+                        label,
+                        color = OnSurfaceMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.widthIn(min = 96.dp, max = 112.dp).padding(end = 8.dp, top = 1.dp)
+                    )
+                    Text(fact.value, color = CueCream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                }
             }
         }
     }
@@ -236,7 +249,7 @@ private fun YearReviewBody(review: YearReview, zone: ZoneId) {
                 val medal = medalColor(rank)
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(badgeSize(26))
                         .clip(CircleShape)
                         .background(medal ?: FeltGreen),
                     contentAlignment = Alignment.Center
@@ -270,10 +283,10 @@ private fun factLabel(kind: YearFactKind): String = when (kind) {
 /** One chip per year with games, newest first, styled like the leaderboard's period chips. */
 @Composable
 private fun YearChips(years: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
