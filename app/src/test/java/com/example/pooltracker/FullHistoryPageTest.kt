@@ -49,3 +49,16 @@ class BadgeSizeTest {
         assertEquals(51f, badgeSizeDp(30f, 2f), 0.01f) // capped at 1.7x at 200%
     }
 }
+
+/** History's Momentum chart dots every game only while there's room between them. */
+class ChartDotsTest {
+    @Test
+    fun aShortHistoryGetsADotPerGameALongOneDoesNot() {
+        // A 300px chart, dots 12px apart at least.
+        assertEquals(true, chartShowsEveryDot(1, 300f, 12f))
+        assertEquals(true, chartShowsEveryDot(20, 300f, 12f))
+        assertEquals(true, chartShowsEveryDot(26, 300f, 12f)) // exactly 12px apart
+        assertEquals(false, chartShowsEveryDot(27, 300f, 12f))
+        assertEquals(false, chartShowsEveryDot(909, 300f, 12f))
+    }
+}

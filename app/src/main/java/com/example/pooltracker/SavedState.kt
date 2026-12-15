@@ -88,6 +88,14 @@ fun winnerTileHeightDp(teamCount: Int, fontScale: Float): Float {
  */
 fun badgeSizeDp(baseDp: Float, fontScale: Float): Float = baseDp * fontScale.coerceIn(1f, 1.7f)
 
+/**
+ * Whether a chart [widthPx] wide has room for a dot on each of its [points]: at
+ * least [minGapPx] between neighbours. History's Momentum chart dots every game
+ * of a short history; a long one gets just the line and its latest game.
+ */
+fun chartShowsEveryDot(points: Int, widthPx: Float, minGapPx: Float): Boolean =
+    points <= 1 || widthPx / (points - 1) >= minGapPx
+
 /** How long the "Ann won" bar (Undo, Rematch) stays up: Material's long snackbar, 10 seconds. */
 const val RESULT_BAR_MS = 10_000L
 

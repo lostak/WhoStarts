@@ -68,6 +68,8 @@ fun RivalryDialog(
     val (badgeA, badgeB) = rivalry.badges()
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,

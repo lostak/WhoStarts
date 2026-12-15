@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
@@ -114,6 +115,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -1026,7 +1028,8 @@ fun CardHeading(title: String, detail: String, modifier: Modifier = Modifier) {
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = Brass, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)) { append(title.uppercase()) }
-            withStyle(SpanStyle(color = OnSurfaceMuted)) { append("  ·  $detail") }
+            // A number stays on the same line as its unit ("22 games", "3 hr").
+            withStyle(SpanStyle(color = OnSurfaceMuted)) { append("  ·  " + detail.replace(Regex("""(\d) """), "$1\u00A0")) }
         },
         fontSize = 12.sp,
         lineHeight = 1.4.em,
@@ -1045,6 +1048,25 @@ fun DialogTitleColumn(content: @Composable ColumnScope.() -> Unit) {
         Column(content = content)
     }
 }
+
+/**
+ * Dialogs full of names and numbers (History, the leaderboard, a player card, a
+ * rivalry, the year in review, the matchup and tournament forms) use the phone's
+ * width, less a 16dp margin, rather than Android's narrow default (about two
+ * thirds of it), so rows, chips and long names fit, above all at a large font
+ * size. A tablet, or a phone on its side, keeps the usual centred dialog.
+ */
+@Composable
+fun wideDialogProperties(): DialogProperties =
+    DialogProperties(usePlatformDefaultWidth = LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP)
+
+@Composable
+fun Modifier.wideDialog(): Modifier =
+    if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
+    else this.fillMaxWidth().padding(horizontal = 16.dp)
+
+/** Screens this wide (dp) or more keep Android's own dialog width. */
+const val WIDE_DIALOG_MAX_SCREEN_DP = 600
 
 /** A round badge's size ([badgeSizeDp]) at the phone's current font size. */
 @Composable
@@ -2410,6 +2432,8 @@ fun AddMatchupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -2475,6 +2499,8 @@ fun MatchupSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -2753,12 +2779,17 @@ fun MomentumLineChart(
             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
+        // A dot per game in the winner's colour while they have room; with hundreds of
+        // games they'd melt into a blob, so then only the latest game gets one.
+        val showAll = chartShowsEveryDot(points.size, w, 12.dp.toPx())
         points.forEachIndexed { i, p ->
-            drawCircle(
-                color = if (history[i].winnerTeam == 1) colorA else colorB,
-                radius = 4.5.dp.toPx(),
-                center = p
-            )
+            if (showAll || i == points.lastIndex) {
+                drawCircle(
+                    color = if (history[i].winnerTeam == 1) colorA else colorB,
+                    radius = 4.5.dp.toPx(),
+                    center = p
+                )
+            }
         }
     }
 }
@@ -2873,6 +2904,8 @@ fun HistoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -3348,6 +3381,8 @@ fun LeaderboardDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -3883,6 +3918,8 @@ fun PlayerProfileDialog(
     val partners = profile.partners.filter { it.games > 0 }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.wideDialog(),
+        properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
