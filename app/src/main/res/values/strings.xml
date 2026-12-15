@@ -390,7 +390,6 @@
     <string name="tournament_sits_out">%1$s sits this round out</string>
 
     <!-- The tournament screen -->
-    <string name="tournament_open_bracket">Open</string>
     <string name="tournament_open_bracket_spoken">open the bracket</string>
     <!-- On a matchup card whose race is a tournament match: "Spring Cup · Semi-final 1" -->
     <string name="tournament_match_tag">%1$s · %2$s</string>

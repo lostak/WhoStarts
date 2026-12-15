@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -199,7 +200,7 @@ fun TournamentCard(state: TournamentState, zone: ZoneId, onOpen: () -> Unit) {
     val line = tournamentStatusLine(state, zone)
     val progress = stringResource(R.string.tournament_progress, state.played, state.totalMatches)
     val spoken = stringResource(R.string.tournament_card_spoken, title, line, progress)
-    val openLabel = stringResource(R.string.tournament_open_bracket)
+    val openLabel = stringResource(R.string.tournament_open_bracket_spoken)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -224,8 +225,9 @@ fun TournamentCard(state: TournamentState, zone: ZoneId, onOpen: () -> Unit) {
             Text(line, color = CueCream, fontSize = 13.sp)
             Text(progress, color = OnSurfaceMuted, fontSize = 12.sp)
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(openLabel, color = BrassLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Spacer(modifier = Modifier.width(4.dp))
+        // The whole card opens the bracket; a chevron says so without taking the text's room.
+        Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = BrassLight, modifier = Modifier.size(24.dp))
     }
 }
 

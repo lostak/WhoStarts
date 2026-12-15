@@ -283,12 +283,5 @@ class StoreScreenshots {
             device.wait(Until.hasObject(By.text("On the table")), 10_000)
             Thread.sleep(1_500)
         }
-        // TEMP: large text check, not for the store.
-        shoot("x-tournament-200", cupMatchups, tournaments = listOf(cup), fontScale = 2f) {
-            tap(By.descStartsWith("Tournament Friday Cup"))
-            device.wait(Until.hasObject(By.text("On the table")), 10_000)
-            Thread.sleep(1_500)
-        }
-        shoot("x-home-200", cupMatchups, tournaments = listOf(cup), fontScale = 2f)
     }
 }
