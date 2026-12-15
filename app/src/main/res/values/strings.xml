@@ -391,6 +391,9 @@
 
     <!-- The tournament screen -->
     <string name="tournament_open_bracket">Open</string>
+    <string name="tournament_open_bracket_spoken">open the bracket</string>
+    <!-- On a matchup card whose race is a tournament match: "Spring Cup · Semi-final 1" -->
+    <string name="tournament_match_tag">%1$s · %2$s</string>
     <string name="tournament_on_the_table">On the table</string>
     <string name="tournament_up_next">Up next</string>
     <string name="tournament_bracket">Bracket</string>
@@ -454,8 +457,6 @@
         <item quantity="one">Includes %d tournament</item>
         <item quantity="other">Includes %d tournaments</item>
     </plurals>
-    <!-- After starting a match: "Semi-final 1 · Ann vs Bo · race to 3" -->
-    <string name="tournament_match_started">%1$s · %2$s vs %3$s</string>
 
     <!-- Accessibility (TalkBack names for controls that only showed a colour or a short word) -->
     <!-- The team colour swatches, in the order of TeamColorArgbs (Widget.kt). -->

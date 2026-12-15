@@ -229,6 +229,26 @@ fun TournamentCard(state: TournamentState, zone: ZoneId, onOpen: () -> Unit) {
     }
 }
 
+/** On a matchup card whose race is a tournament match: "Spring Cup · Semi-final 1", opening the bracket. */
+@Composable
+fun TournamentMatchTag(state: TournamentState, match: BracketMatch, onOpen: () -> Unit) {
+    val label = stringResource(R.string.tournament_match_tag, state.tournament.name, matchTitle(state, match))
+    val openLabel = stringResource(R.string.tournament_open_bracket_spoken)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(TrophyIcon, contentDescription = null, tint = Brass, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label, color = BrassLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    }
+}
+
 // ---- The list of tournaments ---------------------------------------------------------------
 
 /** Every tournament: those under way first, then the finished ones with their champions. */

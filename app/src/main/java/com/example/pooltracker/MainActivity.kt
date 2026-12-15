@@ -680,8 +680,18 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         }
                     }
                     items(orderedMatchups, key = { it.id }) { matchup ->
+                        // A race that's a tournament match says which, and opens the bracket.
+                        val raceStart = (matchup.currentRace() ?: matchup.justFinishedRace(now))?.race?.startedAt
+                        val tournamentMatch = raceStart?.let { start ->
+                            tournamentStates.firstNotNullOfOrNull { st ->
+                                st.matches.firstOrNull { it.record?.matchupId == matchup.id && it.record.raceStartedAt == start }
+                                    ?.let { st to it }
+                            }
+                        }
                         MatchupRow(
                             matchup = matchup,
+                            tournamentMatch = tournamentMatch,
+                            onOpenTournament = { tournamentMatch?.let { openTournamentId = it.first.tournament.id } },
                             knownPlayers = viewModel.knownPlayers,
                             now = now,
                             onRematch = { startRematch(matchup.id) },
@@ -1036,7 +1046,10 @@ fun MatchupRow(
     onArchive: () -> Unit = {},
     onStartRace: (Int, List<Int>) -> Unit = { _, _ -> },
     onStopRace: () -> Unit = {},
-    ratings: () -> Map<String, RatingTrack> = { emptyMap() }
+    ratings: () -> Map<String, RatingTrack> = { emptyMap() },
+    // The tournament match this card's race is, if any, and opening its bracket.
+    tournamentMatch: Pair<TournamentState, BracketMatch>? = null,
+    onOpenTournament: () -> Unit = {}
 ) {
     val lastWinner = matchup.lastWinner
     // The race being played, or one just won (until the next game).
@@ -1149,6 +1162,7 @@ fun MatchupRow(
                     // First to N: the score, or who just won the race.
                     if (race != null) {
                         Spacer(modifier = Modifier.height(8.dp))
+                        tournamentMatch?.let { (t, match) -> TournamentMatchTag(t, match, onOpenTournament) }
                         RaceRow(
                             matchup = matchup,
                             state = race,

@@ -12,7 +12,7 @@ WhoStarts and WhoStarts Pro are pool game trackers made by Bradley Lostak. This 
 
 ## What the app stores
 
-The app saves the team names, player names, team colors, solids or stripes picks, and game results you enter, along with the time each game was recorded, and your settings (such as Vibrate on results and whether the app is light, dark or follows your phone). This is saved in the app's private storage on your device. It is never sent to us or to anyone else.
+The app saves the team names, player names, team colors, solids or stripes picks, tournaments (their names, players and match results), and game results you enter, along with the time each game was recorded, and your settings (such as Vibrate on results and whether the app is light, dark or follows your phone). This is saved in the app's private storage on your device. It is never sent to us or to anyone else.
 
 ## What the app collects
 
@@ -24,7 +24,7 @@ If you have turned on backup in your Android settings, Android may include the a
 
 ## Backup files you make
 
-In the app's menu, **Back up to a file** saves a copy of your matchups (team and player names, colors, house rules, races and every game result with its time) and the Vibrate on results setting as a file. Android's file picker opens and you choose where the file goes, such as your phone's Downloads folder or a cloud drive app. The app writes only that one file, and only when you ask. It doesn't get access to anything else in your files.
+In the app's menu, **Back up to a file** saves a copy of your matchups (team and player names, colors, house rules, races and every game result with its time), your tournaments and the Vibrate on results setting as a file. Android's file picker opens and you choose where the file goes, such as your phone's Downloads folder or a cloud drive app. The app writes only that one file, and only when you ask. It doesn't get access to anything else in your files.
 
 After that, the file is yours: whoever can open it can read the names and results in it, and if you save it to a cloud drive, that service's own privacy policy applies. We never receive it.
 

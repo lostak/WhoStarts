@@ -91,14 +91,53 @@ class StoreScreenshots {
         threeWay.copy(history = history("1323121332213", endedMinutesAgo = hoursAgo * 60 + 10))
     )
 
+    /**
+     * A six-player knockout on Friday night, seeded by rating: both quarter-finals
+     * played, the first semi-final on the table at 2–1 and the second up next.
+     */
+    private fun fridayCup(): Pair<List<Matchup>, Tournament> {
+        var matchups: List<Matchup> = listOf(rivalry, mikeLuis, doubles, threeWay)
+        var clock = System.currentTimeMillis() - 90 * 60_000L
+        var t = newTournament(
+            "Friday Cup", TournamentFormat.KNOCKOUT, listOf("Mike", "Dave", "Luis", "Kev", "Andre", "Jess"),
+            Seeding.RATING, 3, false, playerRatings(matchups), clock
+        )!!
+        // Start [matchId] and play [winners] (by name) in order.
+        fun play(matchId: String, vararg winners: String) {
+            val start = t.startMatch(matchId, matchups, emptyMap(), ++clock)!!
+            var m = start.matchups.first { it.id == start.matchupId }
+            for (w in winners) {
+                clock += 7 * 60_000L
+                m = m.withResultRecorded(m.teamOfPlayer(w)!!, clock)!!.first
+            }
+            matchups = start.matchups.map { if (it.id == m.id) m else it }
+            t = start.tournament.synced(matchups)
+        }
+        val state = t.state()
+        val (qf2, qf4) = state.rounds[0].filter { it.status == MatchStatus.READY }
+        val names = { m: BracketMatch -> m.seeds!!.map { state.playerName(it) } }
+        val a = names(qf2)
+        play(qf2.id, a[0], a[1], a[0], a[0])
+        val b = names(qf4)
+        play(qf4.id, b[1], b[1], b[0], b[1])
+        val semi = t.state().upNext.first()
+        val c = semi.seeds!!.map { t.state().playerName(it) }
+        play(semi.id, c[0], c[1], c[0])
+        return matchups to t
+    }
+
     private fun shoot(
         name: String,
         seed: List<Matchup>,
         theme: ThemeMode = ThemeMode.DARK,
+        tournaments: List<Tournament> = emptyList(),
+        fontScale: Float = 1f,
         action: () -> Unit = {}
     ) {
         Storage.save(context, seed)
+        Storage.saveTournaments(context, tournaments)
         Storage.saveThemeMode(context, theme)
+        device.executeShellCommand("settings put system font_scale $fontScale")
         // Keep the getting-started tips out of the store shots.
         Storage.saveDismissedTips(context, setOf(Tip.ALL_KEY))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -118,6 +157,7 @@ class StoreScreenshots {
             val cropped = Bitmap.createBitmap(shot, 0, 0, shot.width, shot.height - navBottom)
             File(outDir, "$name.png").outputStream().use { cropped.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+        if (fontScale != 1f) device.executeShellCommand("settings put system font_scale 1.0")
     }
 
     /** Slow emulators sometimes pop "X isn't responding"; tap Wait so it's gone. */
@@ -235,5 +275,20 @@ class StoreScreenshots {
 
         // The light theme, for daylight and bright rooms.
         shoot("8-light-theme", listOf(rivalry, doubles, threeWay), theme = ThemeMode.LIGHT)
+
+        // A tournament's bracket: the semi-final on the table, the next one up, the quarter-finals played.
+        val (cupMatchups, cup) = fridayCup()
+        shoot("9-tournament", cupMatchups, tournaments = listOf(cup)) {
+            tap(By.descStartsWith("Tournament Friday Cup"))
+            device.wait(Until.hasObject(By.text("On the table")), 10_000)
+            Thread.sleep(1_500)
+        }
+        // TEMP: large text check, not for the store.
+        shoot("x-tournament-200", cupMatchups, tournaments = listOf(cup), fontScale = 2f) {
+            tap(By.descStartsWith("Tournament Friday Cup"))
+            device.wait(Until.hasObject(By.text("On the table")), 10_000)
+            Thread.sleep(1_500)
+        }
+        shoot("x-home-200", cupMatchups, tournaments = listOf(cup), fontScale = 2f)
     }
 }
