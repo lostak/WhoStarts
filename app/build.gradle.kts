@@ -83,6 +83,10 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
 
+    // In-app updates from Google Play (UpdateViews.kt). Play does the network work;
+    // the app itself still asks for no internet permission.
+    implementation("com.google.android.play:app-update:2.1.0")
+
     testImplementation("junit:junit:4.13.2")
     // The real org.json for JVM tests of Storage's JSON (android.jar only has stubs).
     testImplementation("org.json:json:20240303")

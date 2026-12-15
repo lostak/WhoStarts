@@ -80,3 +80,65 @@ fun winnerTileHeightDp(teamCount: Int, fontScale: Float): Float {
     val twoLines = 2 * WINNER_TILE_LINE_SP * fontScale.coerceAtLeast(1f) + 16f
     return max(base, twoLines)
 }
+
+/** How long the "Ann won" bar (Undo, Rematch) stays up: Material's long snackbar, 10 seconds. */
+const val RESULT_BAR_MS = 10_000L
+
+/**
+ * The "Ann won" bar showing Undo and Rematch for [result] in matchup [matchupId].
+ * It went up at [shownAt] (wall-clock ms) for [lifetimeMs] (longer with TalkBack
+ * on, as Android recommends), so turning the phone or Android closing the app in
+ * the background brings it back for the rest of that time, not a fresh 10 seconds.
+ */
+data class ResultBar(
+    val matchupId: String,
+    val result: GameResult,
+    val shownAt: Long,
+    val lifetimeMs: Long = RESULT_BAR_MS
+)
+
+/** [bar] as one string for saved state; [decodeResultBar] reads it back. */
+fun encodeResultBar(bar: ResultBar): String =
+    JSONObject()
+        .put("matchup", bar.matchupId)
+        .put("at", bar.result.timestamp)
+        .put("winner", bar.result.winnerTeam)
+        .apply { bar.result.breakerTeam?.let { put("breaker", it) } }
+        .put("shown", bar.shownAt)
+        .put("life", bar.lifetimeMs)
+        .toString()
+
+/** The bar saved by [encodeResultBar], or null when [text] isn't one (no bar then). */
+fun decodeResultBar(text: String?): ResultBar? {
+    if (text.isNullOrEmpty()) return null
+    return try {
+        val o = JSONObject(text)
+        ResultBar(
+            matchupId = o.getString("matchup"),
+            result = GameResult(
+                timestamp = o.getLong("at"),
+                winnerTeam = o.getInt("winner"),
+                breakerTeam = if (o.has("breaker")) o.getInt("breaker") else null
+            ),
+            shownAt = o.getLong("shown"),
+            lifetimeMs = o.optLong("life", RESULT_BAR_MS)
+        )
+    } catch (_: JSONException) {
+        null
+    }
+}
+
+/**
+ * How much longer [bar] should stay up at [now], in ms, or null when it should
+ * go: its time is up, its matchup has gone, or its result is no longer that
+ * matchup's latest game (undone, fixed in History, deleted, or another result
+ * saved since, from the widget say), so Undo can never take back the wrong game.
+ * A clock that has gone backwards counts as no time passed.
+ */
+fun resultBarRemainingMs(bar: ResultBar, matchups: List<Matchup>, now: Long): Long? {
+    val matchup = matchups.firstOrNull { it.id == bar.matchupId } ?: return null
+    if (matchup.history.lastOrNull() != bar.result) return null
+    val elapsed = (now - bar.shownAt).coerceAtLeast(0L)
+    val left = bar.lifetimeMs - elapsed
+    return left.takeIf { it > 0 }
+}

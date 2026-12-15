@@ -34,6 +34,10 @@ After that, the file is yours: whoever can open it can read the names and result
 
 If you add the WhoStarts widget to your home screen, it shows the matchup you're playing (team or player names, who breaks next and the score) and has buttons to record a win. It reads and writes the same on-device data as the app and sends nothing anywhere. Anyone who can see your home screen can see what the widget shows; remove the widget to hide it.
 
+## App updates
+
+When you open the app, it asks the Google Play Store app on your phone whether a newer version of WhoStarts is available. If there is one, Google Play shows its own update prompt (at most once every few days, and not straight after a game). If you choose to update, Google Play downloads it in the background, and the app offers to restart into it. This check is between the app and the Play Store app on your phone: WhoStarts sends none of your matchups, names or results, and still has no internet permission of its own. Google Play handles the check and the download under Google's privacy policy, as it does for its automatic updates.
+
 ## Sharing standings
 
 The **Share** buttons on the leaderboard, on a rivalry, on the night's recap and on the year in review hand a short text summary (player names, their wins and losses, and dates of nights played) to the app you pick from Android's share menu, such as a messaging app. WhoStarts sends nothing itself; the app you share to handles the text under its own privacy policy.

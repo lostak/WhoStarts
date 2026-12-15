@@ -242,6 +242,12 @@
     <string name="hide_tips">Hide tips</string>
     <string name="add_widget">Add widget</string>
 
+    <!-- Updates from Google Play -->
+    <string name="update_ready_title">Update ready</string>
+    <string name="update_ready_text">A new version of %1$s has downloaded. Restart to start using it: every game is already saved.</string>
+    <string name="update_later">Later</string>
+    <string name="update_restart">Restart now</string>
+
     <!-- Home-screen widget -->
     <string name="widget_config_label">WhoStarts widget</string>
     <string name="widget_description">Who breaks next and the score, with a button to record each win</string>
