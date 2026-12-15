@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What survives turning the phone: half-typed teams, a tapped winner, and the winner tile's size. */
+/** What survives turning the phone: half-typed teams, a tapped winner, the "Ann won" bar, and the winner tile's size. */
 class SavedStateTest {
 
     private val drafts = listOf(
@@ -73,5 +73,71 @@ class SavedStateTest {
             assertTrue(h >= last)
             last = h
         }
+    }
+
+    // The "Ann won" bar (Undo, Rematch) after a result.
+
+    private val won = GameResult(timestamp = 1_000_000L, winnerTeam = 2, breakerTeam = 1)
+    private fun matchup(vararg results: GameResult) = Matchup(
+        id = "m1",
+        teams = listOf(Team(players = listOf("Ann")), Team(players = listOf("Bo"))),
+        history = results.toMutableList()
+    )
+    private val bar = ResultBar(matchupId = "m1", result = won, shownAt = 2_000_000L)
+
+    @Test fun resultBarRoundTripsExactly() {
+        assertEquals(bar, decodeResultBar(encodeResultBar(bar)))
+        // A game from before break tracking (nobody knows who broke) and TalkBack's longer time.
+        val older = ResultBar("m 2 \"x\"", GameResult(5L, 1, null), shownAt = 9L, lifetimeMs = 45_000L)
+        assertEquals(older, decodeResultBar(encodeResultBar(older)))
+    }
+
+    @Test fun somethingThatIsntASavedBarShowsNoBar() {
+        assertNull(decodeResultBar(null))
+        assertNull(decodeResultBar(""))
+        assertNull(decodeResultBar("not json"))
+        assertNull(decodeResultBar("[]"))
+        assertNull(decodeResultBar("""{"matchup":"m1"}"""))
+    }
+
+    @Test fun theBarComesBackForOnlyTheTimeItHadLeft() {
+        val m = listOf(matchup(GameResult(1L, 1), won))
+        // Turned the phone 3 seconds in: 7 seconds to go, not a fresh 10.
+        assertEquals(RESULT_BAR_MS - 3_000L, resultBarRemainingMs(bar, m, bar.shownAt + 3_000L))
+        assertEquals(RESULT_BAR_MS, resultBarRemainingMs(bar, m, bar.shownAt))
+        // TalkBack's longer time counts down the same way.
+        assertEquals(40_000L, resultBarRemainingMs(bar.copy(lifetimeMs = 45_000L), m, bar.shownAt + 5_000L))
+    }
+
+    @Test fun theBarGoesOnceItsTimeIsUp() {
+        val m = listOf(matchup(won))
+        assertNull(resultBarRemainingMs(bar, m, bar.shownAt + RESULT_BAR_MS))
+        // Android closed the app in the background and it was reopened an hour later.
+        assertNull(resultBarRemainingMs(bar, m, bar.shownAt + 3_600_000L))
+    }
+
+    @Test fun aClockThatWentBackwardsCountsAsNoTimePassed() {
+        assertEquals(RESULT_BAR_MS, resultBarRemainingMs(bar, listOf(matchup(won)), bar.shownAt - 60_000L))
+    }
+
+    @Test fun undoCanNeverTakeBackTheWrongGame() {
+        val now = bar.shownAt + 1_000L
+        // Another result saved since (from the widget, say): the bar goes.
+        assertNull(resultBarRemainingMs(bar, listOf(matchup(won, GameResult(1_500_000L, 1, 2))), now))
+        // Undone, or deleted in History.
+        assertNull(resultBarRemainingMs(bar, listOf(matchup()), now))
+        // Fixed in History to the other winner, or a different breaker.
+        assertNull(resultBarRemainingMs(bar, listOf(matchup(won.copy(winnerTeam = 1))), now))
+        assertNull(resultBarRemainingMs(bar, listOf(matchup(won.copy(breakerTeam = null))), now))
+        // The matchup itself was removed.
+        assertNull(resultBarRemainingMs(bar, listOf(matchup(won).copy(id = "other")), now))
+    }
+
+    @Test fun theRestoredBarStillUndoesItsResult() {
+        // After process death the result is read back from saved state, not the same
+        // object: it must still match the stored game so Undo removes it.
+        val restored = decodeResultBar(encodeResultBar(bar))!!
+        val before = matchup(GameResult(1L, 1), won)
+        assertEquals(listOf(GameResult(1L, 1)), before.withoutResult(restored.result).history)
     }
 }

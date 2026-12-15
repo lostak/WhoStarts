@@ -57,6 +57,7 @@ Why "No" is accurate:
 - Team names, player names, colors and results are saved in the app's private storage on the device. Play only counts data as "collected" when it's sent off the device.
 - `android:allowBackup="true"` lets Android's own backup copy the app data to the user's Google account if they have device backup turned on. That goes to the user's account, not to you, and the privacy policy says so.
 - **Back up to a file** and **Restore from a backup** use Android's file picker (no storage permission): the user picks where the file goes, and the app never sends it anywhere. **Share** on the leaderboard hands text to the share sheet for the user to send. Play doesn't count user-initiated saves and shares like these as collection or sharing by the developer, and the privacy policy describes both.
+- **In-app updates** (`com.google.android.play:app-update`) ask the Play Store app on the phone, over Android IPC, whether a newer version is out and let Play download it. No user data goes with it, and the library adds no `INTERNET` permission to the app, so the answer stays "No".
 
 ## Advertising ID
 

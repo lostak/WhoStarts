@@ -54,6 +54,19 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_UPDATE_ASK = "update_last_ask"
+
+    /** When the app last showed Google Play's update sheet, and for which version (see [shouldOfferUpdate]). */
+    fun loadUpdateAsk(context: Context): UpdateAsk? =
+        UpdateAsk.decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_UPDATE_ASK, null))
+
+    fun saveUpdateAsk(context: Context, ask: UpdateAsk) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_UPDATE_ASK, ask.encode())
+            .apply()
+    }
+
     private const val KEY_RECAP_DISMISSED = "recap_dismissed_start"
 
     /** The start of the session whose recap card was closed with its ×, or null (see [nightRecap]). */

@@ -76,8 +76,9 @@ class ResultSnackbarVisuals(
     val onRematch: () -> Unit
 ) : SnackbarVisuals {
     override val withDismissAction: Boolean = false
-    // Two buttons to choose from: give it a little longer than a plain message.
-    override val duration: SnackbarDuration = SnackbarDuration.Long
+    // The caller times the bar itself (RESULT_BAR_MS, Material's Long, or longer with
+    // TalkBack), so after turning the phone it comes back for only the time it had left.
+    override val duration: SnackbarDuration = SnackbarDuration.Indefinite
 }
 
 @Composable

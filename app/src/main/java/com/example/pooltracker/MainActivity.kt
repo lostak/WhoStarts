@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
@@ -115,6 +116,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Date
@@ -183,6 +185,10 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // The same choice for History, shared by every matchup's History screen.
     var historyPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     val snackbarHostState = remember { SnackbarHostState() }
+    // The "Ann won" bar (Undo, Rematch) for the result just saved, as an encoded
+    // [ResultBar], so it survives turning the phone too; null when it's not up.
+    var resultBar by rememberSaveable { mutableStateOf<String?>(null) }
+    val accessibilityManager = LocalAccessibilityManager.current
     val scope = rememberCoroutineScope()
     val view = LocalView.current
 
@@ -267,6 +273,33 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         }
     }
 
+    // The "Ann won" bar after a result: "Ann won", plus anything notable ("· ends Bo's
+    // 4-game run", "· 50th win") and, under "loser breaks" or "take turns", who breaks
+    // next, with Undo and Rematch. It's saved state, so turning the phone (or Android
+    // closing the app in the background) brings it back for the rest of its time,
+    // as long as its result is still the matchup's latest game. TalkBack reads it.
+    LaunchedEffect(resultBar) {
+        val bar = decodeResultBar(resultBar) ?: return@LaunchedEffect
+        val remaining = resultBarRemainingMs(bar, viewModel.matchups, System.currentTimeMillis())
+        val matchup = viewModel.matchups.find { it.id == bar.matchupId }
+        if (remaining == null || matchup == null) {
+            resultBar = null
+            return@LaunchedEffect
+        }
+        // Rematch on the same bar: one tap starts the next rack.
+        val rematch = matchup.takeIf { it.canRematch }?.rematchDescription(System.currentTimeMillis())
+        snackbarHostState.currentSnackbarData?.dismiss()
+        // The bar times itself (rather than Material's fixed Long) so it can come back
+        // with only the time it had left.
+        val action = withTimeoutOrNull(remaining) {
+            snackbarHostState.showSnackbar(
+                ResultSnackbarVisuals(matchup.resultMessageWithBreak(), undoLabel, rematch) { startRematch(bar.matchupId) }
+            )
+        }
+        if (action == SnackbarResult.ActionPerformed) viewModel.undoResult(bar.matchupId, bar.result)
+        resultBar = null
+    }
+
     // Back up to a file the player picks (Downloads, Drive...) and restore from one,
     // from More options. Restoring asks first, then offers Undo.
     val context = LocalContext.current
@@ -286,6 +319,16 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val canPinWidget = remember { WhoStartsWidget.canPin(context) }
     var widgetPlaced by remember { mutableStateOf(WhoStartsWidget.isPlaced(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    // Updates from Google Play: offered when the app comes to the front (never
+    // mid-game), downloaded in the background, then the "Update ready" card
+    // restarts into them. Later hides the card until the app next opens.
+    val updates = remember { PlayUpdates(context.applicationContext) }
+    val updateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
+    var updateCardHidden by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(updates) {
+        updates.start()
+        onDispose { updates.stop() }
+    }
     // A widget added from the app gets its "Widget shows" picker straight after,
     // when there's more than one matchup to choose from (launchers only open it
     // for widgets dragged from their own list). The launcher's callback can land
@@ -310,6 +353,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 Lifecycle.Event.ON_RESUME -> {
                     viewModel.reloadIfChanged()
                     widgetPlaced = WhoStartsWidget.isPlaced(context)
+                    updates.check(updateLauncher, lastGameAt(viewModel.matchups))
                     setUpAddedWidget()
                     stopWatching = Storage.watchPendingWidgetSetup(context) {
                         if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) setUpAddedWidget()
@@ -571,6 +615,11 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (updates.readyToInstall && !updateCardHidden) {
+                        item(key = "update") {
+                            UpdateReadyCard(onRestart = { updates.install() }, onLater = { updateCardHidden = true })
+                        }
+                    }
                     if (session != null) {
                         item(key = "session") {
                             SessionCard(
@@ -619,26 +668,18 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                             ?: ResultFeel.ORDINARY
                                         scope.launch { view.playResultHaptic(feel) }
                                     }
-                                    // "Ann won", plus anything notable: "· ends Bo's 4-game run",
-                                    // "· 50th win". The snackbar is announced by TalkBack too.
-                                    // Under "loser breaks" or "take turns" it also says who breaks next.
-                                    val updated = viewModel.matchups.find { it.id == matchup.id }
-                                    val message = updated?.resultMessageWithBreak()
-                                        ?: context.getString(R.string.team_won, matchup.teamName(team))
-                                    // Rematch on the same bar: one tap starts the next rack.
-                                    val rematch = updated?.takeIf { it.canRematch }
-                                        ?.rematchDescription(System.currentTimeMillis())
-                                    scope.launch {
-                                        // Replace any earlier "won" message so Undo always
-                                        // refers to the result the player just saved.
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        val action = snackbarHostState.showSnackbar(
-                                            ResultSnackbarVisuals(message, undoLabel, rematch) { startRematch(matchup.id) }
-                                        )
-                                        if (action == SnackbarResult.ActionPerformed) {
-                                            viewModel.undoResult(matchup.id, saved)
-                                        }
-                                    }
+                                    // The "Ann won" bar with Undo and Rematch (shown by the
+                                    // result-bar effect above). It replaces any earlier one, so Undo always
+                                    // refers to the result the player just saved.
+                                    val lifetime = accessibilityManager?.calculateRecommendedTimeoutMillis(
+                                        RESULT_BAR_MS,
+                                        containsIcons = true,
+                                        containsText = true,
+                                        containsControls = true
+                                    ) ?: RESULT_BAR_MS
+                                    resultBar = encodeResultBar(
+                                        ResultBar(matchup.id, saved, System.currentTimeMillis(), lifetime)
+                                    )
                                 }
                             },
                             onHistoryClick = { historyTargetId = matchup.id },
