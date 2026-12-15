@@ -169,6 +169,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showLeaderboard by remember { mutableStateOf(false) }
     var showArchive by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showYearReview by remember { mutableStateOf(false) }
     // Whether the leaderboard was opened from the session card (this sitting only).
     var leaderboardForSession by remember { mutableStateOf(false) }
     // All time, this month or this year; kept while the app is open.
@@ -386,6 +387,14 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 leaderboardForSession = false
                                 leaderboardForRecap = false
                                 showLeaderboard = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.year_in_review)) },
+                            enabled = viewModel.matchups.any { it.history.isNotEmpty() },
+                            onClick = {
+                                menuOpen = false
+                                showYearReview = true
                             }
                         )
                         val haptics = viewModel.hapticsOn
@@ -751,9 +760,19 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 period = period,
                 onPeriodChange = { leaderboardPeriod = it },
                 renaming = playerRenaming,
+                onOpenYearReview = if (period == Period.THIS_YEAR) ({ showYearReview = true }) else null,
                 onDismiss = { showLeaderboard = false }
             )
         }
+    }
+
+    if (showYearReview) {
+        YearReviewDialog(
+            matchups = viewModel.matchups.toList(),
+            now = now,
+            zone = zone,
+            onDismiss = { showYearReview = false }
+        )
     }
 
     pendingRestore?.let { backup ->
@@ -2945,7 +2964,7 @@ fun EditResultDialog(
 }
 
 /** Medal tint for the top three places; null for everyone else. */
-private fun medalColor(rank: Int?): Color? = when (rank) {
+internal fun medalColor(rank: Int?): Color? = when (rank) {
     1 -> Brass
     2 -> MedalSilver
     3 -> MedalBronze
@@ -2967,6 +2986,7 @@ fun LeaderboardDialog(
     onPeriodChange: ((Period) -> Unit)? = null,
     shareText: String? = null,
     renaming: PlayerRenaming? = null,
+    onOpenYearReview: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val ranks = leaderboardRanks(standings)
@@ -3005,6 +3025,17 @@ fun LeaderboardDialog(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        if (onOpenYearReview != null) {
+                            // This year's leaderboard leads into the year in review.
+                            TextButton(
+                                onClick = onOpenYearReview,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Star, contentDescription = null, tint = BrassLight, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.year_in_review_open), color = BrassLight, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                         Text(
                             stringResource(R.string.leaderboard_tap_hint),
                             color = OnSurfaceMuted,

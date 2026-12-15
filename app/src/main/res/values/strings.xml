@@ -271,4 +271,18 @@
     <string name="rename_clash">%1$s and %2$s play in %3$s, so they can\'t be the same player.</string>
     <string name="renamed_from">Renamed from %1$s</string>
     <string name="renamed_merged">Merged %1$s into %2$s</string>
+    <!-- Year in review: the whole calendar year at the table on one screen. -->
+    <string name="year_in_review">Year in review</string>
+    <string name="year_in_review_open">See the year in review</string>
+    <string name="year_in_review_empty">No games yet. Once you\'ve played, each year gets its own review.</string>
+    <string name="year_champion">Champion</string>
+    <string name="year_fact_mvp">MVP of the year</string>
+    <string name="year_fact_biggest_night">Biggest night</string>
+    <string name="year_fact_rivalry">Rivalry of the year</string>
+    <string name="year_fact_busiest_month">Busiest month</string>
+    <string name="year_top_of_table">Top of the table</string>
+    <string name="share_year_title">Share the year in review</string>
+    <string name="share_year_description">Share this year in review</string>
+    <!-- TalkBack for one line of the review: "Best run: Ann, 5 wins in a row" -->
+    <string name="year_fact_spoken">%1$s: %2$s</string>
 </resources>

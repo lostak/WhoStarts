@@ -1,6 +1,6 @@
 # WhoStarts Privacy Policy
 
-Covers WhoStarts and WhoStarts Pro for Android. Last updated: December 14, 2026
+Covers WhoStarts and WhoStarts Pro for Android. Last updated: December 15, 2026
 
 This is the same policy published at https://lostak.github.io/WhoStarts/privacy.html (source: `docs/privacy.html`). Keep the two in sync.
 
@@ -36,7 +36,7 @@ If you add the WhoStarts widget to your home screen, it shows the matchup you're
 
 ## Sharing standings
 
-The **Share** buttons on the leaderboard, on a rivalry and on the night's recap hand a short text summary (player names and their wins and losses) to the app you pick from Android's share menu, such as a messaging app. WhoStarts sends nothing itself; the app you share to handles the text under its own privacy policy.
+The **Share** buttons on the leaderboard, on a rivalry, on the night's recap and on the year in review hand a short text summary (player names, their wins and losses, and dates of nights played) to the app you pick from Android's share menu, such as a messaging app. WhoStarts sends nothing itself; the app you share to handles the text under its own privacy policy.
 
 ## Ads
 
