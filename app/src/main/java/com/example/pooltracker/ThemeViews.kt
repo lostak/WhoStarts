@@ -1,5 +1,7 @@
 package com.example.pooltracker
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,7 +44,7 @@ fun ThemeDialog(current: ThemeMode, onPick: (ThemeMode) -> Unit, onDismiss: () -
         textContentColor = CueCream,
         title = { Text(stringResource(R.string.theme), modifier = Modifier.semantics { heading() }) },
         text = {
-            Column(modifier = Modifier.selectableGroup()) {
+            Column(modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                 ThemeMode.entries.forEach { mode ->
                     val selected = mode == current
                     Row(

@@ -285,4 +285,27 @@
     <string name="share_year_description">Share this year in review</string>
     <!-- TalkBack for one line of the review: "Best run: Ann, 5 wins in a row" -->
     <string name="year_fact_spoken">%1$s: %2$s</string>
+
+    <!-- Accessibility (TalkBack names for controls that only showed a colour or a short word) -->
+    <!-- The team colour swatches, in the order of TeamColorArgbs (Widget.kt). -->
+    <string-array name="team_color_names">
+        <item>Felt green</item>
+        <item>Brass</item>
+        <item>Chalk blue</item>
+        <item>Clay red</item>
+        <item>Purple</item>
+        <item>Orange</item>
+        <item>Bright blue</item>
+        <item>Magenta</item>
+        <item>Leaf green</item>
+        <item>Grey</item>
+    </string-array>
+    <!-- The Remove button over a team in New matchup / Matchup settings -->
+    <string name="remove_team_n">Remove team %1$d</string>
+    <!-- A solids/stripes chip on the card: "Ann: solids" -->
+    <string name="balls_team_description">%1$s: %2$s</string>
+    <!-- A solids/stripes chip before anyone has a group: "Ann: balls not set" -->
+    <string name="balls_team_unset_description">%1$s: balls not set</string>
+    <!-- TalkBack's action on a solids/stripes chip -->
+    <string name="change_balls">change solids and stripes</string>
 </resources>

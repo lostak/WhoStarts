@@ -49,6 +49,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -56,6 +58,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -164,14 +167,17 @@ fun contrastingTextColor(bg: Color): Color =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var historyTarget by remember { mutableStateOf<Matchup?>(null) }
-    var showLeaderboard by remember { mutableStateOf(false) }
-    var showArchive by remember { mutableStateOf(false) }
-    var showThemeDialog by remember { mutableStateOf(false) }
-    var showYearReview by remember { mutableStateOf(false) }
+    // Which screen or dialog is open is saved state, so turning the phone (or Android
+    // reclaiming the app in the background) puts the player back where they were.
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    // The matchup whose History is open, by id (the live matchup is looked up below).
+    var historyTargetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showLeaderboard by rememberSaveable { mutableStateOf(false) }
+    var showArchive by rememberSaveable { mutableStateOf(false) }
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    var showYearReview by rememberSaveable { mutableStateOf(false) }
     // Whether the leaderboard was opened from the session card (this sitting only).
-    var leaderboardForSession by remember { mutableStateOf(false) }
+    var leaderboardForSession by rememberSaveable { mutableStateOf(false) }
     // All time, this month or this year; kept while the app is open.
     var leaderboardPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     // The same choice for History, shared by every matchup's History screen.
@@ -193,7 +199,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // Once the Tonight card has gone, the night's recap (MVP, best run) until it's closed.
     val recap = nightRecap(viewModel.matchups, maxOf(clock, System.currentTimeMillis()), viewModel.dismissedRecap)
     // Whether the leaderboard was opened from the recap card (that night only).
-    var leaderboardForRecap by remember { mutableStateOf(false) }
+    var leaderboardForRecap by rememberSaveable { mutableStateOf(false) }
 
     // Most recently played first (new, unplayed matchups on top). The order is worked
     // out when the screen opens or a matchup is added or removed, not after every
@@ -264,7 +270,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // Back up to a file the player picks (Downloads, Drive...) and restore from one,
     // from More options. Restoring asks first, then offers Undo.
     val context = LocalContext.current
-    var pendingRestore by remember { mutableStateOf<Backup?>(null) }
+    // The backup waiting on "Restore?" lives in the ViewModel, so the dialog survives
+    // turning the phone without the file being read again.
+    val pendingRestore = viewModel.pendingRestore
     val showMessage: (String) -> Unit = { message ->
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -342,7 +350,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         if (uri != null) {
             scope.launch {
                 val read = withContext(Dispatchers.IO) { runCatching { context.readBackup(uri) } }
-                read.onSuccess { pendingRestore = it }
+                read.onSuccess { viewModel.pendingRestore = it }
                     .onFailure { showMessage((it as? BackupException)?.message ?: context.getString(R.string.backup_open_failed)) }
             }
         }
@@ -633,7 +641,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                     }
                                 }
                             },
-                            onHistoryClick = { historyTarget = matchup },
+                            onHistoryClick = { historyTargetId = matchup.id },
                             onDelete = { viewModel.removeMatchup(matchup) },
                             onUpdateTeams = { teams -> viewModel.updateTeams(matchup.id, teams) },
                             onSetSolids = { solids -> viewModel.setSolids(matchup.id, solids) },
@@ -686,7 +694,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     snackbarHostState.showSnackbar(m.restoredMessage(), duration = SnackbarDuration.Short)
                 }
             },
-            onHistory = { m -> historyTarget = m },
+            onHistory = { m -> historyTargetId = m.id },
             onDismiss = { showArchive = false }
         )
     }
@@ -703,8 +711,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     }
 
     // Keep the dialog synced to the live matchup object as new results come in.
-    val liveHistoryTarget = historyTarget?.let { target ->
-        viewModel.matchups.find { it.id == target.id }
+    val liveHistoryTarget = historyTargetId?.let { id ->
+        viewModel.matchups.find { it.id == id }
     }
     liveHistoryTarget?.let { matchup ->
         HistoryDialog(
@@ -715,7 +723,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             zone = zone,
             onFixResult = { result, winner, breaker -> viewModel.fixResult(matchup.id, result, winner, breaker) },
             onDeleteResult = { result -> viewModel.undoResult(matchup.id, result) },
-            onDismiss = { historyTarget = null }
+            onDismiss = { historyTargetId = null }
         )
     }
 
@@ -781,8 +789,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             current = viewModel.matchups,
             zone = zone,
             onConfirm = { mode ->
-                pendingRestore = null
-                historyTarget = null
+                viewModel.pendingRestore = null
+                historyTargetId = null
                 showLeaderboard = false
                 showArchive = false
                 val hapticsBefore = viewModel.hapticsOn
@@ -811,7 +819,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     }
                 }
             },
-            onDismiss = { pendingRestore = null }
+            onDismiss = { viewModel.pendingRestore = null }
         )
     }
 }
@@ -881,10 +889,12 @@ fun MatchupRow(
     // The race being played, or one just won (until the next game).
     val race = matchup.currentRace() ?: matchup.justFinishedRace(now)
     val racing = race != null && !race.isOver
-    var showStartRace by remember { mutableStateOf(false) }
+    // Saved per card (the list keys each card by its matchup id), so a dialog that's
+    // open, or a winner tapped but not yet confirmed, is still there after turning the phone.
+    var showStartRace by rememberSaveable { mutableStateOf(false) }
     val colors = matchup.teamColors()
-    var showTiebreaker by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var showTiebreaker by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     // Long-press quick actions, opened where the finger landed.
     var quickMenuOpen by remember { mutableStateOf(false) }
     var quickMenuAt by remember { mutableStateOf(Offset.Zero) }
@@ -897,12 +907,18 @@ fun MatchupRow(
 
     // Staged (tapped but not yet confirmed) winner, plus where the tap landed so
     // the celebration can still originate from the finger once confirmed.
-    var pendingWinner by remember { mutableStateOf<Int?>(null) }
+    var stagedWinner by rememberSaveable { mutableStateOf<Int?>(null) }
+    // How many games the matchup had when that winner was tapped: a result saved
+    // since (here or from the widget) clears it, but turning the phone doesn't.
+    var stagedAtGames by rememberSaveable { mutableStateOf(matchup.history.size) }
+    val pendingWinner = stagedWinnerFor(stagedWinner, stagedAtGames, matchup.history.size, matchup.teamCount)
     var pendingTapOffset by remember { mutableStateOf(Offset.Zero) }
     var pendingTileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var confirmTrigger by remember { mutableStateOf(ConfirmRequest()) }
-
-    LaunchedEffect(matchup.history.size) { pendingWinner = null }
+    val stageWinner: (Int?) -> Unit = { team ->
+        stagedWinner = team
+        stagedAtGames = matchup.history.size
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1012,7 +1028,7 @@ fun MatchupRow(
                         pendingWinner = pendingWinner,
                         confirmRequest = confirmTrigger,
                         onStageWinner = { side, tapOffset, tileCoords ->
-                            pendingWinner = if (pendingWinner == side) null else side
+                            stageWinner(if (pendingWinner == side) null else side)
                             pendingTapOffset = tapOffset
                             pendingTileCoords = tileCoords
                         },
@@ -1042,7 +1058,7 @@ fun MatchupRow(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 TextButton(
-                                    onClick = { pendingWinner = null },
+                                    onClick = { stageWinner(null) },
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted)
@@ -1052,7 +1068,7 @@ fun MatchupRow(
                                         val side = stagedSide
                                         val off = pendingTapOffset
                                         val coords = pendingTileCoords
-                                        pendingWinner = null
+                                        stageWinner(null)
                                         confirmTrigger = ConfirmRequest(side, off, coords, confirmTrigger.seq + 1)
                                         onToggle(side)
                                     },
@@ -1064,7 +1080,12 @@ fun MatchupRow(
                                 ) {
                                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.team_won, stagedName), fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(
+                                        stringResource(R.string.team_won, stagedName),
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -1242,7 +1263,7 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
         Box {
             Row(
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { menuOpen = true }
                     .clearAndSetSemantics {
@@ -1253,7 +1274,7 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
                     .padding(start = 8.dp, end = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(rule.label, color = OnSurfaceMuted, fontSize = 12.sp, maxLines = 1)
+                Text(rule.label, color = OnSurfaceMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(
                     Icons.Default.ArrowDropDown,
                     contentDescription = null,
@@ -1332,7 +1353,8 @@ fun WinnerTile(
         }
     }
 
-    val tileHeight = if (count <= 3) 72.dp else 88.dp
+    // Room for two lines of team name at the phone's font size (up to 200%).
+    val tileHeight = winnerTileHeightDp(count, LocalDensity.current.fontScale).dp
     val nameSize = when {
         count <= 2 -> 17.sp
         count == 3 -> 15.sp
@@ -1480,6 +1502,7 @@ fun TeamSegment(
             color = if (isWinner) winnerTextColor else CueCream,
             textAlign = TextAlign.Center,
             maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
     }
@@ -1548,6 +1571,7 @@ fun BallAssignmentRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         BallChip(
+            teamName = teamAName,
             striped = solidsTeam == 2,
             assigned = solidsTeam != null,
             accent = colorA,
@@ -1555,6 +1579,7 @@ fun BallAssignmentRow(
             onClick = { onAssign(if (solidsTeam == 1) null else 1) }
         )
         BallChip(
+            teamName = teamBName,
             striped = solidsTeam == 1,
             assigned = solidsTeam != null,
             accent = colorB,
@@ -1567,14 +1592,23 @@ fun BallAssignmentRow(
 /** A tappable chip showing a team's ball group (or an invitation to set one). */
 @Composable
 fun BallChip(
+    teamName: String,
     striped: Boolean,
     assigned: Boolean,
     accent: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    // TalkBack: "Ann: solids. Button, double-tap to change", not just "solids".
+    val spoken = if (assigned) {
+        stringResource(R.string.balls_team_description, teamName, stringResource(if (striped) R.string.balls_stripes else R.string.balls_solids))
+    } else {
+        stringResource(R.string.balls_team_unset_description, teamName)
+    }
+    val changeLabel = stringResource(R.string.change_balls)
     Row(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (assigned) accent.copy(alpha = 0.16f) else Color.Transparent)
             .border(
@@ -1583,6 +1617,11 @@ fun BallChip(
                 shape = RoundedCornerShape(10.dp)
             )
             .clickable { onClick() }
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                role = Role.Button
+                onClick(label = changeLabel) { onClick(); true }
+            }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1593,7 +1632,8 @@ fun BallChip(
             fontSize = 11.sp,
             fontWeight = if (assigned) FontWeight.SemiBold else FontWeight.Normal,
             color = if (assigned) CueCream else OnSurfaceMuted,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1658,10 +1698,12 @@ fun CoinFlipDialog(
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val angle = remember { Animatable(0f) }
+    // The outcome is saved state (it's already the coin toss on the card), so after
+    // turning the phone the dialog still says who breaks, with that face up.
+    var resultTeam by rememberSaveable { mutableStateOf<Int?>(null) }
+    val angle = remember { Animatable(if (resultTeam == 2) 180f else 0f) }
     val lift = remember { Animatable(0f) }
     var isFlipping by remember { mutableStateOf(false) }
-    var resultTeam by remember { mutableStateOf<Int?>(null) }
     var burstTrigger by remember { mutableStateOf(0) }
 
     fun startFlip() {
@@ -1761,12 +1803,13 @@ fun WheelSpinDialog(
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val angle = remember { Animatable(0f) }
+    val sweep = 360f / teamNames.size
+    var resultIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Land back on the saved outcome after turning the phone.
+    val angle = remember { Animatable(resultIndex?.let { -((it + 0.5f) * sweep) } ?: 0f) }
     var isSpinning by remember { mutableStateOf(false) }
-    var resultIndex by remember { mutableStateOf<Int?>(null) }
     var burstTrigger by remember { mutableStateOf(0) }
     val textMeasurer = rememberTextMeasurer()
-    val sweep = 360f / teamNames.size
 
     fun startSpin() {
         if (isSpinning) return
@@ -1890,13 +1933,15 @@ fun TiebreakerShell(
 ) {
     Dialog(onDismissRequest = { if (!isBusy) onDismiss() }) {
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SurfaceVariant)) {
+            // Scrolls when it can't fit: a phone on its side, or a large font size.
             Column(
                 modifier = Modifier
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp)
                     .width(300.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(title, color = CueCream, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(title, color = CueCream, fontWeight = FontWeight.Bold, fontSize = 18.sp, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.tiebreaker_note),
@@ -1952,26 +1997,49 @@ fun TiebreakerShell(
 /** A row of tappable color swatches. */
 @Composable
 fun ColorPickerRow(selected: Color, onSelect: (Color) -> Unit) {
+    val names = stringArrayResource(R.array.team_color_names)
+    // One radio group: TalkBack reads "Brass, radio button, selected, 2 of 10".
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        TeamColorChoices.forEach { choice ->
+        TeamColorChoices.forEachIndexed { i, choice ->
             val isSelected = choice.toArgb() == selected.toArgb()
+            val name = names.getOrElse(i) { "${i + 1}" }
+            // A 48dp touch target around the 30dp swatch.
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(choice)
-                    .border(
-                        width = if (isSelected) 3.dp else 1.dp,
-                        color = if (isSelected) CueCream else Color.Black.copy(alpha = 0.35f),
-                        shape = CircleShape
-                    )
-                    .clickable { onSelect(choice) }
-            )
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(choice) })
+                    .semantics { contentDescription = name },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(choice)
+                        .border(
+                            width = if (isSelected) 3.dp else 1.dp,
+                            color = if (isSelected) CueCream else Color.Black.copy(alpha = 0.35f),
+                            shape = CircleShape
+                        )
+                ) {
+                    if (isSelected) {
+                        // Not colour alone: a tick on the picked swatch.
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = null,
+                            tint = contrastingTextColor(choice),
+                            modifier = Modifier.size(18.dp).align(Alignment.Center)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1984,8 +2052,16 @@ class TeamDraft(
     initialName: String = "",
     initialPlayers: List<String> = emptyList(),
     initialColor: Color,
-    private val teamId: String = UUID.randomUUID().toString()
+    val teamId: String = UUID.randomUUID().toString()
 ) {
+    /** What's been typed so far, as plain values for saved state. */
+    fun values(): DraftValues = DraftValues(name, players.toList(), color.toArgb(), teamId)
+
+    companion object {
+        fun from(values: DraftValues): TeamDraft =
+            TeamDraft(values.name, values.players, Color(values.colorArgb), values.teamId)
+    }
+
     var name by mutableStateOf(initialName)
     var color by mutableStateOf(initialColor)
     val players = mutableStateListOf<String>().apply { addAll(initialPlayers) }
@@ -2006,6 +2082,17 @@ class TeamDraft(
         else -> fallback
     }
 }
+
+/**
+ * Saves the teams being typed into New matchup or Matchup settings, so turning the
+ * phone (or Android closing the app in the background) doesn't wipe them.
+ */
+val TeamDraftsSaver: Saver<SnapshotStateList<TeamDraft>, String> = Saver(
+    save = { drafts -> encodeDrafts(drafts.map { it.values() }) },
+    restore = { text ->
+        decodeDrafts(text)?.let { values -> mutableStateListOf<TeamDraft>().apply { addAll(values.map(TeamDraft::from)) } }
+    }
+)
 
 /**
  * Editor for the full list of teams in a matchup: add or remove teams, rename
@@ -2037,7 +2124,11 @@ fun TeamDraftEditor(drafts: SnapshotStateList<TeamDraft>, knownPlayers: List<Str
                     Text(stringResource(R.string.team_number, index + 1), color = Brass, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 if (drafts.size > 2) {
-                    TextButton(onClick = { drafts.removeAt(index) }) {
+                    val removeTeam = stringResource(R.string.remove_team_n, index + 1)
+                    TextButton(
+                        onClick = { drafts.removeAt(index) },
+                        modifier = Modifier.semantics { contentDescription = removeTeam }
+                    ) {
                         Text(stringResource(R.string.action_remove), color = OnSurfaceMuted, fontSize = 12.sp)
                     }
                 }
@@ -2080,7 +2171,7 @@ fun AddMatchupDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<Team>) -> Unit
 ) {
-    val drafts = remember {
+    val drafts = rememberSaveable(saver = TeamDraftsSaver) {
         mutableStateListOf(
             TeamDraft(initialColor = defaultTeamColor(0)),
             TeamDraft(initialColor = defaultTeamColor(1))
@@ -2136,7 +2227,7 @@ fun MatchupSettingsDialog(
     onDismiss: () -> Unit,
     onArchive: () -> Unit = {}
 ) {
-    val drafts = remember {
+    val drafts = rememberSaveable(matchup.id, saver = TeamDraftsSaver) {
         mutableStateListOf<TeamDraft>().apply {
             matchup.teams.forEachIndexed { i, t ->
                 add(
@@ -2150,7 +2241,7 @@ fun MatchupSettingsDialog(
             }
         }
     }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2537,7 +2628,9 @@ fun HistoryDialog(
     onDismiss: () -> Unit
 ) {
     val formatter = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
-    var editing by remember { mutableStateOf<GameResult?>(null) }
+    // The game being fixed, by when it was played, so the dialog survives turning the phone.
+    var editingAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editing = editingAt?.let { at -> matchup.history.firstOrNull { it.timestamp == at } }
     val colors = matchup.teamColors()
     // Everything below is built from the games in the chosen period.
     val shown = matchup.inPeriod(period, now, zone)
@@ -2734,9 +2827,9 @@ fun HistoryDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable(onClickLabel = stringResource(R.string.fix_or_delete)) { editing = result }
+                                .clickable(onClickLabel = stringResource(R.string.fix_or_delete)) { editingAt = result.timestamp }
                                 .padding(vertical = 4.dp, horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -2778,13 +2871,13 @@ fun HistoryDialog(
             dateText = formatter.format(Date(result.timestamp)),
             onSave = { winner, breaker ->
                 onFixResult(result, winner, breaker)
-                editing = null
+                editingAt = null
             },
             onDelete = {
                 onDeleteResult(result)
-                editing = null
+                editingAt = null
             },
-            onDismiss = { editing = null }
+            onDismiss = { editingAt = null }
         )
     }
 }
@@ -2804,9 +2897,9 @@ fun EditResultDialog(
     onDismiss: () -> Unit
 ) {
     val colors = matchup.teamColors()
-    var selected by remember(result) { mutableStateOf(result.winnerTeam) }
-    var breaker by remember(result) { mutableStateOf(result.breakerTeam) }
-    var confirmDelete by remember(result) { mutableStateOf(false) }
+    var selected by rememberSaveable(result) { mutableStateOf(result.winnerTeam) }
+    var breaker by rememberSaveable(result) { mutableStateOf(result.breakerTeam) }
+    var confirmDelete by rememberSaveable(result) { mutableStateOf(false) }
     val gameNumber = matchup.gameNumberOf(result) ?: return
 
     AlertDialog(
@@ -2880,7 +2973,7 @@ fun EditResultDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .selectable(
                                     selected = breaker == choice,
@@ -2992,11 +3085,11 @@ fun LeaderboardDialog(
     val ranks = leaderboardRanks(standings)
     val context = LocalContext.current
     val anyGames = standings.any { it.games > 0 }
-    var profileOf by remember { mutableStateOf<String?>(null) }
+    var profileOf by rememberSaveable { mutableStateOf<String?>(null) }
     // The opponent whose rivalry with [profileOf] is open, from their player card.
-    var rivalOf by remember { mutableStateOf<String?>(null) }
+    var rivalOf by rememberSaveable { mutableStateOf<String?>(null) }
     // The player being renamed from their card, and the rename just saved (for Undo).
-    var renamingName by remember { mutableStateOf<String?>(null) }
+    var renamingName by rememberSaveable { mutableStateOf<String?>(null) }
     var renamed by remember { mutableStateOf<RenameDone?>(null) }
 
     AlertDialog(
@@ -3197,6 +3290,7 @@ fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 if (standing.games > 0) {
@@ -3369,6 +3463,7 @@ private fun RecordRow(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Text(record, color = OnSurfaceMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -3412,7 +3507,7 @@ private fun HighlightTile(highlight: Highlight, modifier: Modifier = Modifier) {
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = highlight.spoken }
     ) {
-        Text(highlight.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(highlight.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             highlight.value,

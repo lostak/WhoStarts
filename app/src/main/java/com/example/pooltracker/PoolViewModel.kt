@@ -35,6 +35,12 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     var dismissedRecap by mutableStateOf<Long?>(null)
         private set
 
+    /**
+     * A backup that's been read and is waiting on the "Restore?" dialog. Kept here
+     * rather than in the screen so turning the phone doesn't close the dialog.
+     */
+    var pendingRestore by mutableStateOf<Backup?>(null)
+
     init {
         matchups.addAll(Storage.load(app))
         hapticsOn = Storage.loadHaptics(app)

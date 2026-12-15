@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -94,6 +95,8 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
 
                 RivalrySectionHeading(rivalry.recent().size.coerceAtLeast(1).let { pluralText(R.plurals.rivalry_last_games, it, it) })
                 val recentText = rivalry.recentSpoken()
+                // The lettered circles grow with a large font size so the letters aren't cut off.
+                val badgeSize = (28f * LocalDensity.current.fontScale.coerceIn(1f, 1.7f)).dp
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -114,7 +117,7 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
                         }
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(badgeSize)
                                 .clip(CircleShape)
                                 .background(fill)
                                 .border(1.5.dp, if (m == Meeting.OTHER) OnSurfaceMuted else fill, CircleShape),
@@ -125,7 +128,8 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
                                 color = onFill,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Clip
                             )
                         }
                     }

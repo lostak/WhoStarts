@@ -1,5 +1,10 @@
 package com.example.pooltracker
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -216,14 +221,15 @@ private fun RaceScoreLine(matchup: Matchup, state: RaceState, colors: List<Color
  * Pick a race length and start it: quick picks (3, 5, 7, 9) and a − / + stepper
  * for anything from 2 to 25. Starts on the last length played here.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StartRaceDialog(
     matchup: Matchup,
     onStart: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var target by remember { mutableIntStateOf(matchup.suggestedRaceTarget.coerceIn(RACE_TARGET_RANGE)) }
+    // Kept when the phone is turned while the dialog is open.
+    var target by rememberSaveable { mutableIntStateOf(matchup.suggestedRaceTarget.coerceIn(RACE_TARGET_RANGE)) }
     val replacing = matchup.currentRace()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -233,7 +239,11 @@ fun StartRaceDialog(
         icon = { Icon(FlagIcon, contentDescription = null, tint = Brass) },
         title = { Text(stringResource(R.string.start_a_race), modifier = Modifier.semantics { heading() }) },
         text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Scrolls on a phone on its side; the quick picks wrap at a large font size.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
                     stringResource(R.string.start_race_hint),
                     color = OnSurfaceMuted,
@@ -250,9 +260,8 @@ fun StartRaceDialog(
                     )
                 }
                 Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                 ) {
                     RACE_QUICK_PICKS.forEach { n ->
                         val chipDescription = stringResource(R.string.race_to, n)

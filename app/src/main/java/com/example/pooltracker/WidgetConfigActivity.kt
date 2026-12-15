@@ -7,6 +7,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -130,60 +133,66 @@ private fun WidgetConfigScreen(
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
         val direction = LocalLayoutDirection.current
-        LazyColumn(
-            modifier = Modifier.selectableGroup(),
-            // Scaffold's padding covers the top bar, status bar and nav bar (and the
-            // sides in landscape), so no row ends up under any of them.
-            contentPadding = PaddingValues(
-                start = padding.calculateStartPadding(direction),
-                end = padding.calculateEndPadding(direction),
-                top = padding.calculateTopPadding() + 8.dp,
-                bottom = padding.calculateBottomPadding() + 16.dp
-            )
-        ) {
-            if (notice != null) {
-                item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(notice, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
-                    }
-                }
-            }
-            item {
-                Text(
-                    stringResource(R.string.widget_pick_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        // On a tablet or a phone on its side the list stays a readable width, centred.
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                // Scaffold's padding covers the top bar, status bar and nav bar (and the
+                // sides in landscape), so no row ends up under any of them.
+                contentPadding = PaddingValues(
+                    start = padding.calculateStartPadding(direction),
+                    end = padding.calculateEndPadding(direction),
+                    top = padding.calculateTopPadding() + 8.dp,
+                    bottom = padding.calculateBottomPadding() + 16.dp
                 )
-            }
-            items(choices, key = { it.matchupId ?: "follow" }) { choice ->
-                val isSelected = choice.matchupId == selected
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 64.dp)
-                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onPick(choice.matchupId) })
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    // The row handles the tap and announces the state.
-                    RadioButton(selected = isSelected, onClick = null)
-                    Spacer(Modifier.width(16.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(choice.label, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            choice.detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            ) {
+                if (notice != null) {
+                    item {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(notice, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
+                        }
                     }
                 }
-                if (choice.matchupId == null && choices.size > 1) {
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                item {
+                    Text(
+                        stringResource(R.string.widget_pick_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+                items(choices, key = { it.matchupId ?: "follow" }) { choice ->
+                    val isSelected = choice.matchupId == selected
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp)
+                            .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onPick(choice.matchupId) })
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        // The row handles the tap and announces the state.
+                        RadioButton(selected = isSelected, onClick = null)
+                        Spacer(Modifier.width(16.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(choice.label, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                choice.detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (choice.matchupId == null && choices.size > 1) {
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    }
                 }
             }
         }
