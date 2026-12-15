@@ -1,5 +1,7 @@
 package com.example.pooltracker
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,7 +60,10 @@ fun RenamePlayerDialog(
     onRename: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(from, TextRange(0, from.length))) }
+    // What's been typed survives turning the phone.
+    var field by rememberSaveable(from, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(from, TextRange(0, from.length)))
+    }
     val plan = remember(field.text, allMatchups) { planPlayerRename(allMatchups, from, field.text) }
     val others = remember(allMatchups) {
         playerStandings(allMatchups).map { it.name }.filter { playerKey(it) != playerKey(from) }
@@ -81,6 +86,7 @@ fun RenamePlayerDialog(
             Column(
                 modifier = Modifier
                     .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(top = 2.dp)
             ) {
                 Text(stringResource(R.string.rename_player_hint), color = OnSurfaceMuted, fontSize = 13.sp)

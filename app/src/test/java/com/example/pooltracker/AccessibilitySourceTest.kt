@@ -1,0 +1,70 @@
+package com.example.pooltracker
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.w3c.dom.Element
+import org.junit.Test
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+
+/**
+ * Source checks that keep the app usable with TalkBack and big fingers, and keep
+ * dialogs open when the phone is turned. Like StringResourcesTest, a pragmatic
+ * read of the Kotlin sources rather than a lint rule.
+ */
+class AccessibilitySourceTest {
+
+    private val srcDir: File = listOf("src/main", "app/src/main")
+        .map { File(it) }
+        .firstOrNull { File(it, "java").isDirectory }
+        ?: error("Run from the project or app directory: can't find src/main")
+    private val kotlinFiles = File(srcDir, "java").walkTopDown().filter { it.extension == "kt" }.toList()
+
+    @Test
+    fun tappableRowsAreAtLeast48dpTall() {
+        // A `heightIn(min = N.dp)` that sets up something tappable must give it 48dp.
+        val minHeight = Regex("""heightIn\(min = (\d+)\.dp\)""")
+        val tappable = Regex("""\.(clickable|selectable|toggleable)\b""")
+        val offenders = mutableListOf<String>()
+        for (file in kotlinFiles) {
+            val lines = file.readLines()
+            lines.forEachIndexed { i, line ->
+                val m = minHeight.find(line) ?: return@forEachIndexed
+                val dp = m.groupValues[1].toInt()
+                val chain = lines.subList(i, minOf(lines.size, i + 4)).joinToString("\n")
+                if (dp < 48 && tappable.containsMatchIn(chain)) offenders += "${file.name}:${i + 1}  ${line.trim()}"
+            }
+        }
+        assertTrue("Touch targets under 48dp:\n  " + offenders.joinToString("\n  "), offenders.isEmpty())
+    }
+
+    @Test
+    fun openDialogsSurviveTurningThePhone() {
+        // `var showX by remember { mutableStateOf(false) }` loses the dialog on rotation;
+        // use rememberSaveable (menus that close on rotation anyway are fine).
+        val lost = Regex("""var (show\w+) by remember \{""")
+        val offenders = kotlinFiles.flatMap { file ->
+            file.readLines().mapIndexedNotNull { i, line ->
+                lost.find(line)?.let { "${file.name}:${i + 1}  ${it.groupValues[1]}" }
+            }
+        }
+        assertTrue("Use rememberSaveable for:\n  " + offenders.joinToString("\n  "), offenders.isEmpty())
+    }
+
+    @Test
+    fun everyTeamColorHasASpokenName() {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(srcDir, "res/values/strings.xml"))
+        val arrays = doc.getElementsByTagName("string-array")
+        val names = (0 until arrays.length).map { arrays.item(it) as Element }
+            .first { it.getAttribute("name") == "team_color_names" }
+            .getElementsByTagName("item")
+        assertEquals(TeamColorArgbs.size, names.length)
+        for (i in 0 until names.length) assertTrue(names.item(i).textContent.isNotBlank())
+    }
+
+    @Test
+    fun theTouchTargetCheckCatchesWhatItShould() {
+        val minHeight = Regex("""heightIn\(min = (\d+)\.dp\)""")
+        assertEquals("40", minHeight.find(".heightIn(min = 40.dp)")!!.groupValues[1])
+    }
+}

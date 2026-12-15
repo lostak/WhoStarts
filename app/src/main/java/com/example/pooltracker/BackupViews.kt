@@ -1,5 +1,6 @@
 package com.example.pooltracker
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -86,7 +87,7 @@ fun RestoreBackupDialog(
 ) {
     val snapshot = current.toList()
     val plan = remember(backup, snapshot) { mergeBackup(snapshot, backup.matchups) }
-    var mode by remember { mutableStateOf(RestoreMode.MERGE) }
+    var mode by rememberSaveable { mutableStateOf(RestoreMode.MERGE) }
     val canChoose = snapshot.isNotEmpty()
     val effective = if (canChoose) mode else RestoreMode.REPLACE
     AlertDialog(
