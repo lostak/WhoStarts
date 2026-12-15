@@ -7,6 +7,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Test
@@ -84,7 +85,8 @@ class StoreScreenshots {
 
     /** The same tables, last played [hoursAgo] hours ago, for the next day's recap card. */
     private fun playedHoursAgo(hoursAgo: Long) = listOf(
-        rivalry.copy(history = history("1211221121212211112121112", endedMinutesAgo = hoursAgo * 60)),
+        // Mike goes 4-1 on the night, so the recap has a clear MVP.
+        rivalry.copy(history = history("1211221121212211112111211", endedMinutesAgo = hoursAgo * 60)),
         doubles.copy(history = history("21122121221", endedMinutesAgo = hoursAgo * 60 + 5)),
         threeWay.copy(history = history("1323121332213", endedMinutesAgo = hoursAgo * 60 + 10))
     )
@@ -132,20 +134,34 @@ class StoreScreenshots {
         device.wait(Until.findObject(selector), 10_000)!!.click()
     }
 
-    /** Taps [selector] in a scrolling dialog, scrolling it into view first if it's below the fold. */
+    /**
+     * Taps [selector] in a scrolling dialog, scrolling the dialog (not the screen behind
+     * it, and never by touching outside it, which would close it) until it's in view.
+     */
     private fun tapInDialog(selector: androidx.test.uiautomator.BySelector) {
         device.wait(Until.hasObject(selector), 10_000)
-        repeat(4) {
+        repeat(6) {
             val target = device.findObject(selector)
-            if (target != null && target.visibleBounds.height() > 40) {
+            if (target != null && target.visibleBounds.height() >= 40) {
                 target.click()
                 return
             }
-            val w = device.displayWidth / 2
-            device.swipe(w, device.displayHeight * 2 / 3, w, device.displayHeight / 3, 25)
+            // The dialog's scroller is the smallest tall scrollable on screen: the home list
+            // behind it is bigger, and rows like Recent form only scroll sideways.
+            val scroller = device.findObjects(By.scrollable(true))
+                .filter { it.visibleBounds.height() >= device.displayHeight / 5 }
+                .minByOrNull { it.visibleBounds.width() * it.visibleBounds.height() }
+                ?: return@repeat
+            scroller.scroll(Direction.DOWN, 0.5f)
             Thread.sleep(600)
         }
-        device.findObject(selector)!!.click()
+        val target = device.wait(Until.findObject(selector), 5_000)
+        if (target == null) {
+            // Leave the screen's layout next to the shots (uploaded as a workflow artifact) to debug from.
+            device.dumpWindowHierarchy(File(outDir, "missing-${selector.hashCode()}.xml"))
+            error("Couldn't find $selector")
+        }
+        target.click()
     }
 
     /** Opens the leaderboard from the top bar's star, then [player]'s card. */
