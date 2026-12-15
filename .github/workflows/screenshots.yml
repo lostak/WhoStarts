@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "store: refresh the Play Store screenshots. qa: every screen in both themes at 100% and 200% font, busy and empty, uploaded as an artifact only"
+        description: "store: refresh the Play Store screenshots. qa: every screen in both themes at 100% and 200% font, busy and empty, committed to the branch under qa-screens/"
         type: choice
         options: [ store, qa ]
         default: store
@@ -88,22 +88,22 @@ jobs:
           name: ${{ env.SUITE == 'qa' && 'qa-screens' || 'store-screenshots' }}-${{ matrix.name }}
           path: screens/
 
-      # A QA run's screens go to a throwaway branch of their own (qa-screens/<run>/<device>),
-      # where they can be fetched and looked over; delete it once done.
-      - name: Push QA screens to a throwaway branch
-        if: env.SUITE == 'qa'
-        env:
-          TOKEN: ${{ github.token }}
+      # A QA run's screens (smaller JPEGs, layout dumps and issues.txt) are committed to the
+      # branch it ran on, under qa-screens/<device>/, to be looked over and then deleted
+      # before the branch is merged. Never on the default branch: there they're only uploaded.
+      - name: Commit QA screens to the branch
+        if: env.SUITE == 'qa' && github.ref_name != github.event.repository.default_branch
         run: |
           pip install --quiet pillow
-          python3 tools/qa_pack.py screens "$RUNNER_TEMP/qa/${{ matrix.name }}"
-          cd "$RUNNER_TEMP/qa"
-          git init -q
+          python3 tools/qa_pack.py screens "qa-screens/${{ matrix.name }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -qm "QA screens: ${{ matrix.name }} from ${{ github.ref_name }}"
-          git push -q "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" HEAD:refs/heads/qa-screens/${{ github.run_id }}/${{ matrix.name }}
+          git add qa-screens
+          git commit -qm "QA screens: ${{ matrix.name }} (delete before merging) [skip ci]"
+          for i in 1 2 3 4 5 6; do
+            git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break
+            sleep $((i * 5))
+          done
 
       - name: Commit screenshots to repo
         if: env.SUITE == 'store'

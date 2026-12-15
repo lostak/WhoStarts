@@ -1,5 +1,8 @@
 """Pack a QA run (app/src/androidTest/.../QaScreens.kt) for a person to look over.
 
+The screenshots workflow (suite "qa") commits the result to the branch under qa-screens/;
+delete that folder before merging.
+
   python3 tools/qa_pack.py <screens dir> <out dir>
 
 Copies every screenshot as a smaller JPEG with its layout dump, and writes issues.txt:
