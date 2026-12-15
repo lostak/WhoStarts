@@ -178,6 +178,10 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showArchive by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showYearReview by rememberSaveable { mutableStateOf(false) }
+    // Tournaments: the list, setting up a new one, and the one whose bracket is open (by id).
+    var showTournaments by rememberSaveable { mutableStateOf(false) }
+    var showNewTournament by rememberSaveable { mutableStateOf(false) }
+    var openTournamentId by rememberSaveable { mutableStateOf<String?>(null) }
     // Whether the leaderboard was opened from the session card (this sitting only).
     var leaderboardForSession by rememberSaveable { mutableStateOf(false) }
     // All time, this month or this year; kept while the app is open.
@@ -216,6 +220,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val byId = viewModel.matchups.associateBy { it.id }
     val orderedMatchups = homeIds.mapNotNull { byId[it] }.filterNot { it.archived }
     val archived = archivedOrder(viewModel.matchups)
+    // Tournaments under way first, then finished ones; each under way gets a card on the home screen.
+    val tournamentStates = tournamentOrder(viewModel.tournaments.toList())
+    val tournamentsUnderWay = tournamentStates.filterNot { it.isFinished }
     val now = maxOf(clock, System.currentTimeMillis())
     val undoLabel = stringResource(R.string.action_undo)
     val raceStoppedMessage = stringResource(R.string.race_stopped_message)
@@ -382,9 +389,10 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         if (uri != null) {
             val snapshot = viewModel.matchups.toList()
             val haptics = viewModel.hapticsOn
+            val tournaments = viewModel.tournaments.toList()
             scope.launch {
                 val saved = withContext(Dispatchers.IO) {
-                    runCatching { context.writeBackup(uri, snapshot, System.currentTimeMillis(), haptics) }.isSuccess
+                    runCatching { context.writeBackup(uri, snapshot, System.currentTimeMillis(), haptics, tournaments) }.isSuccess
                 }
                 showMessage(if (saved) backedUpMessage(snapshot) else context.getString(R.string.backup_save_failed))
             }
@@ -447,6 +455,14 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             onClick = {
                                 menuOpen = false
                                 showYearReview = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.tournaments)) },
+                            leadingIcon = { Icon(TrophyIcon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                menuOpen = false
+                                if (viewModel.tournaments.isEmpty()) showNewTournament = true else showTournaments = true
                             }
                         )
                         val haptics = viewModel.hapticsOn
@@ -593,6 +609,12 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.add_first_matchup), fontWeight = FontWeight.Bold)
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(onClick = { if (viewModel.tournaments.isEmpty()) showNewTournament = true else showTournaments = true }) {
+                        Icon(TrophyIcon, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.start_a_tournament), color = ChalkBlue)
+                    }
                 }
             }
         } else {
@@ -638,6 +660,12 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 onOpen = { leaderboardForRecap = true; leaderboardForSession = false; showLeaderboard = true },
                                 onClose = { viewModel.dismissRecap(recap.session.start) }
                             )
+                        }
+                    }
+                    // A tournament under way: who's on the table or up next, one tap from the bracket.
+                    tournamentsUnderWay.forEach { t ->
+                        item(key = "tournament-" + t.tournament.id) {
+                            TournamentCard(state = t, zone = zone, onOpen = { openTournamentId = t.tournament.id })
                         }
                     }
                     if (tip != null) {
@@ -774,7 +802,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val playerRenaming = PlayerRenaming(
         allMatchups = viewModel.matchups.toList(),
         rename = { from, to -> viewModel.renamePlayer(from, to) },
-        undo = { done -> viewModel.replaceAll(done.before) }
+        undo = { done -> viewModel.undoRename(done) }
     )
     if (showLeaderboard) {
         // If the session goes stale while its leaderboard is open, fall back to all time.
@@ -831,6 +859,74 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         )
     }
 
+    if (showTournaments) {
+        TournamentListDialog(
+            states = tournamentStates,
+            zone = zone,
+            onOpen = { id -> openTournamentId = id },
+            onNew = { showNewTournament = true },
+            onDismiss = { showTournaments = false }
+        )
+    }
+    if (showNewTournament) {
+        NewTournamentDialog(
+            knownPlayers = viewModel.knownPlayers,
+            ratings = { playerRatings(viewModel.matchups.toList()) },
+            zone = zone,
+            onCreate = { t ->
+                viewModel.addTournament(t)
+                showNewTournament = false
+                showTournaments = false
+                openTournamentId = t.id
+            },
+            onDismiss = { showNewTournament = false }
+        )
+    }
+    // The open bracket follows the live tournament as games come in.
+    val openTournament = openTournamentId?.let { id -> tournamentStates.firstOrNull { it.tournament.id == id } }
+    LaunchedEffect(openTournamentId, openTournament == null) {
+        if (openTournamentId != null && openTournament == null) openTournamentId = null
+    }
+    openTournament?.let { state ->
+        val tournamentId = state.tournament.id
+        TournamentDialog(
+            state = state,
+            matchups = viewModel.matchups.toList(),
+            zone = zone,
+            onStart = { matchId ->
+                if (viewModel.startTournamentMatch(tournamentId, matchId) != null && viewModel.hapticsOn) {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
+            },
+            onGameWon = { matchupId, team ->
+                val m = viewModel.matchups.find { it.id == matchupId }
+                if (m != null && viewModel.recordResult(m, team) != null && viewModel.hapticsOn) {
+                    val feel = viewModel.matchups.find { it.id == matchupId }?.resultFeel() ?: ResultFeel.ORDINARY
+                    scope.launch { view.playResultHaptic(feel) }
+                }
+            },
+            onUndoGame = { matchupId, result -> viewModel.undoResult(matchupId, result) },
+            onWalkover = { matchId, seed -> viewModel.awardWalkover(tournamentId, matchId, seed) },
+            onReopen = { matchId -> viewModel.reopenMatch(tournamentId, matchId) },
+            onDelete = {
+                openTournamentId = null
+                val removed = viewModel.deleteTournament(tournamentId)
+                if (removed != null) {
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val action = snackbarHostState.showSnackbar(
+                            message = context.getString(R.string.tournament_deleted),
+                            actionLabel = undoLabel,
+                            duration = SnackbarDuration.Short
+                        )
+                        if (action == SnackbarResult.ActionPerformed) viewModel.restoreTournament(removed.first, removed.second)
+                    }
+                }
+            },
+            onDismiss = { openTournamentId = null }
+        )
+    }
+
     pendingRestore?.let { backup ->
         RestoreBackupDialog(
             backup = backup,
@@ -841,15 +937,22 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 historyTargetId = null
                 showLeaderboard = false
                 showArchive = false
+                openTournamentId = null
+                showTournaments = false
                 val hapticsBefore = viewModel.hapticsOn
                 val message: String
                 val before: List<Matchup>
+                // Tournaments go first, so saving the matchups brings their scores up to date.
+                val tournamentsBefore = viewModel.tournaments.toList()
                 if (mode == RestoreMode.MERGE) {
                     // Worked out again from what's here now; this phone's settings stay as they are.
                     val plan = mergeBackup(viewModel.matchups.toList(), backup.matchups)
+                    backup.tournaments?.let { viewModel.replaceTournaments(mergeTournaments(tournamentsBefore, it)) }
                     before = viewModel.replaceAll(plan.matchups)
                     message = plan.mergedMessage()
                 } else {
+                    // A backup from before tournaments leaves this phone's alone.
+                    backup.tournaments?.let { viewModel.replaceTournaments(it) }
                     before = viewModel.replaceAll(backup.matchups)
                     backup.hapticsOn?.let { viewModel.setHaptics(it) }
                     message = backup.restoredMessage()
@@ -862,6 +965,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         duration = SnackbarDuration.Long
                     )
                     if (action == SnackbarResult.ActionPerformed) {
+                        viewModel.replaceTournaments(tournamentsBefore)
                         viewModel.replaceAll(before)
                         viewModel.setHaptics(hapticsBefore)
                     }

@@ -43,9 +43,15 @@ import androidx.compose.ui.unit.sp
 import java.time.ZoneId
 
 /** Writes a backup of [matchups] to the file the player just created. Throws on failure. */
-fun Context.writeBackup(uri: Uri, matchups: List<Matchup>, savedAt: Long, hapticsOn: Boolean? = null) {
+fun Context.writeBackup(
+    uri: Uri,
+    matchups: List<Matchup>,
+    savedAt: Long,
+    hapticsOn: Boolean? = null,
+    tournaments: List<Tournament>? = null
+) {
     val out = contentResolver.openOutputStream(uri) ?: throw java.io.IOException("No output stream")
-    out.use { it.write(encodeBackup(matchups, savedAt, hapticsOn).toByteArray(Charsets.UTF_8)) }
+    out.use { it.write(encodeBackup(matchups, savedAt, hapticsOn, tournaments).toByteArray(Charsets.UTF_8)) }
 }
 
 /** Reads and checks the backup file the player picked. Throws [BackupException] (or an IO error). */
@@ -104,6 +110,9 @@ fun RestoreBackupDialog(
             ) {
                 Text(contentsLabel(backup.matchups), color = CueCream, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 backup.dateLine(zone)?.let { Text(it, color = OnSurfaceMuted, fontSize = 13.sp) }
+                backup.tournaments?.takeIf { it.isNotEmpty() }?.let {
+                    Text(pluralText(R.plurals.backup_tournaments, it.size, it.size), color = OnSurfaceMuted, fontSize = 13.sp)
+                }
                 if (!canChoose) {
                     Spacer(modifier = Modifier.height(10.dp))
                     backup.previewLines().forEach { line -> Text(line, color = CueCream, fontSize = 14.sp) }

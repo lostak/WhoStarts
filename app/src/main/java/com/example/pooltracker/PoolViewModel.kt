@@ -11,6 +11,9 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
 
     val matchups = mutableStateListOf<Matchup>()
 
+    /** Tournaments, under way and finished; each match's score follows its race in [matchups]. */
+    val tournaments = mutableStateListOf<Tournament>()
+
     /** Every distinct player name seen across all matchups, for autocomplete suggestions. */
     val knownPlayers: List<String>
         get() = matchups
@@ -43,6 +46,8 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         matchups.addAll(Storage.load(app))
+        tournaments.addAll(Storage.loadTournaments(app))
+        syncTournaments()
         hapticsOn = Storage.loadHaptics(app)
         themeMode = Storage.loadThemeMode(app)
         dismissedTips = Storage.loadDismissedTips(app)
@@ -71,6 +76,7 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         if (Storage.encode(stored) == Storage.encode(matchups)) return
         matchups.clear()
         matchups.addAll(stored)
+        syncTournaments()
     }
 
     fun setHaptics(on: Boolean) {
@@ -87,6 +93,7 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun persist() {
         Storage.save(getApplication(), matchups)
+        syncTournaments()
         // Keep the home-screen widget in step with every change made in the app.
         WhoStartsWidget.refresh(getApplication())
     }
@@ -112,7 +119,110 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     fun renamePlayer(from: String, to: String): RenameDone? {
         val plan = planPlayerRename(matchups.toList(), from, to)
         if (!plan.canApply) return null
-        return RenameDone(plan, replaceAll(plan.matchups))
+        // Tournaments name players too: rename them there as well, so the bracket follows
+        // (before the matchups are saved, which brings every match's score up to date).
+        val tournamentsBefore = tournaments.toList()
+        replaceTournaments(tournamentsBefore.map { it.withPlayerRenamed(playerKey(from), cleanPlayerName(to)) })
+        return RenameDone(plan, replaceAll(plan.matchups), tournamentsBefore)
+    }
+
+    /** Undo a rename from the player card: the matchups and the tournaments as they were. */
+    fun undoRename(done: RenameDone) {
+        done.tournamentsBefore?.let { replaceTournaments(it) }
+        replaceAll(done.before)
+    }
+
+    /**
+     * Copy each tournament match's score from its race. Called after every change to
+     * the matchups, so a game saved on a card (or the widget), an Undo or a fixed
+     * result moves the bracket on, or back.
+     */
+    private fun syncTournaments() {
+        var changed = false
+        for (i in tournaments.indices) {
+            val synced = tournaments[i].synced(matchups)
+            if (synced !== tournaments[i]) {
+                tournaments[i] = synced
+                changed = true
+            }
+        }
+        if (changed) saveTournaments()
+    }
+
+    private fun saveTournaments() = Storage.saveTournaments(getApplication(), tournaments.toList())
+
+    /**
+     * Swap every tournament for [list] (a restore, a rename, or their Undo). Returns
+     * what was there before. Scores aren't brought up to date here: when the matchups
+     * are being swapped too, do this first, and [replaceAll] then syncs both together.
+     */
+    fun replaceTournaments(list: List<Tournament>): List<Tournament> {
+        val before = tournaments.toList()
+        if (list == before) return before
+        tournaments.clear()
+        tournaments.addAll(list)
+        saveTournaments()
+        return before
+    }
+
+    fun addTournament(tournament: Tournament) {
+        tournaments.removeAll { it.id == tournament.id }
+        tournaments.add(tournament)
+        saveTournaments()
+    }
+
+    /** Delete a tournament (its games stay in each matchup). Returns it and where it was, for Undo. */
+    fun deleteTournament(id: String): Pair<Int, Tournament>? {
+        val idx = tournaments.indexOfFirst { it.id == id }
+        if (idx == -1) return null
+        val gone = tournaments.removeAt(idx)
+        saveTournaments()
+        return idx to gone
+    }
+
+    fun restoreTournament(index: Int, tournament: Tournament) {
+        if (tournaments.any { it.id == tournament.id }) return
+        tournaments.add(index.coerceIn(0, tournaments.size), tournament.synced(matchups))
+        saveTournaments()
+    }
+
+    /**
+     * Start a tournament match: its race goes into the two players' one-on-one
+     * matchup (made if they don't have one). Returns that matchup's id, or null
+     * when the match can't start.
+     */
+    fun startTournamentMatch(tournamentId: String, matchId: String, now: Long = System.currentTimeMillis()): String? {
+        val idx = tournaments.indexOfFirst { it.id == tournamentId }
+        if (idx == -1) return null
+        val all = matchups.toList()
+        val start = tournaments[idx].startMatch(matchId, all, playerRatings(all), now) ?: return null
+        tournaments[idx] = start.tournament
+        saveTournaments()
+        for (m in start.matchups) {
+            val at = matchups.indexOfFirst { it.id == m.id }
+            if (at == -1) matchups.add(m) else if (matchups[at] != m) matchups[at] = m
+        }
+        persist()
+        return start.matchupId
+    }
+
+    /** Send [winnerSeed] through match [matchId] without playing it. */
+    fun awardWalkover(tournamentId: String, matchId: String, winnerSeed: Int) {
+        val idx = tournaments.indexOfFirst { it.id == tournamentId }
+        if (idx == -1) return
+        val updated = tournaments[idx].withWalkover(matchId, winnerSeed, System.currentTimeMillis()) ?: return
+        tournaments[idx] = updated
+        saveTournaments()
+    }
+
+    /** Take back a walkover so the match can be played. */
+    fun reopenMatch(tournamentId: String, matchId: String) {
+        val idx = tournaments.indexOfFirst { it.id == tournamentId }
+        if (idx == -1) return
+        val updated = tournaments[idx].withoutRecord(matchId)
+        if (updated === tournaments[idx]) return
+        tournaments[idx] = updated
+        saveTournaments()
     }
 
     fun addMatchup(teams: List<Team>) {

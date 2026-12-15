@@ -26,9 +26,16 @@ private const val BACKUP_APP = "WhoStarts"
 
 /**
  * A backup read from a file: its matchups, when it was made (null for a bare
- * save), and the Vibrate on results setting (null in backups made before it was kept).
+ * save), the Vibrate on results setting (null in backups made before it was kept)
+ * and its tournaments (null in backups made before tournaments, which then leave
+ * this phone's tournaments alone).
  */
-data class Backup(val matchups: List<Matchup>, val savedAt: Long?, val hapticsOn: Boolean? = null)
+data class Backup(
+    val matchups: List<Matchup>,
+    val savedAt: Long?,
+    val hapticsOn: Boolean? = null,
+    val tournaments: List<Tournament>? = null
+)
 
 /** Why a file couldn't be restored, in words the player can act on. */
 class BackupException(message: String) : Exception(message)
@@ -39,13 +46,21 @@ class BackupException(message: String) : Exception(message)
  * loader, older-save fixes included. Settings go in an optional "settings"
  * object, which older versions of the app simply ignore.
  */
-fun encodeBackup(matchups: List<Matchup>, savedAt: Long, hapticsOn: Boolean? = null): String {
+fun encodeBackup(
+    matchups: List<Matchup>,
+    savedAt: Long,
+    hapticsOn: Boolean? = null,
+    tournaments: List<Tournament>? = null
+): String {
     val obj = JSONObject()
         .put("app", BACKUP_APP)
         .put("format", BACKUP_FORMAT)
         .put("savedAt", savedAt)
     if (hapticsOn != null) obj.put("settings", JSONObject().put(SETTING_VIBRATE, hapticsOn))
-    return obj.put("matchups", JSONArray(Storage.encode(matchups))).toString(2)
+    obj.put("matchups", JSONArray(Storage.encode(matchups)))
+    // Older versions of the app read "matchups" only, so they still restore the games.
+    if (tournaments != null) obj.put("tournaments", JSONArray(Storage.encodeTournaments(tournaments)))
+    return obj.toString(2)
 }
 
 private const val SETTING_VIBRATE = "vibrateOnResults"
@@ -61,6 +76,7 @@ fun decodeBackup(text: String): Backup {
     val notABackup = "That file isn't a WhoStarts backup."
     try {
         var hapticsOn: Boolean? = null
+        var tournaments: List<Tournament>? = null
         val (matchupsJson, savedAt) = when (trimmed.first()) {
             '[' -> trimmed to null
             '{' -> {
@@ -73,6 +89,10 @@ fun decodeBackup(text: String): Backup {
                 val arr = obj.optJSONArray("matchups") ?: throw BackupException(notABackup)
                 // A setting that's missing or garbled is left as it is on the phone.
                 hapticsOn = obj.optJSONObject("settings")?.opt(SETTING_VIBRATE) as? Boolean
+                // Tournaments that can't be read are left out; the games still restore.
+                tournaments = obj.optJSONArray("tournaments")?.let { arr ->
+                    runCatching { Storage.decodeTournaments(arr.toString()) }.getOrElse { emptyList() }
+                }
                 arr.toString() to (if (obj.has("savedAt") && !obj.isNull("savedAt")) obj.optLong("savedAt") else null)
             }
             else -> throw BackupException(notABackup)
@@ -80,7 +100,7 @@ fun decodeBackup(text: String): Backup {
         // The same id twice would make two cards fight over one matchup; keep the first.
         val matchups = Storage.decode(matchupsJson).distinctBy { it.id }
         if (matchups.isEmpty()) throw BackupException("That backup has no matchups in it.")
-        return Backup(matchups, savedAt, hapticsOn)
+        return Backup(matchups, savedAt, hapticsOn, tournaments)
     } catch (e: BackupException) {
         throw e
     } catch (e: JSONException) {

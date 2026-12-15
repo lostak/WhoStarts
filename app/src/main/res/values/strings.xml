@@ -324,6 +324,139 @@
     <!-- TalkBack for one line of the review: "Best run: Ann, 5 wins in a row" -->
     <string name="year_fact_spoken">%1$s: %2$s</string>
 
+    <!-- Tournaments (TournamentViews.kt) -->
+    <string name="tournaments">Tournaments</string>
+    <string name="tournaments_empty">No tournaments yet. Pick 3 to 16 players for a knockout or a round robin; every match is a race on their matchup card.</string>
+    <string name="tournaments_under_way">Under way</string>
+    <string name="tournaments_past">Past tournaments</string>
+    <string name="tournament_new">New tournament</string>
+    <string name="start_a_tournament">Start a tournament</string>
+    <!-- The suggested name: "Tournament 15 Dec 2026" -->
+    <string name="tournament_default_name">Tournament %1$s</string>
+    <string name="tournament_name">Name</string>
+    <string name="tournament_format">Format</string>
+    <string name="tournament_knockout">Knockout</string>
+    <string name="tournament_round_robin">Round robin</string>
+    <string name="tournament_knockout_hint">Lose once and you\'re out. Top seeds get a bye when the numbers don\'t fill the bracket.</string>
+    <string name="tournament_round_robin_hint">Everyone plays everyone once; most matches won takes it.</string>
+    <!-- "Players · 5 picked (3–16)" -->
+    <string name="tournament_players_picked">Players · %1$d picked (%2$d–%3$d)</string>
+    <string name="tournament_player_rating">Rating %1$d</string>
+    <string name="tournament_add_player">Add a player</string>
+    <string name="tournament_seeding">Seeding</string>
+    <string name="tournament_seed_by_rating">By rating</string>
+    <string name="tournament_seed_random">Random draw</string>
+    <string name="tournament_shuffle">Shuffle</string>
+    <string name="tournament_each_match">Each match</string>
+    <string name="tournament_single_game">Single game</string>
+    <string name="tournament_handicap">Handicap by rating</string>
+    <string name="tournament_handicap_short">handicap by rating</string>
+    <string name="tournament_handicap_hint">When both players\' ratings have settled, the weaker one races to fewer games so it\'s close to 50–50. Otherwise it\'s an even race.</string>
+    <string name="tournament_handicap_single">A single game can\'t be handicapped; pick a race to 2 or more.</string>
+    <string name="tournament_too_few">Pick at least %1$d players.</string>
+    <string name="tournament_too_many">Up to %1$d players.</string>
+    <string name="tournament_needs_name">Give the tournament a name.</string>
+    <!-- "5 matches · 3 byes" -->
+    <string name="tournament_summary_knockout_byes">%1$s · %2$s</string>
+    <string name="tournament_start">Start tournament</string>
+    <plurals name="tournament_players">
+        <item quantity="one">%d player</item>
+        <item quantity="other">%d players</item>
+    </plurals>
+    <plurals name="tournament_matches">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <plurals name="tournament_byes">
+        <item quantity="one">%d bye</item>
+        <item quantity="other">%d byes</item>
+    </plurals>
+
+    <!-- Rounds and matches -->
+    <string name="tournament_round_final">Final</string>
+    <string name="tournament_round_semis">Semi-finals</string>
+    <string name="tournament_round_quarters">Quarter-finals</string>
+    <string name="tournament_round_last_16">Round of 16</string>
+    <string name="tournament_round_n">Round %1$d</string>
+    <string name="tournament_match_semi">Semi-final %1$d</string>
+    <string name="tournament_match_quarter">Quarter-final %1$d</string>
+    <string name="tournament_match_last_16">Round of 16 · match %1$d</string>
+    <string name="tournament_match_in_round">Round %1$d · match %2$d</string>
+    <string name="tournament_bye">Bye</string>
+    <!-- A place in the bracket still to be decided: "Winner of Semi-final 1" -->
+    <string name="tournament_winner_of">Winner of %1$s</string>
+    <string name="tournament_to_be_decided">To be decided</string>
+    <string name="tournament_versus">%1$s vs %2$s</string>
+    <string name="tournament_sits_out">%1$s sits this round out</string>
+
+    <!-- The tournament screen -->
+    <string name="tournament_open_bracket">Open</string>
+    <string name="tournament_on_the_table">On the table</string>
+    <string name="tournament_up_next">Up next</string>
+    <string name="tournament_bracket">Bracket</string>
+    <string name="tournament_rounds">Rounds</string>
+    <string name="tournament_table">Table</string>
+    <string name="tournament_footer">Every match is a race on the players\' matchup card, so its games count on the leaderboard and ratings. Record games here or on the card; Undo and fixes in History move the bracket too.</string>
+    <string name="tournament_start_match">Start</string>
+    <!-- TalkBack for a Start button: "Start Semi-final 1: Ann vs Bo" -->
+    <string name="tournament_start_match_spoken">Start %1$s: %2$s vs %3$s</string>
+    <string name="tournament_match_options">Options</string>
+    <!-- A handicapped match: "Ann to 5 · Bo to 3" -->
+    <string name="tournament_handicap_race">%1$s to %2$d · %3$s to %4$d</string>
+    <string name="tournament_breaks">%1$s breaks</string>
+    <string name="tournament_won_a_game">%1$s won a game</string>
+    <string name="tournament_undo_game">Undo: %1$s won</string>
+    <string name="tournament_matchup_missing">This match\'s matchup is archived or gone; record its games on the matchup card.</string>
+    <!-- TalkBack for a match on the table: "Semi-final 1, race to 3. Ann 2, Bo 1. Ann needs 1 more, Bo needs 2" -->
+    <string name="tournament_live_spoken">%1$s, %2$s. %3$s %4$d, %5$s %6$d. %3$s needs %7$d more, %5$s needs %8$d</string>
+    <string name="tournament_status_waiting">Waiting</string>
+    <string name="tournament_status_ready">Ready</string>
+    <string name="tournament_status_on_table">On the table</string>
+    <string name="tournament_status_walkover">Walkover</string>
+    <string name="tournament_bye_spoken">%1$s: %2$s has a bye</string>
+    <!-- "Final: Ann beat Bo, 3 games to 1" -->
+    <string name="tournament_result_spoken">%1$s: %2$s beat %3$s, %4$d games to %5$d</string>
+    <string name="tournament_walkover_spoken">%1$s: %2$s went through on a walkover against %3$s</string>
+    <string name="tournament_versus_spoken">%1$s: %2$s against %3$s</string>
+    <!-- The line under a tournament: "Semi-finals · up next: Bo vs Cy" -->
+    <string name="tournament_status_next">%1$s · up next: %2$s vs %3$s</string>
+    <string name="tournament_status_playing">%1$s · on the table: %2$s %3$s %4$s</string>
+    <string name="tournament_champion_line">Champion: %1$s</string>
+    <string name="tournament_champion_on">Champion: %1$s · %2$s</string>
+    <!-- "3 of 7 matches played" -->
+    <string name="tournament_progress">%1$d of %2$d matches played</string>
+    <string name="tournament_card_spoken">Tournament %1$s. %2$s. %3$s</string>
+    <string name="tournament_row_spoken">%1$s. %2$s. %3$s</string>
+    <string name="tournament_champion">CHAMPION</string>
+    <string name="tournament_champion_spoken">Champion: %1$s</string>
+    <string name="tournament_beat_in_final">Beat %1$s %2$s in the final</string>
+    <string name="tournament_beat_in_final_plain">Beat %1$s in the final</string>
+    <string name="tournament_won_final_walkover">Won the final on a walkover</string>
+    <!-- Round robin: "3 wins from 3 matches" -->
+    <string name="tournament_rr_champion_line">%1$d wins from %2$d matches</string>
+    <!-- Round-robin table columns: played, won, lost, game difference -->
+    <string name="tournament_col_played">P</string>
+    <string name="tournament_col_won">W</string>
+    <string name="tournament_col_lost">L</string>
+    <string name="tournament_col_games">+/−</string>
+    <string name="tournament_table_spoken">%1$d, %2$s: %3$d played, %4$d won, %5$d lost, games %6$d to %7$d</string>
+    <string name="tournament_walkover_hint">Someone has to go home? Send the other player through without playing.</string>
+    <string name="tournament_give_walkover">Walkover to %1$s</string>
+    <string name="tournament_reopen_hint">This match was a walkover. Reopen it to play it after all.</string>
+    <string name="tournament_reopen">Reopen match</string>
+    <string name="tournament_nothing_to_do">Nothing to do here yet.</string>
+    <string name="tournament_delete">Delete tournament</string>
+    <string name="tournament_delete_title">Delete %1$s?</string>
+    <string name="tournament_delete_body">The bracket goes, but every game stays on its matchup card, the leaderboard and ratings.</string>
+    <string name="tournament_deleted">Tournament deleted</string>
+    <!-- The restore dialog, when the backup has tournaments: "Includes 2 tournaments" -->
+    <plurals name="backup_tournaments">
+        <item quantity="one">Includes %d tournament</item>
+        <item quantity="other">Includes %d tournaments</item>
+    </plurals>
+    <!-- After starting a match: "Semi-final 1 · Ann vs Bo · race to 3" -->
+    <string name="tournament_match_started">%1$s · %2$s vs %3$s</string>
+
     <!-- Accessibility (TalkBack names for controls that only showed a colour or a short word) -->
     <!-- The team colour swatches, in the order of TeamColorArgbs (Widget.kt). -->
     <string-array name="team_color_names">

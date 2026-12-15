@@ -146,4 +146,9 @@ internal fun Matchup.withPlayerRenamed(fromKey: String, newName: String): Matchu
 }
 
 /** A rename that has been saved, kept while the player card is open so it can be undone. */
-data class RenameDone(val plan: PlayerRenamePlan, val before: List<Matchup>)
+data class RenameDone(
+    val plan: PlayerRenamePlan,
+    val before: List<Matchup>,
+    /** The tournaments before the rename (null when the caller didn't touch them). */
+    val tournamentsBefore: List<Tournament>? = null
+)
