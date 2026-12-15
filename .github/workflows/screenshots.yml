@@ -6,11 +6,20 @@ on:
     paths:
       - "app/src/androidTest/**"
       - ".github/workflows/screenshots.yml"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "store: refresh the Play Store screenshots. qa: every screen in both themes at 100% and 200% font, busy and empty, uploaded as an artifact only"
+        type: choice
+        options: [ store, qa ]
+        default: store
 
 jobs:
   screenshots:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SUITE: ${{ inputs.suite || 'store' }}
     permissions:
       contents: write
     strategy:
@@ -66,12 +75,13 @@ jobs:
             adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
             adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4
             adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
-            adb shell am instrument -w -e class com.example.pooltracker.StoreScreenshots com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner
+            if [ "$SUITE" = "qa" ]; then adb shell am instrument -w -e class com.example.pooltracker.QaScreens com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; else adb shell am instrument -w -e class com.example.pooltracker.StoreScreenshots com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; fi
             mkdir -p screens
-            adb pull /sdcard/Android/data/com.lostak.whostarts/files/screens/. screens/
-            ls -la screens
+            if [ "$SUITE" = "qa" ]; then adb pull /sdcard/Android/data/com.lostak.whostarts/files/qa/. screens/; else adb pull /sdcard/Android/data/com.lostak.whostarts/files/screens/. screens/; fi
+            ls screens | wc -l
 
       - name: Pad to exact 16:9 / 9:16
+        if: env.SUITE == 'store'
         run: |
           pip install --quiet pillow
           python3 tools/pad_screenshots.py screens
@@ -80,10 +90,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: store-screenshots-${{ matrix.name }}
+          name: ${{ env.SUITE == 'qa' && 'qa-screens' || 'store-screenshots' }}-${{ matrix.name }}
           path: screens/
 
       - name: Commit screenshots to repo
+        if: env.SUITE == 'store'
         run: |
           mkdir -p store/screenshots/${{ matrix.name }}
           cp screens/*.png store/screenshots/${{ matrix.name }}/
