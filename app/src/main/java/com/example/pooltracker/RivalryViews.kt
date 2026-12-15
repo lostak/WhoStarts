@@ -44,10 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.ZoneId
 
-/** The second rival's colour: a lighter chalk blue that reads on the dark dialog. */
-private val RivalBlue = Color(0xFF8DBFCF)
-private val OnRival = Color(0xFF10201A)
-
 /**
  * Two players' rivalry, opened from an opponent's row on a player card: the
  * score between them, who's on a run, the last 10 games, each one's best run,
@@ -110,6 +106,11 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
                             Meeting.B -> RivalBlue to badgeB
                             Meeting.OTHER -> Color.Transparent to "·"
                         }
+                        val onFill = when (m) {
+                            Meeting.A -> OnBrass
+                            Meeting.B -> OnRival
+                            Meeting.OTHER -> OnSurfaceMuted
+                        }
                         Box(
                             modifier = Modifier
                                 .size(28.dp)
@@ -120,7 +121,7 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
                         ) {
                             Text(
                                 label,
-                                color = if (m == Meeting.OTHER) OnSurfaceMuted else OnRival,
+                                color = onFill,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1

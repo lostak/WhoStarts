@@ -32,6 +32,28 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_THEME = "theme_mode"
+
+    /**
+     * The player's theme (More options > Theme). The first time it's asked for, the
+     * default is saved so it can't change under them later: dark for anyone who already
+     * has games saved (the only look they've known), System default for a new install.
+     */
+    fun loadThemeMode(context: Context): ThemeMode {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.getString(KEY_THEME, null)?.let { return ThemeMode.fromKey(it) }
+        val mode = defaultThemeMode(hasSavedGames = prefs.getString(KEY_MATCHUPS, null) != null)
+        saveThemeMode(context, mode)
+        return mode
+    }
+
+    fun saveThemeMode(context: Context, mode: ThemeMode) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_THEME, mode.key)
+            .apply()
+    }
+
     private const val KEY_RECAP_DISMISSED = "recap_dismissed_start"
 
     /** The start of the session whose recap card was closed with its ×, or null (see [nightRecap]). */
