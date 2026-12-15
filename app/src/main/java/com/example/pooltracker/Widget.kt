@@ -150,7 +150,7 @@ private fun Matchup.widgetHeadline(now: Long): String =
 /** The line under it: the race being played, or the all-time record and any run going. */
 private fun Matchup.widgetDetail(): String? {
     currentRace()?.let { race ->
-        return "Race to ${race.target} · ${race.scoreLabel()} · ${raceStatusLabel(race)}"
+        return "Race to ${race.lengthLabel()} · ${race.scoreLabel()} · ${raceStatusLabel(race)}"
     }
     if (history.isEmpty()) return "No games yet"
     val record = (1..teamCount).joinToString(" · ") { "${teamName(it)} ${winsFor(it)}" }

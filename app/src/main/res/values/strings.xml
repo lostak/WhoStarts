@@ -175,7 +175,7 @@
     <string name="wheel_spin_menu">Spin to decide who breaks</string>
     <string name="start_a_race_menu">Start a race…</string>
     <!-- "Stop race to 5 (3–2)" -->
-    <string name="stop_race_to">Stop race to %1$d (%2$s)</string>
+    <string name="stop_race_to">Stop race to %1$s (%2$s)</string>
     <!-- TalkBack: "Stop race. Race to 5. Ann 3, Bo 2..." -->
     <string name="stop_race_description">Stop race. %1$s</string>
 
@@ -192,7 +192,7 @@
     <!-- "Race to 5" -->
     <string name="race_to">Race to %1$d</string>
     <string name="start_race_hint">First to win this many games takes the set. Games already played don\'t count.</string>
-    <string name="race_replaces">This replaces the race to %1$d (%2$s).</string>
+    <string name="race_replaces">This replaces the race to %1$s (%2$s).</string>
     <string name="one_game_shorter">One game shorter</string>
     <string name="one_game_longer">One game longer</string>
     <string name="start_race_to">Start race to %1$d</string>
@@ -202,8 +202,34 @@
         <item quantity="other">%1$d races</item>
     </plurals>
     <!-- "Race to 5 · 3–2 · under way" -->
-    <string name="race_under_way">Race to %1$d · %2$s · under way</string>
-    <string name="race_not_finished">Race to %1$d · %2$s · not finished</string>
+    <string name="race_under_way">Race to %1$s · %2$s · under way</string>
+    <string name="race_not_finished">Race to %1$s · %2$s · not finished</string>
+    <!-- A race's length on the card: "Race to 5", or each team's in a handicap race, "Race to 5/3" -->
+    <string name="race_to_length">Race to %1$s</string>
+    <!-- TalkBack: "Race again, Ann to 5, Bo to 3" -->
+    <string name="race_again_handicap_description">Race again, %1$s</string>
+
+    <!-- Handicap races in the Start a race dialog -->
+    <string name="handicap">Handicap</string>
+    <string name="handicap_even">Even</string>
+    <string name="handicap_by_rating">Fair by rating</string>
+    <string name="handicap_custom">Custom</string>
+    <string name="handicap_hint">Give the newer player a head start: they race to fewer games.</string>
+    <!-- "Fair by rating once Bo has played 7 more games" -->
+    <string name="handicap_rating_waits">Fair by rating opens once %1$s has played %2$d more games</string>
+    <string name="handicap_rating_waits_one">Fair by rating opens once %1$s has played 1 more game</string>
+    <!-- "Ratings Ann 1180 · Bo 1010. Ann wins 73% of games and 89% of even races to 5." -->
+    <string name="handicap_rating_odds">Ratings %1$s %2$d · %3$s %4$d. %5$s wins %6$d%% of games and %7$d%% of even races to %8$d.</string>
+    <!-- "With Bo racing to 3, it's about 52–48." -->
+    <string name="handicap_rating_fair">With %1$s racing to %2$d, it\'s about %3$d–%4$d.</string>
+    <string name="handicap_rating_close">The ratings are close: an even race is already fair (%1$d–%2$d).</string>
+    <string name="handicap_shorter_for">Shorter race for</string>
+    <!-- "Bo to 3" -->
+    <string name="handicap_team_to">%1$s to %2$d</string>
+    <string name="handicap_fewer">One game fewer for %1$s</string>
+    <string name="handicap_more">One game more for %1$s</string>
+    <!-- Confirm button: "Start race to 5/3" -->
+    <string name="start_race_to_length">Start race to %1$s</string>
 
     <!-- Night recap -->
     <!-- "LAST NIGHT · RECAP" -->

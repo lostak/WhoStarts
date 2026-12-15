@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -114,7 +116,13 @@ fun RaceRow(
                     .padding(vertical = 8.dp)
                     .semantics { contentDescription = matchup.raceResultDescription(state) }
             )
-            val raceAgainDescription = stringResource(R.string.race_again_description, state.target)
+            val context = LocalContext.current
+            val raceAgainDescription = if (state.isHandicapped) {
+                val each = (1..matchup.teamCount).joinToString(", ") {
+                    context.getString(R.string.handicap_team_to, matchup.teamName(it), state.targetFor(it))
+                }
+                stringResource(R.string.race_again_handicap_description, each)
+            } else stringResource(R.string.race_again_description, state.target)
             TextButton(
                 onClick = onRaceAgain,
                 modifier = Modifier.semantics { contentDescription = raceAgainDescription }
@@ -133,7 +141,7 @@ fun RaceRow(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.race_to, state.target),
+                        stringResource(R.string.race_to_length, state.lengthLabel()),
                         color = Brass,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -220,16 +228,38 @@ private fun RaceScoreLine(matchup: Matchup, state: RaceState, colors: List<Color
 /**
  * Pick a race length and start it: quick picks (3, 5, 7, 9) and a − / + stepper
  * for anything from 2 to 25. Starts on the last length played here.
+ *
+ * Head-to-head, a Handicap section can give one side a head start: **Even**,
+ * **Fair by rating** (the stronger side races to the length picked and the
+ * other to whatever makes it closest to 50–50, from everyone's skill rating),
+ * or **Custom** (pick who races to fewer games, and how many). [ratings] is only
+ * worked out when the dialog opens.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StartRaceDialog(
     matchup: Matchup,
-    onStart: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onStart: (Int, List<Int>) -> Unit,
+    onDismiss: () -> Unit,
+    ratings: () -> Map<String, RatingTrack> = { emptyMap() }
 ) {
     // Kept when the phone is turned while the dialog is open.
     var target by rememberSaveable { mutableIntStateOf(matchup.suggestedRaceTarget.coerceIn(RACE_TARGET_RANGE)) }
+    val lastSpot = remember { matchup.lastRaceSpot }
+    var mode by rememberSaveable { mutableIntStateOf(if (lastSpot != null) HANDICAP_CUSTOM else HANDICAP_EVEN) }
+    var spotTeam by rememberSaveable { mutableIntStateOf(lastSpot?.first ?: 2) }
+    var spotTarget by rememberSaveable { mutableIntStateOf(lastSpot?.second ?: (target - 2).coerceAtLeast(1)) }
+    val tracks = remember { if (matchup.isHeadToHead) ratings() else emptyMap() }
+    val unsettled = remember(tracks) { matchup.unsettledPlayers(tracks) }
+    val fair = remember(tracks, target) { matchup.fairRace(tracks, target) }
+    val spot = spotTarget.coerceIn(RACE_SPOT_RANGE.first, (target - 1).coerceAtLeast(RACE_SPOT_RANGE.first))
+    val targets: List<Int> = when {
+        !matchup.isHeadToHead -> emptyList()
+        mode == HANDICAP_RATING && fair != null && !fair.isEven -> fair.targets
+        mode == HANDICAP_CUSTOM && spot < target -> if (spotTeam == 1) listOf(spot, target) else listOf(target, spot)
+        else -> emptyList()
+    }
+    val length = if (targets.isEmpty()) "$target" else targets.joinToString("/")
     val replacing = matchup.currentRace()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -253,7 +283,7 @@ fun StartRaceDialog(
                 if (replacing != null) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        stringResource(R.string.race_replaces, replacing.target, replacing.scoreLabel()),
+                        stringResource(R.string.race_replaces, replacing.lengthLabel(), replacing.scoreLabel()),
                         color = Brass,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
@@ -270,11 +300,7 @@ fun StartRaceDialog(
                             onClick = { target = n },
                             label = { Text("$n", fontWeight = FontWeight.Bold) },
                             modifier = Modifier.semantics { contentDescription = chipDescription },
-                            colors = FilterChipDefaults.filterChipColors(
-                                labelColor = CueCream,
-                                selectedContainerColor = Brass,
-                                selectedLabelColor = OnBrass
-                            )
+                            colors = raceChipColors()
                         )
                     }
                 }
@@ -303,18 +329,189 @@ fun StartRaceDialog(
                         modifier = Modifier.semantics { contentDescription = longerDescription }
                     ) { Text("+", fontSize = 18.sp, color = CueCream) }
                 }
+                if (matchup.isHeadToHead) {
+                    HandicapSection(
+                        matchup = matchup,
+                        target = target,
+                        mode = mode,
+                        onMode = { picked ->
+                            mode = picked
+                            // Custom starts from the fair spot when there is one.
+                            if (picked == HANDICAP_CUSTOM && fair != null && !fair.isEven && lastSpot == null) {
+                                spotTeam = fair.underdog
+                                spotTarget = fair.targets[fair.underdog - 1]
+                            }
+                        },
+                        fair = fair,
+                        unsettled = unsettled,
+                        spotTeam = spotTeam,
+                        spot = spot,
+                        onSpotTeam = { spotTeam = it },
+                        onSpot = { spotTarget = it },
+                        targets = targets
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onStart(target) },
+                onClick = { onStart(target, targets) },
                 colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
-            ) { Text(stringResource(R.string.start_race_to, target), fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.start_race_to_length, length), fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
         }
     )
+}
+
+/** The Handicap choices in the race dialog. */
+private const val HANDICAP_EVEN = 0
+private const val HANDICAP_RATING = 1
+private const val HANDICAP_CUSTOM = 2
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun raceChipColors() = FilterChipDefaults.filterChipColors(
+    labelColor = CueCream,
+    selectedContainerColor = Brass,
+    selectedLabelColor = OnBrass
+)
+
+/**
+ * Even / Fair by rating / Custom, what the fair race works out to, and for
+ * Custom who races to fewer games and how many. Ends with each side's number
+ * ("Ann to 5 · Bo to 3"), read out by TalkBack as it changes.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun HandicapSection(
+    matchup: Matchup,
+    target: Int,
+    mode: Int,
+    onMode: (Int) -> Unit,
+    fair: FairRace?,
+    unsettled: List<Pair<String, Int>>,
+    spotTeam: Int,
+    spot: Int,
+    onSpotTeam: (Int) -> Unit,
+    onSpot: (Int) -> Unit,
+    targets: List<Int>
+) {
+    Spacer(modifier = Modifier.height(16.dp))
+    Text(
+        stringResource(R.string.handicap),
+        style = MaterialTheme.typography.labelMedium,
+        color = OnSurfaceMuted,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { heading() }
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        FilterChip(
+            selected = mode == HANDICAP_EVEN,
+            onClick = { onMode(HANDICAP_EVEN) },
+            label = { Text(stringResource(R.string.handicap_even)) },
+            colors = raceChipColors()
+        )
+        if (fair != null) {
+            FilterChip(
+                selected = mode == HANDICAP_RATING,
+                onClick = { onMode(HANDICAP_RATING) },
+                label = { Text(stringResource(R.string.handicap_by_rating)) },
+                colors = raceChipColors()
+            )
+        }
+        FilterChip(
+            selected = mode == HANDICAP_CUSTOM,
+            onClick = { onMode(HANDICAP_CUSTOM) },
+            label = { Text(stringResource(R.string.handicap_custom)) },
+            colors = raceChipColors()
+        )
+    }
+    Spacer(modifier = Modifier.height(6.dp))
+    when {
+        mode == HANDICAP_RATING && fair != null -> {
+            val fav = matchup.teamName(fair.favourite)
+            val odds = stringResource(
+                R.string.handicap_rating_odds,
+                matchup.teamName(1), fair.ratings[0], matchup.teamName(2), fair.ratings[1],
+                fav, fair.gamePercent, fair.evenRacePercent, target
+            )
+            val verdict = if (fair.isEven) {
+                stringResource(R.string.handicap_rating_close, fair.evenRacePercent, 100 - fair.evenRacePercent)
+            } else {
+                stringResource(
+                    R.string.handicap_rating_fair,
+                    matchup.teamName(fair.underdog), fair.targets[fair.underdog - 1],
+                    fair.fairPercent, 100 - fair.fairPercent
+                )
+            }
+            Text("$odds $verdict", color = OnSurfaceMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
+        mode == HANDICAP_CUSTOM -> {
+            Text(stringResource(R.string.handicap_shorter_for), color = OnSurfaceMuted, fontSize = 12.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                (1..2).forEach { team ->
+                    FilterChip(
+                        selected = spotTeam == team,
+                        onClick = { onSpotTeam(team) },
+                        label = {
+                            Text(matchup.teamName(team), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        modifier = Modifier.widthIn(max = 160.dp),
+                        colors = raceChipColors()
+                    )
+                }
+            }
+            val name = matchup.teamName(spotTeam)
+            val fewer = stringResource(R.string.handicap_fewer, name)
+            val more = stringResource(R.string.handicap_more, name)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = { onSpot((spot - 1).coerceAtLeast(RACE_SPOT_RANGE.first)) },
+                    enabled = spot > RACE_SPOT_RANGE.first,
+                    modifier = Modifier.semantics { contentDescription = fewer }
+                ) { Text("−", fontSize = 18.sp, color = CueCream) }
+                Text(
+                    stringResource(R.string.handicap_team_to, name, spot),
+                    fontWeight = FontWeight.Bold,
+                    color = CueCream,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(120.dp)
+                )
+                OutlinedButton(
+                    onClick = { onSpot((spot + 1).coerceAtMost(target - 1)) },
+                    enabled = spot < target - 1,
+                    modifier = Modifier.semantics { contentDescription = more }
+                ) { Text("+", fontSize = 18.sp, color = CueCream) }
+            }
+        }
+        else -> {
+            val waiting = unsettled.maxByOrNull { it.second }
+            val hint = when {
+                fair != null || waiting == null -> stringResource(R.string.handicap_hint)
+                waiting.second == 1 -> stringResource(R.string.handicap_rating_waits_one, waiting.first)
+                else -> stringResource(R.string.handicap_rating_waits, waiting.first, waiting.second)
+            }
+            Text(hint, color = OnSurfaceMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
+    }
+    if (targets.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            (1..2).joinToString(" · ") { "${matchup.teamName(it)} ${targets[it - 1]}" },
+            color = Brass,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+    }
 }
 
 /**
@@ -371,8 +568,8 @@ fun RacesSection(
             val date = Instant.ofEpochMilli(state.endedAt ?: state.race.startedAt).atZone(zone).toLocalDate().format(dateFormat)
             val line = when {
                 state.isOver -> matchup.raceResultLabel(state)
-                state === states.last() -> stringResource(R.string.race_under_way, state.target, state.scoreLabel())
-                else -> stringResource(R.string.race_not_finished, state.target, state.scoreLabel())
+                state === states.last() -> stringResource(R.string.race_under_way, state.lengthLabel(), state.scoreLabel())
+                else -> stringResource(R.string.race_not_finished, state.lengthLabel(), state.scoreLabel())
             }
             Text("$line · $date", color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 1.dp))
         }

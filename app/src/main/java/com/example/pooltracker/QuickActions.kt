@@ -158,7 +158,7 @@ fun MatchupQuickMenu(
         } else {
             val stopDescription = stringResource(R.string.stop_race_description, matchup.raceDescription(race))
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.stop_race_to, race.target, race.scoreLabel())) },
+                text = { Text(stringResource(R.string.stop_race_to, race.lengthLabel(), race.scoreLabel())) },
                 leadingIcon = { Icon(FlagIcon, contentDescription = null, tint = OnSurfaceMuted) },
                 modifier = Modifier.semantics { contentDescription = stopDescription },
                 onClick = { onDismiss(); onStopRace() }

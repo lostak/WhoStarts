@@ -199,7 +199,9 @@ fun Matchup.withFirstBreaker(team: Int): Matchup {
  *   team's results are dropped (so removing team 2 of 3 no longer hands
  *   team 2's wins to team 3);
  * - solids stays with the same team while the matchup is still head-to-head;
- * - the coin-toss winner is kept, or cleared if that team was removed.
+ * - the coin-toss winner is kept, or cleared if that team was removed;
+ * - each team in a handicapped race keeps its number of games (a new team races
+ *   to the full length).
  *
  * If none of [newTeams] shares an id with the current teams (a caller that
  * didn't carry the ids over), teams are matched by position as before rather
@@ -227,7 +229,8 @@ fun Matchup.withTeams(newTeams: List<Team>): Matchup {
         teams = newTeams,
         history = newHistory.toMutableList(),
         solidsTeam = newSolids,
-        firstBreakerId = newFirstBreaker
+        firstBreakerId = newFirstBreaker,
+        races = races.map { race -> race.remapped(newTeams.size) { remap(it) } }
     )
 }
 

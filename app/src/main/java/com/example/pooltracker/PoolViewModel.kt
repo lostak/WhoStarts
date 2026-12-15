@@ -186,12 +186,19 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Start a race to [target] (first to win that many games) from [now]. A race
      * still going is replaced. Returns the updated matchup (for the "Race to 5 ·
-     * Ann breaks" message), or null when nothing changed.
+     * Ann breaks" message), or null when nothing changed. With [targets] (one
+     * per team) it's a handicapped race: each team needs its own number of games.
      */
-    fun startRace(matchupId: String, target: Int, now: Long = System.currentTimeMillis()): Matchup? {
+    fun startRace(
+        matchupId: String,
+        target: Int,
+        targets: List<Int> = emptyList(),
+        now: Long = System.currentTimeMillis()
+    ): Matchup? {
         val idx = matchups.indexOfFirst { it.id == matchupId }
         if (idx == -1) return null
-        val updated = matchups[idx].withRaceStarted(target, now)
+        val m = matchups[idx]
+        val updated = if (targets.isEmpty()) m.withRaceStarted(target, now) else m.withRaceStarted(targets, now)
         if (updated === matchups[idx]) return null
         matchups[idx] = updated
         persist()
