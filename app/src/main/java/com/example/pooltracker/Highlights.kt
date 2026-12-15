@@ -3,7 +3,7 @@ package com.example.pooltracker
 import kotlin.math.roundToInt
 
 /** Which highlight a [Highlight] is, so the card can colour and order them. */
-enum class HighlightKind { BEST_RUN, MVP_NIGHTS, RACES, HEATING_UP, COOLING_OFF, FAVOURITE_OPPONENT, TOUGHEST_OPPONENT, BEST_PARTNER, ON_THE_BREAK }
+enum class HighlightKind { RATING, BEST_RUN, MVP_NIGHTS, RACES, HEATING_UP, COOLING_OFF, FAVOURITE_OPPONENT, TOUGHEST_OPPONENT, BEST_PARTNER, ON_THE_BREAK }
 
 /**
  * One tile in the "Highlights" section of a player card: a short [title]

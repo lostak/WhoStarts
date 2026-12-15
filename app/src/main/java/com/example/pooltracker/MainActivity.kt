@@ -778,12 +778,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         // If the session goes stale while its leaderboard is open, fall back to all time.
         val sessionScope = session?.takeIf { leaderboardForSession }
         val recapScope = recap?.takeIf { leaderboardForRecap }
+        // Ratings always come from every game ever played; each scope shows how they moved in it.
+        val ratingTracks = playerRatings(viewModel.matchups.toList())
         if (recapScope != null) {
             LeaderboardDialog(
                 scopeLabel = "${recapScope.session.recapTitle(now, zone)} · ${recapScope.session.gamesAndLength()}",
                 standings = recapScope.session.standings,
                 matchups = recapScope.session.matchups,
                 shareText = recapScope.shareText(now, zone),
+                ratings = RatingBoard(ratingTracks, RatingWindow.THAT_NIGHT, recapScope.session.start, recapScope.session.end + 1),
                 renaming = playerRenaming,
                 onDismiss = { showLeaderboard = false }
             )
@@ -793,6 +796,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 standings = sessionScope.standings,
                 matchups = sessionScope.matchups,
                 shareText = sessionScope.shareText(zone),
+                ratings = RatingBoard(ratingTracks, RatingWindow.TONIGHT, sessionScope.start),
                 renaming = playerRenaming,
                 onDismiss = { showLeaderboard = false }
             )
@@ -808,6 +812,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 emptyMessage = period.emptyMessage(now, zone),
                 period = period,
                 onPeriodChange = { leaderboardPeriod = it },
+                ratings = RatingBoard(ratingTracks, RatingWindow.of(period), period.start(now, zone)),
                 renaming = playerRenaming,
                 onOpenYearReview = if (period == Period.THIS_YEAR) ({ showYearReview = true }) else null,
                 onDismiss = { showLeaderboard = false }
@@ -3119,11 +3124,16 @@ fun LeaderboardDialog(
     period: Period? = null,
     onPeriodChange: ((Period) -> Unit)? = null,
     shareText: String? = null,
+    ratings: RatingBoard? = null,
     renaming: PlayerRenaming? = null,
     onOpenYearReview: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    val ranks = leaderboardRanks(standings)
+    // Most wins (the default) or by skill rating.
+    var byRating by rememberSaveable { mutableStateOf(false) }
+    val ratingBoard = ratings?.takeIf { byRating }
+    val rows = ratingBoard?.sortByRating(standings) ?: standings
+    val ranks = ratingBoard?.ratingRanks(rows) ?: leaderboardRanks(standings)
     val context = LocalContext.current
     val anyGames = standings.any { it.games > 0 }
     var profileOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -3150,6 +3160,10 @@ fun LeaderboardDialog(
                     PeriodChips(selected = period, onSelect = onPeriodChange)
                     Spacer(modifier = Modifier.height(10.dp))
                 }
+                if (ratings != null && anyGames) {
+                    LeaderboardSortChips(byRating = byRating, onSelect = { byRating = it })
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
                 if (!anyGames) {
                     Text(emptyMessage, color = OnSurfaceMuted)
                 } else {
@@ -3171,13 +3185,20 @@ fun LeaderboardDialog(
                             }
                         }
                         Text(
-                            stringResource(R.string.leaderboard_tap_hint),
+                            if (ratingBoard != null) stringResource(R.string.rating_explainer, START_RATING, RATING_SETTLED_GAMES)
+                            else stringResource(R.string.leaderboard_tap_hint),
                             color = OnSurfaceMuted,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
-                        standings.forEachIndexed { i, s ->
-                            LeaderboardRow(standing = s, rank = ranks[i], onSelect = { profileOf = s.name })
+                        rows.forEachIndexed { i, s ->
+                            LeaderboardRow(
+                                standing = s,
+                                rank = ranks[i],
+                                ratings = ratings,
+                                byRating = ratingBoard != null,
+                                onSelect = { profileOf = s.name }
+                            )
                         }
                     }
                 }
@@ -3208,6 +3229,7 @@ fun LeaderboardDialog(
             profile = profile,
             scopeLabel = scopeLabel,
             mvp = mvpHighlight(matchups, profile.name, System.currentTimeMillis()),
+            rating = ratings?.highlight(profile.name),
             onOpenRival = { opponent -> rivalOf = opponent },
             onRename = renaming?.let { { renamingName = profile.name } },
             renamed = renamed?.takeIf { playerKey(it.plan.to) == playerKey(profile.name) },
@@ -3247,7 +3269,12 @@ fun LeaderboardDialog(
     val rivalOpponent = rivalOf
     if (rivalPlayer != null && rivalOpponent != null) {
         pairRivalry(matchups, rivalPlayer, rivalOpponent)?.let { rivalry ->
-            RivalryDialog(rivalry = rivalry, zone = remember { ZoneId.systemDefault() }, onDismiss = { rivalOf = null })
+            RivalryDialog(
+                rivalry = rivalry,
+                zone = remember { ZoneId.systemDefault() },
+                odds = ratings?.tracks?.oddsLine(rivalPlayer, rivalOpponent),
+                onDismiss = { rivalOf = null }
+            )
         }
     }
 }
@@ -3289,9 +3316,60 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit) {
     }
 }
 
+/**
+ * Most wins / Rating: how the leaderboard is ordered. One selectable group, so
+ * TalkBack reads which one is on.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
-    val spoken = standing.spokenSummary(rank)
+fun LeaderboardSortChips(byRating: Boolean, onSelect: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(stringResource(R.string.sort_by), color = OnSurfaceMuted, fontSize = 12.sp)
+        listOf(false to R.string.sort_most_wins, true to R.string.sort_rating).forEach { (rating, label) ->
+            val isSelected = rating == byRating
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(rating) },
+                label = { Text(stringResource(label), fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Color.Transparent,
+                    labelColor = OnSurfaceMuted,
+                    selectedContainerColor = ChalkBlue,
+                    selectedLabelColor = contrastingTextColor(ChalkBlue)
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isSelected,
+                    borderColor = OnSurfaceMuted.copy(alpha = 0.4f),
+                    selectedBorderColor = ChalkBlue
+                )
+            )
+        }
+    }
+}
+
+/**
+ * One player on the leaderboard: place, name, win rate (or rating when sorted
+ * by it), record, races and, with [ratings], their rating line.
+ */
+@Composable
+fun LeaderboardRow(
+    standing: PlayerStanding,
+    rank: Int?,
+    ratings: RatingBoard? = null,
+    byRating: Boolean = false,
+    onSelect: () -> Unit
+) {
+    val ratingLine = ratings?.takeIf { standing.games > 0 }?.rowLabel(standing.name)
+    val spoken = standing.spokenSummary(rank) +
+        (ratings?.takeIf { standing.games > 0 }?.let { ", " + it.spokenRow(standing.name) } ?: "")
     val selectLabel = stringResource(R.string.show_head_to_head)
     val medal = medalColor(rank)
     Row(
@@ -3336,7 +3414,7 @@ fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
                 )
                 if (standing.games > 0) {
                     Text(
-                        "${standing.winPercent}%",
+                        if (byRating && ratings != null) "${ratings.trackFor(standing.name).rating}" else "${standing.winPercent}%",
                         color = medal ?: OnSurfaceMuted,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
@@ -3344,6 +3422,9 @@ fun LeaderboardRow(standing: PlayerStanding, rank: Int?, onSelect: () -> Unit) {
                 }
             }
             Text(standing.recordLabel(), color = OnSurfaceMuted, fontSize = 12.sp)
+            ratingLine?.let { line ->
+                Text(line, color = ChalkBlue, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             standing.raceLabel()?.let { line ->
                 Text(line, color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -3570,6 +3651,7 @@ fun PlayerProfileDialog(
     profile: PlayerProfile,
     scopeLabel: String,
     mvp: Highlight? = null,
+    rating: Highlight? = null,
     onOpenRival: ((String) -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     renamed: RenameDone? = null,
@@ -3661,7 +3743,7 @@ fun PlayerProfileDialog(
                         }
                     }
 
-                    val highlights = withMvpHighlight(profile.highlights(), mvp)
+                    val highlights = listOfNotNull(rating) + withMvpHighlight(profile.highlights(), mvp)
                     if (highlights.isNotEmpty()) {
                         DialogSectionHeading(stringResource(R.string.highlights))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

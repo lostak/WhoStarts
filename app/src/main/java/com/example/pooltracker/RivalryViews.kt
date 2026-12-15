@@ -54,7 +54,7 @@ import java.time.ZoneId
  * recent strip has letters too so it never relies on colour alone.
  */
 @Composable
-fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
+fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, odds: String? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val (badgeA, badgeB) = rivalry.badges()
     AlertDialog(
@@ -91,6 +91,12 @@ fun RivalryDialog(rivalry: PairRivalry, zone: ZoneId, onDismiss: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
                     )
+                }
+
+                // The next game one on one, by their ratings.
+                odds?.let { line ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(stringResource(R.string.rivalry_odds, line), color = ChalkBlue, fontSize = 13.sp)
                 }
 
                 RivalrySectionHeading(rivalry.recent().size.coerceAtLeast(1).let { pluralText(R.plurals.rivalry_last_games, it, it) })
