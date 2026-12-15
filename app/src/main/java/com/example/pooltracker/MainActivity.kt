@@ -234,8 +234,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     }
 
     // Races (first to N): "Race to 5 · Ann breaks" when one starts; stopping one has Undo.
-    val startRace: (String, Int) -> Unit = { matchupId, target ->
-        val started = viewModel.startRace(matchupId, target)
+    val startRace: (String, Int, List<Int>) -> Unit = { matchupId, target, targets ->
+        val started = viewModel.startRace(matchupId, target, targets)
         if (started != null) {
             if (viewModel.hapticsOn) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             scope.launch {
@@ -658,7 +658,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             now = now,
                             onRematch = { startRematch(matchup.id) },
                             onArchive = { archiveMatchup(matchup) },
-                            onStartRace = { target -> startRace(matchup.id, target) },
+                            onStartRace = { target, targets -> startRace(matchup.id, target, targets) },
+                            // Only worked out when the race dialog opens, for a fair race by rating.
+                            ratings = { playerRatings(viewModel.matchups.toList()) },
                             onStopRace = { stopRace(matchup.id) },
                             onToggle = { team ->
                                 val saved = viewModel.recordResult(matchup, team)
@@ -928,8 +930,9 @@ fun MatchupRow(
     now: Long = System.currentTimeMillis(),
     onRematch: () -> Unit = {},
     onArchive: () -> Unit = {},
-    onStartRace: (Int) -> Unit = {},
-    onStopRace: () -> Unit = {}
+    onStartRace: (Int, List<Int>) -> Unit = { _, _ -> },
+    onStopRace: () -> Unit = {},
+    ratings: () -> Map<String, RatingTrack> = { emptyMap() }
 ) {
     val lastWinner = matchup.lastWinner
     // The race being played, or one just won (until the next game).
@@ -1046,7 +1049,7 @@ fun MatchupRow(
                             matchup = matchup,
                             state = race,
                             colors = colors,
-                            onRaceAgain = { onStartRace(race.target) },
+                            onRaceAgain = { onStartRace(race.target, race.race.targets) },
                             onStop = onStopRace
                         )
                     }
@@ -1217,9 +1220,10 @@ fun MatchupRow(
     if (showStartRace) {
         StartRaceDialog(
             matchup = matchup,
-            onStart = { target ->
+            ratings = ratings,
+            onStart = { target, targets ->
                 showStartRace = false
-                onStartRace(target)
+                onStartRace(target, targets)
             },
             onDismiss = { showStartRace = false }
         )

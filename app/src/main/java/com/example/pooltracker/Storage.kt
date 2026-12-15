@@ -183,7 +183,12 @@ object Storage {
             if (m.archived) obj.put("archived", true)
             if (m.races.isNotEmpty()) {
                 val racesArr = JSONArray()
-                for (r in m.races) racesArr.put(JSONObject().put("target", r.target).put("startedAt", r.startedAt))
+                for (r in m.races) {
+                    val raceObj = JSONObject().put("target", r.target).put("startedAt", r.startedAt)
+                    // A handicapped race keeps each team's number; older versions just see the longest.
+                    if (r.isHandicapped) raceObj.put("targets", JSONArray(r.targets))
+                    racesArr.put(raceObj)
+                }
                 obj.put("races", racesArr)
             }
             arr.put(obj)
@@ -283,7 +288,12 @@ object Storage {
             val r = arr.optJSONObject(i) ?: continue
             val target = r.optInt("target", 0)
             if (target !in RACE_TARGET_RANGE || !r.has("startedAt")) continue
-            out.add(Race(target, r.getLong("startedAt")))
+            val startedAt = r.getLong("startedAt")
+            // Each team's games in a handicapped race; a list that doesn't fit is read as an even race.
+            val targets = r.optJSONArray("targets")?.let { arr -> (0 until arr.length()).map { arr.optInt(it, 0) } }
+            val race = targets?.takeIf { t -> t.size >= 2 && t.all { it in RACE_SPOT_RANGE } && t.maxOrNull() == target }
+                ?.let { raceOf(it, startedAt) }
+            out.add(race ?: Race(target, startedAt))
         }
         return out
     }

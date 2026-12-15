@@ -137,7 +137,9 @@ fun mergeBackup(
             }
         }
         val raceStarts = here.races.map { it.startedAt }.toSet()
+        // A handicap follows its team, whatever order the teams are in on this phone.
         val newRaces = m.races.filter { it.startedAt !in raceStarts }.distinctBy { it.startedAt }
+            .map { race -> race.remapped(here.teamCount) { team -> map.getOrNull(team - 1)?.plus(1) } }
         if (newGames.isEmpty() && newRaces.isEmpty()) return@forEachIndexed
         merged[l] = here.copy(
             history = (here.history + newGames).sortedBy { it.timestamp }.toMutableList(),
