@@ -24,6 +24,7 @@
     <string name="action_merge">Merge</string>
     <string name="action_replace">Replace</string>
     <string name="action_got_it">Got it</string>
+    <string name="action_rename">Rename</string>
 
     <!-- Top bar and More options -->
     <string name="player_leaderboard">Player leaderboard</string>
@@ -250,4 +251,24 @@
     <string name="widget_pin_deleted">The matchup this widget was pinned to was deleted, so it\'s showing the latest. Pick another, or keep following.</string>
     <!-- TalkBack on the widget's Undo pill: "Undo: Ann won" -->
     <string name="widget_undo_description">Undo: %1$s</string>
+
+    <!-- Rename a player everywhere (the pencil on a player card) -->
+    <!-- TalkBack on the pencil: "Rename Ann" -->
+    <string name="rename_player_description">Rename %1$s</string>
+    <string name="rename_player_title">Rename %1$s</string>
+    <string name="rename_player_hint">Changes the name in every matchup, archived ones too. Type someone else\'s name to merge the two into one player.</string>
+    <string name="new_name">New name</string>
+    <!-- "Changes 3 matchups · 120 games" (the second argument is the games_count text) -->
+    <plurals name="rename_changes">
+        <item quantity="one">Changes %1$d matchup · %2$s</item>
+        <item quantity="other">Changes %1$d matchups · %2$s</item>
+    </plurals>
+    <!-- "Bo is already on the leaderboard. Merge Ann into Bo?" -->
+    <string name="rename_merge_preview">%1$s is already on the leaderboard. Merge %2$s into %1$s?</string>
+    <!-- "Bo has 40 games already; the records join up." -->
+    <string name="rename_merge_detail">%1$s has %2$s already; the records join up.</string>
+    <!-- "Ann and Bo play in Ann vs Bo, so they can't be the same player." -->
+    <string name="rename_clash">%1$s and %2$s play in %3$s, so they can\'t be the same player.</string>
+    <string name="renamed_from">Renamed from %1$s</string>
+    <string name="renamed_merged">Merged %1$s into %2$s</string>
 </resources>

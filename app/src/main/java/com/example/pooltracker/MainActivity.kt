@@ -710,6 +710,12 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         )
     }
 
+    // Rename (or merge) a player from their card on the leaderboard, with Undo on the card.
+    val playerRenaming = PlayerRenaming(
+        allMatchups = viewModel.matchups.toList(),
+        rename = { from, to -> viewModel.renamePlayer(from, to) },
+        undo = { done -> viewModel.replaceAll(done.before) }
+    )
     if (showLeaderboard) {
         // If the session goes stale while its leaderboard is open, fall back to all time.
         val sessionScope = session?.takeIf { leaderboardForSession }
@@ -720,6 +726,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 standings = recapScope.session.standings,
                 matchups = recapScope.session.matchups,
                 shareText = recapScope.shareText(now, zone),
+                renaming = playerRenaming,
                 onDismiss = { showLeaderboard = false }
             )
         } else if (sessionScope != null) {
@@ -728,6 +735,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 standings = sessionScope.standings,
                 matchups = sessionScope.matchups,
                 shareText = sessionScope.shareText(zone),
+                renaming = playerRenaming,
                 onDismiss = { showLeaderboard = false }
             )
         } else {
@@ -742,6 +750,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 emptyMessage = period.emptyMessage(now, zone),
                 period = period,
                 onPeriodChange = { leaderboardPeriod = it },
+                renaming = playerRenaming,
                 onDismiss = { showLeaderboard = false }
             )
         }
@@ -2957,6 +2966,7 @@ fun LeaderboardDialog(
     period: Period? = null,
     onPeriodChange: ((Period) -> Unit)? = null,
     shareText: String? = null,
+    renaming: PlayerRenaming? = null,
     onDismiss: () -> Unit
 ) {
     val ranks = leaderboardRanks(standings)
@@ -2965,6 +2975,9 @@ fun LeaderboardDialog(
     var profileOf by remember { mutableStateOf<String?>(null) }
     // The opponent whose rivalry with [profileOf] is open, from their player card.
     var rivalOf by remember { mutableStateOf<String?>(null) }
+    // The player being renamed from their card, and the rename just saved (for Undo).
+    var renamingName by remember { mutableStateOf<String?>(null) }
+    var renamed by remember { mutableStateOf<RenameDone?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3031,7 +3044,36 @@ fun LeaderboardDialog(
             scopeLabel = scopeLabel,
             mvp = mvpHighlight(matchups, profile.name, System.currentTimeMillis()),
             onOpenRival = { opponent -> rivalOf = opponent },
-            onDismiss = { profileOf = null; rivalOf = null }
+            onRename = renaming?.let { { renamingName = profile.name } },
+            renamed = renamed?.takeIf { playerKey(it.plan.to) == playerKey(profile.name) },
+            onUndoRename = renaming?.let { r ->
+                {
+                    renamed?.let { done ->
+                        r.undo(done)
+                        profileOf = done.plan.from
+                    }
+                    renamed = null
+                }
+            },
+            onDismiss = { profileOf = null; rivalOf = null; renamed = null }
+        )
+    }
+
+    // Rename the player on the open card everywhere; the card follows the new name.
+    val renameFrom = renamingName
+    if (renaming != null && renameFrom != null) {
+        RenamePlayerDialog(
+            from = renameFrom,
+            allMatchups = renaming.allMatchups,
+            onRename = { to ->
+                renaming.rename(renameFrom, to)?.let { done ->
+                    renamed = done
+                    rivalOf = null
+                    profileOf = done.plan.to
+                }
+                renamingName = null
+            },
+            onDismiss = { renamingName = null }
         )
     }
 
@@ -3362,6 +3404,9 @@ fun PlayerProfileDialog(
     scopeLabel: String,
     mvp: Highlight? = null,
     onOpenRival: ((String) -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
+    renamed: RenameDone? = null,
+    onUndoRename: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val rivals = profile.rivals.filter { it.games > 0 }
@@ -3373,7 +3418,25 @@ fun PlayerProfileDialog(
         textContentColor = CueCream,
         title = {
             Column {
-                Text(profile.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        profile.name,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    // Rename (or merge) this player in every matchup.
+                    if (onRename != null) {
+                        IconButton(onClick = onRename) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.rename_player_description, profile.name),
+                                tint = OnSurfaceMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
                 val pct = if (profile.games == 0) 0 else Math.round(profile.wins * 100.0 / profile.games).toInt()
                 Text(
                     if (profile.games == 0) scopeLabel
@@ -3389,6 +3452,7 @@ fun PlayerProfileDialog(
                     .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState())
             ) {
+                if (renamed != null && onUndoRename != null) RenameDoneBanner(renamed, onUndo = onUndoRename)
                 if (profile.games == 0) {
                     Text(stringResource(R.string.no_games_yet), color = OnSurfaceMuted)
                 } else {
