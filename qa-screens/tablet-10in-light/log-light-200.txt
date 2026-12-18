@@ -1,0 +1,24 @@
+light-200 03-history FAILED: Couldn't find BySelector [TEXT='\QHistory (909)\E']
+light-200 04-fix-result FAILED: Couldn't find BySelector [TEXT='^\QHistory (\E.*$']
+light-200 TIMING leaderboard: 21139 ms (never showed)
+light-200 TIMING player card: 20560 ms (never showed)
+light-200 08-rivalry FAILED: Couldn't find BySelector [DESC='^\QAgainst Dave\E.*$']
+light-200 09-rename FAILED: Couldn't find BySelector [DESC='\QRename Mike\E']
+light-200 TIMING year in review: 22009 ms (never showed)
+light-200 13-bracket-finished FAILED: Couldn't find BySelector [DESC='^\QFriday Cup\E.*$']
+light-200 14-new-tournament FAILED: null
+light-200 15-start-race FAILED: Couldn't find BySelector [DESC='\QStart a race\E']
+light-200 19-archive FAILED: Couldn't find BySelector [TEXT='^\QArchived (\E.*$']
+light-200 21-result-bar FAILED: Couldn't find BySelector [TEXT='\QCorner Pocket Legends\E']
+light-200 TIMING achievements: 21969 ms (never showed)
+light-200 27-player-achievements FAILED: Couldn't find BySelector [DESC='^\QMike: \E.*$']
+light-200 28-player-card-achievements FAILED: Couldn't find BySelector [TEXT='\QSee all achievements\E']
+light-200 TIMING game night: 2947 ms
+light-200 TIMING game night: 2440 ms
+light-200 31-game-night-pairing FAILED: Couldn't find BySelector [TEXT='\QAdd a pairing\E']
+light-200 TIMING game night: 3218 ms
+light-200 32-game-night-logged FAILED: Couldn't find BySelector [TEXT='\QMike won\E']
+light-200 TIMING game night: 2428 ms
+light-200 33-game-night-end FAILED: Couldn't find BySelector [TEXT='\QEnd night\E']
+light-200 23-coin-flip FAILED: Couldn't find BySelector [TEXT='^.*\QFlip a coin\E.*$']
+light-200 25-wheel FAILED: Couldn't find BySelector [TEXT='^.*\QSpin to decide\E.*$']
