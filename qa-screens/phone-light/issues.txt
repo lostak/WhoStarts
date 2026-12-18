@@ -1,0 +1,139 @@
+light-100-01-home-3: no TalkBack label: android.view.View at [870,1719][996,1845]
+light-100-01-home-4: no TalkBack label: android.view.View at [870,1719][996,1845]
+light-100-01-home-5: no TalkBack label: android.view.View at [747,1889][1006,1920]
+light-100-01-home-5: no TalkBack label: android.view.View at [747,231][1006,265]
+light-100-01-home-5: under 48dp: 99x13dp '' (android.view.View)
+light-100-01-home-6: no TalkBack label: android.view.View at [747,1889][1006,1920]
+light-100-01-home-6: no TalkBack label: android.view.View at [747,231][1006,265]
+light-100-01-home-6: under 48dp: 99x13dp '' (android.view.View)
+light-100-03-history-10: no TalkBack label: android.view.View at [105,1603][974,1618]
+light-100-03-history-10: no TalkBack label: android.view.View at [105,258][974,343]
+light-100-03-history-10: under 48dp: 331x32dp '' (android.view.View)
+light-100-03-history-10: under 48dp: 331x6dp '' (android.view.View)
+light-100-03-history-11: no TalkBack label: android.view.View at [105,1603][974,1618]
+light-100-03-history-11: no TalkBack label: android.view.View at [105,258][974,343]
+light-100-03-history-11: under 48dp: 331x32dp '' (android.view.View)
+light-100-03-history-11: under 48dp: 331x6dp '' (android.view.View)
+light-100-03-history-4: no TalkBack label: android.view.View at [105,1581][974,1618]
+light-100-03-history-4: under 48dp: 331x14dp '' (android.view.View)
+light-100-03-history-5: no TalkBack label: android.view.View at [105,1542][974,1618]
+light-100-03-history-5: no TalkBack label: android.view.View at [105,258][974,282]
+light-100-03-history-5: under 48dp: 331x29dp '' (android.view.View)
+light-100-03-history-5: under 48dp: 331x9dp '' (android.view.View)
+light-100-03-history-6: no TalkBack label: android.view.View at [105,1529][974,1618]
+light-100-03-history-6: no TalkBack label: android.view.View at [105,258][974,269]
+light-100-03-history-6: under 48dp: 331x34dp '' (android.view.View)
+light-100-03-history-6: under 48dp: 331x4dp '' (android.view.View)
+light-100-03-history-7: no TalkBack label: android.view.View at [105,1529][974,1618]
+light-100-03-history-7: no TalkBack label: android.view.View at [105,258][974,269]
+light-100-03-history-7: under 48dp: 331x34dp '' (android.view.View)
+light-100-03-history-7: under 48dp: 331x4dp '' (android.view.View)
+light-100-03-history-8: under 48dp: 331x42dp '' (android.view.View)
+light-100-03-history-8: under 48dp: 331x44dp '' (android.view.View)
+light-100-03-history-9: under 48dp: 331x42dp '' (android.view.View)
+light-100-03-history-9: under 48dp: 331x44dp '' (android.view.View)
+light-100-06-leaderboard-rating-1: under 48dp: 331x32dp '4th, Tony: 20 wins, 10 losses, 67 percent, in 1 matchup, rat' (android.widget.Button)
+light-100-06-leaderboard-rating-2: under 48dp: 331x32dp '4th, Tony: 20 wins, 10 losses, 67 percent, in 1 matchup, rat' (android.widget.Button)
+light-100-06-leaderboard-rating-3: under 48dp: 331x32dp '4th, Tony: 20 wins, 10 losses, 67 percent, in 1 matchup, rat' (android.widget.Button)
+light-100-14-new-tournament-1: no TalkBack label: android.view.View at [105,1621][974,1667]
+light-100-14-new-tournament-1: under 48dp: 331x18dp '' (android.view.View)
+light-100-14-new-tournament-2: no TalkBack label: android.view.View at [105,1621][974,1667]
+light-100-14-new-tournament-2: under 48dp: 331x18dp '' (android.view.View)
+light-100-14-new-tournament-3: no TalkBack label: android.view.View at [105,1621][974,1667]
+light-100-14-new-tournament-3: under 48dp: 331x18dp '' (android.view.View)
+light-100-14-new-tournament-4: no TalkBack label: android.view.View at [105,1621][974,1667]
+light-100-14-new-tournament-4: under 48dp: 331x18dp '' (android.view.View)
+light-100-16-matchup-settings-2: no TalkBack label: android.view.View at [105,1578][974,1595]
+light-100-16-matchup-settings-2: under 48dp: 331x6dp '' (android.view.View)
+light-100-16-matchup-settings-2: under 48dp: 48x36dp 'Chalk blue' (android.widget.RadioButton)
+light-100-16-matchup-settings-2: under 48dp: 48x36dp 'Clay red' (android.widget.RadioButton)
+light-100-16-matchup-settings-2: under 48dp: 48x36dp 'Felt green' (android.widget.RadioButton)
+light-100-16-matchup-settings-2: under 48dp: 48x36dp 'Orange' (android.widget.RadioButton)
+light-100-16-matchup-settings-2: under 48dp: 48x36dp 'Purple' (android.widget.RadioButton)
+light-100-16-matchup-settings-3: no TalkBack label: android.view.View at [105,1578][974,1595]
+light-100-16-matchup-settings-3: under 48dp: 331x6dp '' (android.view.View)
+light-100-16-matchup-settings-3: under 48dp: 48x36dp 'Chalk blue' (android.widget.RadioButton)
+light-100-16-matchup-settings-3: under 48dp: 48x36dp 'Clay red' (android.widget.RadioButton)
+light-100-16-matchup-settings-3: under 48dp: 48x36dp 'Felt green' (android.widget.RadioButton)
+light-100-16-matchup-settings-3: under 48dp: 48x36dp 'Orange' (android.widget.RadioButton)
+light-100-16-matchup-settings-3: under 48dp: 48x36dp 'Purple' (android.widget.RadioButton)
+light-100-17-add-matchup-1: under 48dp: 113x42dp '' (android.view.View)
+light-100-17-add-matchup-2: under 48dp: 113x42dp '' (android.view.View)
+light-100-17-add-matchup-3: under 48dp: 113x42dp '' (android.view.View)
+light-100-21-result-bar-1: no TalkBack label: android.view.View at [396,1340][683,1362]
+light-100-21-result-bar-1: no TalkBack label: android.view.View at [708,1340][995,1362]
+light-100-21-result-bar-1: no TalkBack label: android.view.View at [747,1668][891,1671]
+light-100-21-result-bar-1: no TalkBack label: android.view.View at [85,1340][371,1362]
+light-100-21-result-bar-1: under 48dp: 109x8dp '' (android.view.View)
+light-100-21-result-bar-1: under 48dp: 55x1dp '' (android.view.View)
+light-100-21-result-bar-1: under 48dp: 76x1dp '' (android.view.View)
+light-100-34-game-night-start-1: no TalkBack label: android.view.View at [105,1599][974,1667]
+light-100-34-game-night-start-1: under 48dp: 331x26dp '' (android.view.View)
+light-100-34-game-night-start-2: no TalkBack label: android.view.View at [105,1599][974,1667]
+light-100-34-game-night-start-2: under 48dp: 331x26dp '' (android.view.View)
+light-100-34-game-night-start-3: no TalkBack label: android.view.View at [105,1599][974,1667]
+light-100-34-game-night-start-3: under 48dp: 331x26dp '' (android.view.View)
+light-100-35-game-night-recap-1: no TalkBack label: android.view.View at [870,1723][996,1849]
+light-100-35-game-night-recap-2: no TalkBack label: android.view.View at [870,1723][996,1849]
+light-100-43-empty-new-tournament-1: no TalkBack label: android.view.View at [105,1656][342,1667]
+light-100-43-empty-new-tournament-1: under 48dp: 90x4dp '' (android.view.View)
+light-100-43-empty-new-tournament-2: no TalkBack label: android.view.View at [105,1656][342,1667]
+light-100-43-empty-new-tournament-2: under 48dp: 90x4dp '' (android.view.View)
+light-100-44-empty-add-matchup-1: under 48dp: 113x42dp '' (android.view.View)
+light-100-44-empty-add-matchup-2: under 48dp: 113x42dp '' (android.view.View)
+light-200-05-leaderboard-1: under 48dp: 331x11dp '2nd, Dave: 436 wins, 506 losses, 46 percent, across 3 matchu' (android.widget.Button)
+light-200-05-leaderboard-2: under 48dp: 331x11dp '2nd, Dave: 436 wins, 506 losses, 46 percent, across 3 matchu' (android.widget.Button)
+light-200-05-leaderboard-3: under 48dp: 331x11dp '2nd, Dave: 436 wins, 506 losses, 46 percent, across 3 matchu' (android.widget.Button)
+light-200-05-leaderboard-4: under 48dp: 331x11dp '2nd, Dave: 436 wins, 506 losses, 46 percent, across 3 matchu' (android.widget.Button)
+light-200-14-new-tournament-1: under 48dp: 331x41dp '' (android.view.View)
+light-200-14-new-tournament-2: under 48dp: 331x41dp '' (android.view.View)
+light-200-14-new-tournament-3: under 48dp: 331x41dp '' (android.view.View)
+light-200-14-new-tournament-4: under 48dp: 331x41dp '' (android.view.View)
+light-200-14-new-tournament-5: no TalkBack label: android.view.View at [105,336][974,357]
+light-200-14-new-tournament-5: no TalkBack label: android.view.View at [502,1418][878,1481]
+light-200-14-new-tournament-5: under 48dp: 143x24dp '' (android.view.View)
+light-200-14-new-tournament-5: under 48dp: 331x8dp '' (android.view.View)
+light-200-14-new-tournament-6: no TalkBack label: android.view.View at [105,336][974,357]
+light-200-14-new-tournament-6: no TalkBack label: android.view.View at [502,1418][878,1481]
+light-200-14-new-tournament-6: under 48dp: 143x24dp '' (android.view.View)
+light-200-14-new-tournament-6: under 48dp: 331x8dp '' (android.view.View)
+light-200-16-matchup-settings-5: under 48dp: 48x13dp 'Brass' (android.widget.RadioButton)
+light-200-16-matchup-settings-5: under 48dp: 48x13dp 'Clay red' (android.widget.RadioButton)
+light-200-16-matchup-settings-5: under 48dp: 48x13dp 'Felt green' (android.widget.RadioButton)
+light-200-16-matchup-settings-5: under 48dp: 48x13dp 'Orange' (android.widget.RadioButton)
+light-200-16-matchup-settings-5: under 48dp: 48x13dp 'Purple' (android.widget.RadioButton)
+light-200-17-add-matchup-1: no TalkBack label: android.widget.EditText at [105,1538][974,1583]
+light-200-17-add-matchup-1: under 48dp: 331x17dp '' (android.widget.EditText)
+light-200-17-add-matchup-2: no TalkBack label: android.widget.EditText at [105,1538][974,1583]
+light-200-17-add-matchup-2: under 48dp: 331x17dp '' (android.widget.EditText)
+light-200-17-add-matchup-3: no TalkBack label: android.widget.EditText at [105,302][974,326]
+light-200-17-add-matchup-3: under 48dp: 331x9dp '' (android.widget.EditText)
+light-200-24-first-matchup-tip-1: no TalkBack label: android.view.View at [396,1846][683,1920]
+light-200-24-first-matchup-tip-1: no TalkBack label: android.view.View at [708,1846][995,1920]
+light-200-24-first-matchup-tip-1: no TalkBack label: android.view.View at [85,1846][371,1920]
+light-200-24-first-matchup-tip-2: no TalkBack label: android.view.View at [396,1846][683,1920]
+light-200-24-first-matchup-tip-2: no TalkBack label: android.view.View at [708,1846][995,1920]
+light-200-24-first-matchup-tip-2: no TalkBack label: android.view.View at [85,1846][371,1920]
+light-200-26-achievements-1: under 48dp: 331x12dp 'Jess: 6 of 20 achievements. Latest: MVP, 9 Dec 2026' (android.widget.Button)
+light-200-26-achievements-2: under 48dp: 331x12dp 'Jess: 6 of 20 achievements. Latest: MVP, 9 Dec 2026' (android.widget.Button)
+light-200-26-achievements-3: under 48dp: 331x12dp 'Jess: 6 of 20 achievements. Latest: MVP, 9 Dec 2026' (android.widget.Button)
+light-200-26-achievements-4: under 48dp: 331x12dp 'Jess: 6 of 20 achievements. Latest: MVP, 9 Dec 2026' (android.widget.Button)
+light-200-32-game-night-logged-1: no TalkBack label: android.view.View at [741,338][1005,416]
+light-200-32-game-night-logged-1: under 48dp: 101x30dp '' (android.view.View)
+light-200-32-game-night-logged-1: under 48dp: 167x16dp '' (android.view.View)
+light-200-32-game-night-logged-1: under 48dp: 167x9dp '' (android.view.View)
+light-200-34-game-night-start-1: under 48dp: 331x46dp '' (android.view.View)
+light-200-34-game-night-start-3: no TalkBack label: android.view.View at [105,336][974,337]
+light-200-34-game-night-start-3: under 48dp: 331x0dp '' (android.view.View)
+light-200-34-game-night-start-4: no TalkBack label: android.view.View at [105,336][974,337]
+light-200-34-game-night-start-4: under 48dp: 331x0dp '' (android.view.View)
+light-200-35-game-night-recap-2: no TalkBack label: android.view.View at [870,1695][996,1821]
+light-200-35-game-night-recap-2: under 48dp: 355x11dp 'Earlier tonight's game night: 13 games over 2 hr 29 min. MVP' (android.widget.Button)
+light-200-43-empty-new-tournament-1: no TalkBack label: android.widget.EditText at [105,1373][765,1481]
+light-200-43-empty-new-tournament-1: under 48dp: 251x41dp '' (android.widget.EditText)
+light-200-43-empty-new-tournament-2: no TalkBack label: android.widget.EditText at [105,1373][765,1481]
+light-200-43-empty-new-tournament-2: under 48dp: 251x41dp '' (android.widget.EditText)
+light-200-44-empty-add-matchup-1: no TalkBack label: android.widget.EditText at [105,1538][974,1583]
+light-200-44-empty-add-matchup-1: under 48dp: 331x17dp '' (android.widget.EditText)
+light-200-44-empty-add-matchup-2: no TalkBack label: android.widget.EditText at [105,1538][974,1583]
+light-200-44-empty-add-matchup-2: under 48dp: 331x17dp '' (android.widget.EditText)
