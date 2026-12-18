@@ -203,11 +203,14 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         return RenameDone(plan, replaceAll(plan.matchups), tournamentsBefore, nightsBefore)
     }
 
-    private fun replaceGameNights(list: List<GameNight>) {
-        if (list == gameNights.toList()) return
+    /** Swap every game night for [list] (a restore, a rename, or their Undo). Returns what was there before. */
+    fun replaceGameNights(list: List<GameNight>): List<GameNight> {
+        val before = gameNights.toList()
+        if (list == before) return before
         gameNights.clear()
         gameNights.addAll(list)
         saveGameNights()
+        return before
     }
 
     /** Undo a rename from the player card: the matchups and the tournaments as they were. */

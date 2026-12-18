@@ -423,10 +423,26 @@ fun decodeGameNights(json: String?): List<GameNight> {
         val ended = if (obj.has("endedAt") && !obj.isNull("endedAt")) obj.optLong("endedAt", -1L).takeIf { it >= started } ?: continue else null
         out += GameNight(id, started, players, ended)
     }
-    out.sortBy { it.startedAt }
-    // Only one night can be on: any earlier one left open ends where the next began.
+    return tidyNights(out)
+}
+
+/**
+ * [nights] oldest first, the newest [GAME_NIGHTS_KEPT], with only the latest
+ * still on: any earlier night left open ends where the next one began.
+ */
+private fun tidyNights(nights: List<GameNight>): List<GameNight> {
+    val out = nights.sortedBy { it.startedAt }.toMutableList()
     for (i in 0 until out.size - 1) {
         if (out[i].endedAt == null) out[i] = out[i].copy(endedAt = maxOf(out[i].startedAt, out[i + 1].startedAt))
     }
     return out.takeLast(GAME_NIGHTS_KEPT)
+}
+
+/**
+ * Merging a backup: this phone's nights, plus the backup's that it doesn't have
+ * (by id). A night on both keeps this phone's version.
+ */
+fun mergeGameNights(current: List<GameNight>, incoming: List<GameNight>): List<GameNight> {
+    val ids = current.map { it.id }.toSet()
+    return tidyNights(current + incoming.filter { it.id !in ids })
 }

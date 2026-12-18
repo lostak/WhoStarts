@@ -418,5 +418,23 @@ class GameNightTest {
         assertEquals(GAME_NIGHTS_KEPT, kept.size)
         assertEquals("n6", kept.first().id)
     }
-}
 
+    @Test fun mergingABackupAddsOnlyTheNightsThisPhoneDoesntHave() {
+        val here = listOf(GameNight("a", at(19, day = 11), listOf("Ann", "Bo"), at(23, day = 11)))
+        val incoming = listOf(
+            GameNight("a", at(19, day = 11), listOf("Ann", "Bo", "Cy"), at(22, day = 11)), // same night, other phone
+            GameNight("b", at(19, day = 4), listOf("Cy", "Dee"), at(21, day = 4)),
+            GameNight("c", at(19), listOf("Ann", "Cy"), null)
+        )
+        val merged = mergeGameNights(here, incoming)
+        assertEquals(listOf("b", "a", "c"), merged.map { it.id })
+        assertEquals(here[0], merged[1]) // this phone's version kept
+        assertTrue(merged[2].isOn)
+        // Merging the same file twice adds nothing more.
+        assertEquals(merged, mergeGameNights(merged, incoming))
+        // Two nights left on: only the later stays on.
+        val twoOn = mergeGameNights(listOf(GameNight("x", at(18), listOf("Ann", "Bo"))), listOf(GameNight("y", at(20), listOf("Ann", "Bo"))))
+        assertEquals(at(20), twoOn[0].endedAt)
+        assertTrue(twoOn[1].isOn)
+    }
+}

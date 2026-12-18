@@ -28,13 +28,15 @@ private const val BACKUP_APP = "WhoStarts"
  * A backup read from a file: its matchups, when it was made (null for a bare
  * save), the Vibrate on results setting (null in backups made before it was kept)
  * and its tournaments (null in backups made before tournaments, which then leave
- * this phone's tournaments alone).
+ * this phone's tournaments alone), and its game nights (null in backups made
+ * before them, likewise).
  */
 data class Backup(
     val matchups: List<Matchup>,
     val savedAt: Long?,
     val hapticsOn: Boolean? = null,
-    val tournaments: List<Tournament>? = null
+    val tournaments: List<Tournament>? = null,
+    val gameNights: List<GameNight>? = null
 )
 
 /** Why a file couldn't be restored, in words the player can act on. */
@@ -50,7 +52,8 @@ fun encodeBackup(
     matchups: List<Matchup>,
     savedAt: Long,
     hapticsOn: Boolean? = null,
-    tournaments: List<Tournament>? = null
+    tournaments: List<Tournament>? = null,
+    gameNights: List<GameNight>? = null
 ): String {
     val obj = JSONObject()
         .put("app", BACKUP_APP)
@@ -60,6 +63,7 @@ fun encodeBackup(
     obj.put("matchups", JSONArray(Storage.encode(matchups)))
     // Older versions of the app read "matchups" only, so they still restore the games.
     if (tournaments != null) obj.put("tournaments", JSONArray(Storage.encodeTournaments(tournaments)))
+    if (gameNights != null) obj.put("gameNights", JSONArray(encodeGameNights(gameNights)))
     return obj.toString(2)
 }
 
@@ -77,6 +81,7 @@ fun decodeBackup(text: String): Backup {
     try {
         var hapticsOn: Boolean? = null
         var tournaments: List<Tournament>? = null
+        var gameNights: List<GameNight>? = null
         val (matchupsJson, savedAt) = when (trimmed.first()) {
             '[' -> trimmed to null
             '{' -> {
@@ -93,6 +98,8 @@ fun decodeBackup(text: String): Backup {
                 tournaments = obj.optJSONArray("tournaments")?.let { arr ->
                     runCatching { Storage.decodeTournaments(arr.toString()) }.getOrElse { emptyList() }
                 }
+                // Game nights likewise (a night that doesn't make sense is skipped).
+                gameNights = obj.optJSONArray("gameNights")?.let { decodeGameNights(it.toString()) }
                 arr.toString() to (if (obj.has("savedAt") && !obj.isNull("savedAt")) obj.optLong("savedAt") else null)
             }
             else -> throw BackupException(notABackup)
@@ -100,7 +107,7 @@ fun decodeBackup(text: String): Backup {
         // The same id twice would make two cards fight over one matchup; keep the first.
         val matchups = Storage.decode(matchupsJson).distinctBy { it.id }
         if (matchups.isEmpty()) throw BackupException("That backup has no matchups in it.")
-        return Backup(matchups, savedAt, hapticsOn, tournaments)
+        return Backup(matchups, savedAt, hapticsOn, tournaments, gameNights)
     } catch (e: BackupException) {
         throw e
     } catch (e: JSONException) {

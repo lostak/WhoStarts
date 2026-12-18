@@ -466,9 +466,10 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             val snapshot = viewModel.matchups.toList()
             val haptics = viewModel.hapticsOn
             val tournaments = viewModel.tournaments.toList()
+            val gameNights = viewModel.gameNights.toList()
             scope.launch {
                 val saved = withContext(Dispatchers.IO) {
-                    runCatching { context.writeBackup(uri, snapshot, System.currentTimeMillis(), haptics, tournaments) }.isSuccess
+                    runCatching { context.writeBackup(uri, snapshot, System.currentTimeMillis(), haptics, tournaments, gameNights) }.isSuccess
                 }
                 showMessage(if (saved) backedUpMessage(snapshot) else context.getString(R.string.backup_save_failed))
             }
@@ -1181,7 +1182,10 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 val before: List<Matchup>
                 // Tournaments go first, so saving the matchups brings their scores up to date.
                 val tournamentsBefore = viewModel.tournaments.toList()
+                val nightsBefore = viewModel.gameNights.toList()
+                showGameNight = false
                 if (mode == RestoreMode.MERGE) {
+                    backup.gameNights?.let { viewModel.replaceGameNights(mergeGameNights(nightsBefore, it)) }
                     // Worked out again from what's here now; this phone's settings stay as they are.
                     val plan = mergeBackup(viewModel.matchups.toList(), backup.matchups)
                     backup.tournaments?.let { viewModel.replaceTournaments(mergeTournaments(tournamentsBefore, it)) }
@@ -1190,6 +1194,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 } else {
                     // A backup from before tournaments leaves this phone's alone.
                     backup.tournaments?.let { viewModel.replaceTournaments(it) }
+                    backup.gameNights?.let { viewModel.replaceGameNights(it) }
                     before = viewModel.replaceAll(backup.matchups)
                     backup.hapticsOn?.let { viewModel.setHaptics(it) }
                     message = backup.restoredMessage()
@@ -1203,6 +1208,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     )
                     if (action == SnackbarResult.ActionPerformed) {
                         viewModel.replaceTournaments(tournamentsBefore)
+                        viewModel.replaceGameNights(nightsBefore)
                         viewModel.replaceAll(before)
                         viewModel.setHaptics(hapticsBefore)
                     }
