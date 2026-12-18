@@ -519,4 +519,23 @@
     <string name="year_tournament_spoken">%1$s: %2$s</string>
     <string name="share_tournament_title">Share the results</string>
     <string name="share_tournament_description">Share the results of this tournament</string>
+    <!-- Achievements: badges earned at the table -->
+    <string name="achievements">Achievements</string>
+    <string name="achievements_heading">Achievements · %1$s</string>
+    <string name="achievements_player_subtitle">%1$s · %2$s earned</string>
+    <string name="achievements_scope">All time · every matchup, archived ones too</string>
+    <string name="achievements_earned">Earned (%1$d)</string>
+    <string name="achievements_locked">Still to get (%1$d)</string>
+    <string name="achievements_next_up">Next up</string>
+    <string name="achievements_see_all">See all achievements</string>
+    <string name="achievements_none_yet">No achievements yet. Win a game to get the first one.</string>
+    <string name="achievements_empty">Nobody has earned an achievement yet. Every win, run, race and night at the table counts towards one.</string>
+    <string name="achievements_tap_hint">Tap a player to see every badge and what\'s next</string>
+    <string name="achievements_latest">Latest unlocks</string>
+    <string name="achievements_open_player">see %1$s\'s achievements</string>
+    <string name="share_achievements_title">Share achievements</string>
+    <string name="share_achievements_description">Share %1$s\'s achievements</string>
+    <string name="copy_achievements_description">Copy %1$s\'s achievements</string>
+    <string name="share_trophy_room_description">Share everyone\'s achievements</string>
+    <string name="copy_trophy_room_description">Copy everyone\'s achievements</string>
 </resources>

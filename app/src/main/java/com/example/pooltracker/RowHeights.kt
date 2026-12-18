@@ -80,6 +80,30 @@ object RowSpecs {
     /** A player to tick on New tournament: the checkbox, the name and their rating. */
     val TOURNAMENT_PICK = RowSpec(fixedDp = 8f + SLACK_DP, linesSp = listOf(LineSp.NAME), minDp = 48f)
 
+    /**
+     * A badge in a player's achievements: its medal beside the name, what it takes
+     * and when it was earned (or how far along), then a progress bar.
+     */
+    val BADGE = RowSpec(
+        fixedDp = 16f + 4f + 4f + SLACK_DP, // 8dp padding top and bottom, the bar and its spacer
+        linesSp = listOf(LineSp.NAME, LineSp.DETAIL),
+        minDp = 56f // the 40dp medal and its padding
+    )
+
+    /** A player in the trophy room: their name and badge count, their latest badge, and a progress bar. */
+    val BADGE_PLAYER = RowSpec(
+        fixedDp = 16f + 4f + 4f + SLACK_DP,
+        linesSp = listOf(LineSp.NAME, LineSp.DETAIL),
+        minDp = 56f
+    )
+
+    /** One of the trophy room's latest unlocks: "Ann · Hat trick" and the date. */
+    val BADGE_UNLOCK = RowSpec(
+        fixedDp = 12f + SLACK_DP,
+        linesSp = listOf(LineSp.NAME, LineSp.DETAIL),
+        minDp = 48f
+    )
+
     /** A matchup to pin on the widget's "Widget shows" screen: its title and its record. */
     val WIDGET_CHOICE = RowSpec(
         fixedDp = 16f + 2f + SLACK_DP,

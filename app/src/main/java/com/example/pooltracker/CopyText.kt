@@ -18,6 +18,7 @@ fun PlayerStanding.copyLine(rank: Int?): String = shareLine(rank)
  * Won the last 3 games
  * Rating · 1084 · +24 this month
  * Best run · 6 in a row
+ * Achievements · 9 of 20
  *
  * vs Bo 4–2
  * vs Cy 3–1 · 1 won by others
@@ -25,19 +26,22 @@ fun PlayerStanding.copyLine(rank: Int?): String = shareLine(rank)
  * ```
  *
  * The run line only shows for a run of two or more (as on the card), each
- * highlight is "title · value", and opponents and partners with no games in the
+ * highlight is "title · value", [achievements] is the badge count ("9 of 20",
+ * all time) when the card shows it, and opponents and partners with no games in the
  * period are left out. [versus] and [with] word the rows ("vs Bo", "with Di"), so
  * the card's own translated labels can be passed in.
  */
 fun PlayerProfile.copyText(
     scopeLabel: String,
     highlights: List<Highlight> = emptyList(),
+    achievements: String? = null,
     versus: (String) -> String = { "vs $it" },
     with: (String) -> String = { "with $it" }
 ): String {
     val pct = if (games == 0) 0 else Math.round(wins * 100.0 / games).toInt()
     val head = if (games == 0) "$name · $scopeLabel" else "$name · $wins–$losses · $pct% · $scopeLabel"
-    val top = listOfNotNull(head, runLabel()) + highlights.map { "${it.title} · ${it.value}" }
+    val top = listOfNotNull(head, runLabel()) + highlights.map { "${it.title} · ${it.value}" } +
+        listOfNotNull(achievements?.let { "Achievements · $it" })
     val rows = rivals.filter { it.games > 0 }.map { "${versus(it.opponent)} ${it.recordLabel()}" } +
         partners.filter { it.games > 0 }.map { "${with(it.partner)} ${it.recordLabel()}" }
     return (if (rows.isEmpty()) top else top + "" + rows).joinToString("\n")

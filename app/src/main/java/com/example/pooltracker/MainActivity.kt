@@ -190,6 +190,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showArchive by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showYearReview by rememberSaveable { mutableStateOf(false) }
+    // Achievements: the trophy room, and the player whose full list is open from it.
+    var showAchievements by rememberSaveable { mutableStateOf(false) }
+    var achievementsPlayer by rememberSaveable { mutableStateOf<String?>(null) }
     // Tournaments: the list, setting up a new one, and the one whose bracket is open (by id).
     var showTournaments by rememberSaveable { mutableStateOf(false) }
     var showNewTournament by rememberSaveable { mutableStateOf(false) }
@@ -316,9 +319,17 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         snackbarHostState.currentSnackbarData?.dismiss()
         // The bar times itself (rather than Material's fixed Long) so it can come back
         // with only the time it had left.
+        // A badge the game just earned goes on the end: "Ann won · Ann unlocks Hat trick".
+        val unlock = badgeBook(
+            viewModel.matchups.toList(),
+            tournamentOrder(viewModel.tournaments.toList()),
+            System.currentTimeMillis(),
+            zone
+        ).unlockCallout(matchup)
+        val message = withUnlockCallout(matchup.resultMessageWithBreak(), unlock)
         val action = withTimeoutOrNull(remaining) {
             snackbarHostState.showSnackbar(
-                ResultSnackbarVisuals(matchup.resultMessageWithBreak(), undoLabel, rematch) { startRematch(bar.matchupId) }
+                ResultSnackbarVisuals(message, undoLabel, rematch) { startRematch(bar.matchupId) }
             )
         }
         if (action == SnackbarResult.ActionPerformed) viewModel.undoResult(bar.matchupId, bar.result)
@@ -473,6 +484,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             onClick = {
                                 menuOpen = false
                                 showYearReview = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.achievements)) },
+                            leadingIcon = { Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            enabled = viewModel.matchups.any { it.history.isNotEmpty() },
+                            onClick = {
+                                menuOpen = false
+                                showAchievements = true
                             }
                         )
                         DropdownMenuItem(
@@ -722,8 +742,15 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 val saved = viewModel.recordResult(matchup, team)
                                 if (saved != null) {
                                     if (viewModel.hapticsOn) {
-                                        val feel = viewModel.matchups.find { it.id == matchup.id }?.resultFeel()
-                                            ?: ResultFeel.ORDINARY
+                                        val updated = viewModel.matchups.find { it.id == matchup.id }
+                                        // Earning a badge always feels like a big one.
+                                        val unlocked = updated != null && badgeBook(
+                                            viewModel.matchups.toList(),
+                                            tournamentOrder(viewModel.tournaments.toList()),
+                                            System.currentTimeMillis(),
+                                            zone
+                                        ).unlockCallout(updated) != null
+                                        val feel = if (unlocked) ResultFeel.BIG else updated?.resultFeel() ?: ResultFeel.ORDINARY
                                         scope.launch { view.playResultHaptic(feel) }
                                     }
                                     // The "Ann won" bar with Undo and Rematch (shown by the
@@ -832,6 +859,11 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         rename = { from, to -> viewModel.renamePlayer(from, to) },
         undo = { done -> viewModel.undoRename(done) }
     )
+    // Everyone's badges, from every game ever played; only worked out while a screen shows them.
+    val badges = if (showLeaderboard || showAchievements || achievementsPlayer != null) {
+        val tournamentList = viewModel.tournaments.toList()
+        remember(allMatchups, tournamentList, clock) { badgeBook(allMatchups, tournamentOrder(tournamentList), now, zone) }
+    } else BadgeBook.EMPTY
     if (showLeaderboard) {
         // If the session goes stale while its leaderboard is open, fall back to all time.
         val sessionScope = session?.takeIf { leaderboardForSession }
@@ -847,6 +879,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 ratings = RatingBoard(ratingTracks, RatingWindow.THAT_NIGHT, recapScope.session.start, recapScope.session.end + 1),
                 tournaments = TournamentScope(tournamentStates, recapScope.session.start, recapScope.session.end + 1),
                 renaming = playerRenaming,
+                badges = badges,
                 onDismiss = { showLeaderboard = false }
             )
         } else if (sessionScope != null) {
@@ -858,6 +891,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 ratings = RatingBoard(ratingTracks, RatingWindow.TONIGHT, sessionScope.start),
                 tournaments = TournamentScope(tournamentStates, sessionScope.start),
                 renaming = playerRenaming,
+                badges = badges,
                 onDismiss = { showLeaderboard = false }
             )
         } else {
@@ -875,10 +909,23 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 ratings = RatingBoard(ratingTracks, RatingWindow.of(period), period.start(now, zone)),
                 tournaments = TournamentScope(tournamentStates, period.start(now, zone)),
                 renaming = playerRenaming,
+                badges = badges,
                 onOpenYearReview = if (period == Period.THIS_YEAR) ({ showYearReview = true }) else null,
                 onDismiss = { showLeaderboard = false }
             )
         }
+    }
+
+    if (showAchievements) {
+        AchievementsDialog(
+            book = badges,
+            zone = zone,
+            onOpenPlayer = { name -> achievementsPlayer = name },
+            onDismiss = { showAchievements = false }
+        )
+    }
+    achievementsPlayer?.let { name ->
+        PlayerAchievementsDialog(badges = badges.of(name), zone = zone, onDismiss = { achievementsPlayer = null })
     }
 
     if (showYearReview) {
@@ -3385,6 +3432,7 @@ fun LeaderboardDialog(
     ratings: RatingBoard? = null,
     tournaments: TournamentScope = TournamentScope.EMPTY,
     renaming: PlayerRenaming? = null,
+    badges: BadgeBook? = null,
     onOpenYearReview: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -3398,6 +3446,8 @@ fun LeaderboardDialog(
     var profileOf by rememberSaveable { mutableStateOf<String?>(null) }
     // The opponent whose rivalry with [profileOf] is open, from their player card.
     var rivalOf by rememberSaveable { mutableStateOf<String?>(null) }
+    // The player whose full achievements list is open from their card.
+    var achievementsOf by rememberSaveable { mutableStateOf<String?>(null) }
     // The player being renamed from their card, and the rename just saved (for Undo).
     var renamingName by rememberSaveable { mutableStateOf<String?>(null) }
     var renamed by remember { mutableStateOf<RenameDone?>(null) }
@@ -3519,6 +3569,8 @@ fun LeaderboardDialog(
             mvp = mvp,
             rating = ratings?.highlight(profile.name),
             tournaments = tournaments.tally(profile.name),
+            achievements = badges?.of(profile.name),
+            onOpenAchievements = { achievementsOf = profile.name },
             onOpenRival = { opponent -> rivalOf = opponent },
             onRename = renaming?.let { { renamingName = profile.name } },
             renamed = renamed?.takeIf { playerKey(it.plan.to) == playerKey(profile.name) },
@@ -3531,7 +3583,17 @@ fun LeaderboardDialog(
                     renamed = null
                 }
             },
-            onDismiss = { profileOf = null; rivalOf = null; renamed = null }
+            onDismiss = { profileOf = null; rivalOf = null; achievementsOf = null; renamed = null }
+        )
+    }
+
+    // A player's full achievements open on top of their card; Back returns to the card.
+    val achievementsName = achievementsOf
+    if (badges != null && profileOf != null && achievementsName != null) {
+        PlayerAchievementsDialog(
+            badges = badges.of(achievementsName),
+            zone = remember { ZoneId.systemDefault() },
+            onDismiss = { achievementsOf = null }
         )
     }
 
@@ -3991,6 +4053,8 @@ fun PlayerProfileDialog(
     mvp: Highlight? = null,
     rating: Highlight? = null,
     tournaments: TournamentTally? = null,
+    achievements: PlayerBadges? = null,
+    onOpenAchievements: (() -> Unit)? = null,
     onOpenRival: ((String) -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     renamed: RenameDone? = null,
@@ -4104,6 +4168,11 @@ fun PlayerProfileDialog(
                         }
                     }
 
+                    // Badges are for every game ever played, whatever period the card is showing.
+                    if (achievements != null && onOpenAchievements != null) {
+                        PlayerAchievementsSection(achievements, remember { ZoneId.systemDefault() }, onOpen = onOpenAchievements)
+                    }
+
                     if (rivals.isNotEmpty()) {
                         DialogSectionHeading(stringResource(R.string.head_to_head))
                         if (onOpenRival != null) {
@@ -4156,6 +4225,7 @@ fun PlayerProfileDialog(
                     val text = profile.copyText(
                         scopeLabel = scopeLabel,
                         highlights = highlights,
+                        achievements = achievements?.countLabel(),
                         versus = { context.getString(R.string.versus_name, it) },
                         with = { context.getString(R.string.with_name, it) }
                     )

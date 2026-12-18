@@ -21,6 +21,8 @@ class RowHeightsTest {
         "PLAYER_RECORD" to RowSpecs.PLAYER_RECORD,
         "TOURNAMENT_PICK" to RowSpecs.TOURNAMENT_PICK,
         "WIDGET_CHOICE" to RowSpecs.WIDGET_CHOICE,
+        "BADGE_PLAYER" to RowSpecs.BADGE_PLAYER,
+        "BADGE_UNLOCK" to RowSpecs.BADGE_UNLOCK,
         "LEADERBOARD(0)" to RowSpecs.leaderboard(0),
         "LEADERBOARD(3)" to RowSpecs.leaderboard(3)
     )
@@ -84,7 +86,7 @@ class RowHeightsTest {
     }
 
     @Test fun rowsGrowWithTheFontSizeSoBigTextStillFits() {
-        val all = tappable + ("RIVALRY_RECORD" to RowSpecs.RIVALRY_RECORD)
+        val all = tappable + ("RIVALRY_RECORD" to RowSpecs.RIVALRY_RECORD) + ("BADGE" to RowSpecs.BADGE)
         for ((name, spec) in all) {
             val normal = spec.heightDp(1f)
             val big = spec.heightDp(2f)
@@ -117,5 +119,31 @@ class RowHeightsTest {
         assertEquals(1, RowSpecs.FULL_HISTORY.linesSp.size)
         assertEquals(48f, RowSpecs.FULL_HISTORY.heightDp(1f), eps)
         assertEquals(8f + 4f + 2 * 18f, RowSpecs.FULL_HISTORY.heightDp(2f), eps)
+    }
+
+    // ---- Achievements ----
+
+    @Test fun everyBadgeRowIsTheSameHeightEarnedOrNotShortOrLong() {
+        // An earned badge with a date and a locked one with progress, short and long names:
+        // every row is drawn with the one BADGE spec, so all are one height at every size.
+        val b = badgeBook(
+            listOf(Matchup(teams = listOf(Team(players = listOf("Al")), Team(players = listOf("Bartholomew-Fitzgerald the Third"))),
+                history = mutableListOf(GameResult(1_800_000_000_000L, 1)))),
+            emptyList(), 1_900_000_000_000L, java.time.ZoneOffset.UTC
+        )
+        val rows = b.of("Al").statuses + b.of("Bartholomew-Fitzgerald the Third").statuses
+        assertTrue(rows.any { it.earned } && rows.any { !it.earned })
+        for (scale in listOf(0.85f, 1f, 1.3f, 2f)) {
+            val heights = rows.map { RowSpecs.BADGE.heightDp(scale) }
+            assertEquals("font scale $scale", 1, heights.distinct().size)
+        }
+    }
+
+    @Test fun aBadgeRowAlwaysFitsItsMedal() {
+        // The 40dp medal plus 8dp padding above and below.
+        for (scale in listOf(0.85f, 1f, 2f)) assertTrue(RowSpecs.BADGE.heightDp(scale) >= 56f)
+        // At the default size: padding 16, spacer 4, bar 4, slack 4, a 20sp title and a 16sp line.
+        assertEquals(maxOf(56f, 16f + 4f + 4f + 4f + 20f + 16f), RowSpecs.BADGE.heightDp(1f), eps)
+        assertEquals(16f + 4f + 4f + 4f + 2 * (20f + 16f), RowSpecs.BADGE.heightDp(2f), eps)
     }
 }
