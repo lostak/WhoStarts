@@ -1,6 +1,6 @@
-dark-100 TIMING history of 909 games: 2640 ms
-dark-100 TIMING leaderboard: 2063 ms
-dark-100 TIMING player card: 1991 ms
-dark-100 TIMING year in review: 2799 ms
+dark-100 TIMING history of 909 games: 6261 ms
+dark-100 TIMING leaderboard: 4678 ms
+dark-100 TIMING player card: 2195 ms
+dark-100 TIMING year in review: 3036 ms
 dark-100 21-result-bar FAILED: Couldn't find BySelector [TEXT='\QCorner Pocket Legends\E']
-dark-100 TIMING achievements: 21812 ms (never showed)
+dark-100 TIMING achievements: 22008 ms (never showed)

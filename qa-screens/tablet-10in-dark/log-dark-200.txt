@@ -1,6 +1,6 @@
 dark-200 03-history FAILED: Couldn't find BySelector [TEXT='\QHistory (909)\E']
-dark-200 TIMING leaderboard: 1961 ms
-dark-200 TIMING player card: 2291 ms
-dark-200 TIMING year in review: 2897 ms
+dark-200 TIMING leaderboard: 2457 ms
+dark-200 TIMING player card: 2341 ms
+dark-200 TIMING year in review: 3201 ms
 dark-200 21-result-bar FAILED: Couldn't find BySelector [TEXT='\QCorner Pocket Legends\E']
-dark-200 TIMING achievements: 21670 ms (never showed)
+dark-200 TIMING achievements: 21813 ms (never showed)
