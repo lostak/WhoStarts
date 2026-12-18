@@ -320,12 +320,12 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         // The bar times itself (rather than Material's fixed Long) so it can come back
         // with only the time it had left.
         // A badge the game just earned goes on the end: "Ann won · Ann unlocks Hat trick".
-        val unlock = badgeBook(
-            viewModel.matchups.toList(),
-            tournamentOrder(viewModel.tournaments.toList()),
-            System.currentTimeMillis(),
-            zone
-        ).unlockCallout(matchup)
+        // Worked out off the main thread: it goes through every game ever played.
+        val allNow = viewModel.matchups.toList()
+        val tournamentsNow = viewModel.tournaments.toList()
+        val unlock = withContext(Dispatchers.Default) {
+            badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone).unlockCallout(matchup)
+        }
         val message = withUnlockCallout(matchup.resultMessageWithBreak(), unlock)
         val action = withTimeoutOrNull(remaining) {
             snackbarHostState.showSnackbar(
@@ -742,16 +742,18 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                 val saved = viewModel.recordResult(matchup, team)
                                 if (saved != null) {
                                     if (viewModel.hapticsOn) {
-                                        val updated = viewModel.matchups.find { it.id == matchup.id }
-                                        // Earning a badge always feels like a big one.
-                                        val unlocked = updated != null && badgeBook(
-                                            viewModel.matchups.toList(),
-                                            tournamentOrder(viewModel.tournaments.toList()),
-                                            System.currentTimeMillis(),
-                                            zone
-                                        ).unlockCallout(updated) != null
-                                        val feel = if (unlocked) ResultFeel.BIG else updated?.resultFeel() ?: ResultFeel.ORDINARY
-                                        scope.launch { view.playResultHaptic(feel) }
+                                        val allNow = viewModel.matchups.toList()
+                                        val tournamentsNow = viewModel.tournaments.toList()
+                                        val updated = allNow.find { it.id == matchup.id }
+                                        scope.launch {
+                                            // Earning a badge always feels like a big one (worked out off the main thread).
+                                            val unlocked = updated != null && withContext(Dispatchers.Default) {
+                                                badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone)
+                                                    .unlockCallout(updated) != null
+                                            }
+                                            val feel = if (unlocked) ResultFeel.BIG else updated?.resultFeel() ?: ResultFeel.ORDINARY
+                                            view.playResultHaptic(feel)
+                                        }
                                     }
                                     // The "Ann won" bar with Undo and Rematch (shown by the
                                     // result-bar effect above). It replaces any earlier one, so Undo always
@@ -862,7 +864,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // Everyone's badges, from every game ever played; only worked out while a screen shows them.
     val badges = if (showLeaderboard || showAchievements || achievementsPlayer != null) {
         val tournamentList = viewModel.tournaments.toList()
-        remember(allMatchups, tournamentList, clock) { badgeBook(allMatchups, tournamentOrder(tournamentList), now, zone) }
+        remember(allMatchups, tournamentList) { badgeBook(allMatchups, tournamentOrder(tournamentList), now, zone) }
     } else BadgeBook.EMPTY
     if (showLeaderboard) {
         // If the session goes stale while its leaderboard is open, fall back to all time.
