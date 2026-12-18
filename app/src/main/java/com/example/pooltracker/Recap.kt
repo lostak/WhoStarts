@@ -346,12 +346,15 @@ fun NightRecap.spokenSummary(now: Long, zone: ZoneId): String {
  * MVP: Ann · 6–2 · 75%
  * Best run: Bo · 4 in a row
  * Ann won the race to 5 · 5–3
+ * New badges: Ann: MVP and Hat trick · Bo: Spoiler
  *
  * 1. Ann · 6–2 · 75%
  * 2. Bo · 3–5 · 38%
  * ```
+ *
+ * [badges] is the night's badge line ([BadgeBook.nightLine]), left out when null.
  */
-fun NightRecap.shareText(now: Long, zone: ZoneId): String {
+fun NightRecap.shareText(now: Long, zone: ZoneId, badges: String? = null): String {
     val mvp = mvpName()?.let { "MVP: $it · ${mvpStat()}" } ?: noMvpLine()
     return (
         listOfNotNull(
@@ -359,6 +362,7 @@ fun NightRecap.shareText(now: Long, zone: ZoneId): String {
             mvp,
             bestRunLine()?.let { "Best run: $it" },
             session.raceLine(),
+            badges?.let { "New badges: $it" },
             ""
         ) + rankedShareLines(session.standings)
     ).joinToString("\n")

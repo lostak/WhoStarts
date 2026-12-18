@@ -473,6 +473,40 @@ class AchievementsTest {
         )
     }
 
+    @Test fun theNightsRecapListsTheBadgesEarnedThatNight() {
+        // Friday: Ann's first win. Saturday: Ann wins 4 of 5 (Hat trick, MVP) and Bo his first.
+        val fri = matchup(solo("Ann"), solo("Bo"), games = listOf(at(20, day = 11) to 1))
+        val sat = matchup(solo("Ann"), solo("Cy"), games = series(at(20), "11121"))
+        val bo = matchup(solo("Bo"), solo("Cy"), games = listOf(at(20, 10) to 1))
+        val b = book(fri, sat, bo)
+        val night = allSessions(listOf(fri, sat, bo)).last()
+        // Oldest first: Cy's first win at 20:03 comes after Ann's Hat trick at 20:02. The night
+        // ends with Bo's first win at 20:10, which is when Ann's MVP counts too: the rarer first.
+        assertEquals(
+            listOf("Ann" to Badge.HAT_TRICK, "Cy" to Badge.FIRST_WIN, "Ann" to Badge.NIGHT_MVP, "Bo" to Badge.FIRST_WIN),
+            b.unlocksBetween(night.start, night.end).map { it.player to it.badge }
+        )
+        // Each player's rarest first: MVP (silver) before Hat trick (bronze). Ann's Off the mark was Friday.
+        assertEquals("Ann: MVP and Hat trick · Cy: Off the mark · Bo: Off the mark", b.nightLine(night.start, night.end))
+        assertEquals("Ann: MVP and Hat trick · +2 more", b.nightLine(night.start, night.end, maxPlayers = 1))
+        // A night with nothing new.
+        val quiet = matchup(solo("Ann"), solo("Bo"), games = listOf(at(20, day = 11) to 1, at(20, day = 13) to 1))
+        assertNull(book(quiet).nightLine(at(19, day = 13), at(21, day = 13)))
+    }
+
+    @Test fun theRecapShareTextAddsTheNightsBadges() {
+        val sat = matchup(solo("Ann"), solo("Bo"), games = series(at(20), "1112"))
+        val recap = allSessions(listOf(sat)).last().recap()
+        val now = at(10, day = 13)
+        val line = book(sat).nightLine(recap.session.start, recap.session.end)
+        // Rarest first, then in the list's order.
+        assertEquals("Ann: MVP, Off the mark and Hat trick · Bo: Off the mark", line)
+        val shared = recap.shareText(now, utc, line).lines()
+        assertTrue("New badges: Ann: MVP, Off the mark and Hat trick · Bo: Off the mark" in shared)
+        // Without badges the text is as before.
+        assertEquals(recap.shareText(now, utc).lines(), shared.filterNot { it.startsWith("New badges") })
+    }
+
     @Test fun everyBadgeIsWellFormed() {
         val badges = Badge.values()
         assertEquals(20, badges.size)

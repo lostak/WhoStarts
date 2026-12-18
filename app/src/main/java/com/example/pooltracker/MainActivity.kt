@@ -691,10 +691,20 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     }
                     if (recap != null) {
                         item(key = "recap") {
+                            // The badges earned that night, worked out once per recap (off the main thread).
+                            val recapBadges by produceState<String?>(null, recap.session.start, recap.session.end, allMatchups.size) {
+                                val all = viewModel.matchups.toList()
+                                val tournamentsNow = viewModel.tournaments.toList()
+                                val at = now
+                                value = withContext(Dispatchers.Default) {
+                                    badgeBook(all, tournamentOrder(tournamentsNow), at, zone).nightLine(recap.session.start, recap.session.end)
+                                }
+                            }
                             RecapCard(
                                 recap = recap,
                                 now = now,
                                 zone = zone,
+                                badges = recapBadges,
                                 onOpen = { leaderboardForRecap = true; leaderboardForSession = false; showLeaderboard = true },
                                 onClose = { viewModel.dismissRecap(recap.session.start) }
                             )

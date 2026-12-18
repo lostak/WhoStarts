@@ -484,3 +484,30 @@ fun BadgeBook.shareText(zone: ZoneId, locale: Locale = Locale.getDefault(), unlo
     }
     return lines.joinToString("\n")
 }
+
+/** Everyone's unlocks from [start] to [end] (inclusive), oldest first; at the same moment the rarer first. */
+fun BadgeBook.unlocksBetween(start: Long, end: Long): List<Unlock> = players.values
+    .flatMap { p -> p.earned.filter { it.earnedAt!! in start..end }.map { Unlock(p.name, it.badge, it.earnedAt!!) } }
+    .sortedWith(compareBy<Unlock> { it.at }.thenByDescending { it.badge.tier }.thenBy { it.badge.ordinal })
+
+/**
+ * The night's recap line for the badges earned that night, by player in the
+ * order they got their first one, each player's rarest first: "Ann: MVP and
+ * Hat trick · Bo: Off the mark", with "· +2 more" past [maxPlayers] players.
+ * Null when nobody earned one.
+ */
+fun BadgeBook.nightLine(start: Long, end: Long, maxPlayers: Int = 3): String? {
+    val unlocks = unlocksBetween(start, end)
+    if (unlocks.isEmpty()) return null
+    val byPlayer = LinkedHashMap<String, MutableList<Badge>>()
+    for (u in unlocks) byPlayer.getOrPut(u.player) { mutableListOf() } += u.badge
+    val parts = byPlayer.entries.take(maxPlayers).map { (player, badges) ->
+        val titles = badges.sortedWith(compareByDescending<Badge> { it.tier }.thenBy { it.ordinal }).map { it.title }
+        "$player: " + when (titles.size) {
+            1 -> titles[0]
+            else -> titles.dropLast(1).joinToString(", ") + " and " + titles.last()
+        }
+    }
+    val more = byPlayer.size - maxPlayers
+    return parts.joinToString(" · ") + if (more > 0) " · +$more more" else ""
+}

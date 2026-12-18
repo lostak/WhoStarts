@@ -521,6 +521,7 @@
     <string name="share_tournament_description">Share the results of this tournament</string>
     <!-- Achievements: badges earned at the table -->
     <string name="achievements">Achievements</string>
+    <string name="new_badges">New badges</string>
     <string name="achievements_heading">Achievements · %1$s</string>
     <string name="achievements_player_subtitle">%1$s · %2$s earned</string>
     <string name="achievements_scope">All time · every matchup, archived ones too</string>
