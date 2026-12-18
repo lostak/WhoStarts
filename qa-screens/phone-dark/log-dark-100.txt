@@ -1,0 +1,9 @@
+dark-100 03-history FAILED: Couldn't find BySelector [TEXT='\QHistory (909)\E']
+dark-100 TIMING leaderboard: 5198 ms
+dark-100 TIMING player card: 2511 ms
+dark-100 TIMING year in review: 3235 ms
+dark-100 TIMING achievements: 21645 ms (never showed)
+dark-100 TIMING game night: 1817 ms
+dark-100 TIMING game night: 2151 ms
+dark-100 TIMING game night: 1940 ms
+dark-100 TIMING game night: 1663 ms
