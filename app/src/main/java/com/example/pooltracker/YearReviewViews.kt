@@ -70,13 +70,14 @@ fun YearReviewDialog(
     now: Long,
     zone: ZoneId,
     tournaments: List<TournamentState> = emptyList(),
+    gameNights: List<GameNight> = emptyList(),
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val years = remember(matchups) { reviewYears(matchups, zone) }
     var picked by rememberSaveable { mutableStateOf<Int?>(null) }
     val year = picked?.takeIf { it in years } ?: defaultReviewYear(years, now, zone)
-    val review = remember(matchups, year, tournaments) { year?.let { yearReview(matchups, it, now, zone, tournaments) } }
+    val review = remember(matchups, year, tournaments, gameNights) { year?.let { yearReview(matchups, it, now, zone, tournaments, gameNights) } }
 
     AlertDialog(
         onDismissRequest = onDismiss,

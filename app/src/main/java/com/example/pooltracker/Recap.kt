@@ -31,14 +31,16 @@ const val MVP_HIGHLIGHT_MIN_NIGHTS = 2
  * people who played against each other (or nobody won anything). [tied] holds
  * everyone on the top record in that case. [bestRun] is the longest winning run
  * anyone put together across the night's games (0 under [RECAP_MIN_RUN]), held
- * by [runners].
+ * by [runners]. [gameNight] marks the recap of a game night (see GameNight.kt)
+ * rather than of a session found by the gaps between games.
  */
 data class NightRecap(
     val session: Session,
     val mvps: List<PlayerStanding>,
     val tied: List<PlayerStanding>,
     val bestRun: Int,
-    val runners: List<String>
+    val runners: List<String>,
+    val gameNight: Boolean = false
 )
 
 /** Games from [start] to [end] (inclusive) only, with the races played within them. */
@@ -50,7 +52,7 @@ internal fun List<Matchup>.playedBetween(start: Long, end: Long): List<Matchup> 
         m.copy(history = history, races = played.filter { it.startedAt <= end })
     }
 
-private fun sessionBetween(matchups: List<Matchup>, start: Long, end: Long): Session {
+internal fun sessionBetween(matchups: List<Matchup>, start: Long, end: Long): Session {
     val played = matchups.playedBetween(start, end)
     return Session(
         start = start,
@@ -302,11 +304,13 @@ fun NightRecap.mvpStat(): String? {
 /**
  * The line in the MVP's place when there isn't one: "All square · Ann and Bo on
  * 2 wins each", "4 players tied on 2 wins", or "No winner" when every game went
- * to a team with no named winner. Null when there is an MVP.
+ * to a team with no named winner. Null when there is an MVP, or under
+ * [RECAP_MIN_GAMES] games (nobody can be MVP yet).
  */
 fun NightRecap.noMvpLine(): String? {
-    if (mvps.isNotEmpty()) return null
-    if (tied.isEmpty()) return if (session.games < RECAP_MIN_GAMES) null else "No winner"
+    // Too few games to crown anyone (a short game night): the headline says who leads instead.
+    if (mvps.isNotEmpty() || session.games < RECAP_MIN_GAMES) return null
+    if (tied.isEmpty()) return "No winner"
     val wins = tied[0].wins
     val winText = if (wins == 1) "1 win" else "$wins wins"
     return if (tied.size <= 3) "All square · ${names(tied.map { it.name })} on $winText each"
@@ -335,7 +339,8 @@ fun NightRecap.spokenSummary(now: Long, zone: ZoneId): String {
     val run = bestRunLine()?.let { "Best run: ${it.replace(" · ", ", ")}. " } ?: ""
     val races = session.raceDescription()?.let { "$it. " } ?: ""
     val records = session.standings.joinToString(" ") { "${it.name} ${it.wins} won, ${it.losses} lost." }
-    return "${session.recapTitle(now, zone)}'s recap: $count$over. $mvp$run$races$records".trimEnd()
+    val what = if (gameNight) "game night" else "recap"
+    return "${session.recapTitle(now, zone)}'s $what: $count$over. $mvp$run$races$records".trimEnd()
 }
 
 /**
@@ -358,7 +363,7 @@ fun NightRecap.shareText(now: Long, zone: ZoneId, badges: String? = null): Strin
     val mvp = mvpName()?.let { "MVP: $it · ${mvpStat()}" } ?: noMvpLine()
     return (
         listOfNotNull(
-            "WhoStarts · ${session.recapTitle(now, zone)} · ${session.gamesAndLength()}",
+            "WhoStarts · " + (if (gameNight) "Game night · " else "") + "${session.recapTitle(now, zone)} · ${session.gamesAndLength()}",
             mvp,
             bestRunLine()?.let { "Best run: $it" },
             session.raceLine(),
@@ -372,14 +377,16 @@ fun NightRecap.shareText(now: Long, zone: ZoneId, badges: String? = null): Strin
  * How many of [player]'s nights they were MVP of, across [matchups]: nights
  * with at least [RECAP_MIN_GAMES] games that they played in. A session that
  * could still be going at [now] (last game within [SESSION_GAP_MS]) isn't
- * counted yet. Returns (times MVP, nights played).
+ * counted yet. Ended [gameNights] are nights of their own ([playedNights]).
+ * Returns (times MVP, nights played).
  */
-fun mvpNights(matchups: List<Matchup>, player: String, now: Long): Pair<Int, Int> {
+fun mvpNights(matchups: List<Matchup>, player: String, now: Long, gameNights: List<GameNight> = emptyList()): Pair<Int, Int> {
     val key = playerKey(player)
     var nights = 0
     var mvp = 0
-    for (s in allSessions(matchups)) {
-        if (s.games < RECAP_MIN_GAMES || now - s.end <= SESSION_GAP_MS) continue
+    for (night in playedNights(matchups, gameNights)) {
+        val s = night.session
+        if (s.games < RECAP_MIN_GAMES || !night.isOver(now)) continue
         if (s.standings.none { playerKey(it.name) == key }) continue
         nights++
         if (s.recap().mvps.any { playerKey(it.name) == key }) mvp++
@@ -391,8 +398,8 @@ fun mvpNights(matchups: List<Matchup>, player: String, now: Long): Pair<Int, Int
  * The player card's "MVP of the night · 3 of 7 nights" tile, once they've been
  * MVP at least once over [MVP_HIGHLIGHT_MIN_NIGHTS] or more nights. Null otherwise.
  */
-fun mvpHighlight(matchups: List<Matchup>, player: String, now: Long): Highlight? {
-    val (mvp, nights) = mvpNights(matchups, player, now)
+fun mvpHighlight(matchups: List<Matchup>, player: String, now: Long, gameNights: List<GameNight> = emptyList()): Highlight? {
+    val (mvp, nights) = mvpNights(matchups, player, now, gameNights)
     if (mvp == 0 || nights < MVP_HIGHLIGHT_MIN_NIGHTS) return null
     return Highlight(
         HighlightKind.MVP_NIGHTS,

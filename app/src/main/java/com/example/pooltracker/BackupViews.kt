@@ -48,10 +48,11 @@ fun Context.writeBackup(
     matchups: List<Matchup>,
     savedAt: Long,
     hapticsOn: Boolean? = null,
-    tournaments: List<Tournament>? = null
+    tournaments: List<Tournament>? = null,
+    gameNights: List<GameNight>? = null
 ) {
     val out = contentResolver.openOutputStream(uri) ?: throw java.io.IOException("No output stream")
-    out.use { it.write(encodeBackup(matchups, savedAt, hapticsOn, tournaments).toByteArray(Charsets.UTF_8)) }
+    out.use { it.write(encodeBackup(matchups, savedAt, hapticsOn, tournaments, gameNights).toByteArray(Charsets.UTF_8)) }
 }
 
 /** Reads and checks the backup file the player picked. Throws [BackupException] (or an IO error). */

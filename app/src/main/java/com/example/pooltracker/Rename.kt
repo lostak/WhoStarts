@@ -150,5 +150,7 @@ data class RenameDone(
     val plan: PlayerRenamePlan,
     val before: List<Matchup>,
     /** The tournaments before the rename (null when the caller didn't touch them). */
-    val tournamentsBefore: List<Tournament>? = null
+    val tournamentsBefore: List<Tournament>? = null,
+    /** The game nights before the rename (null when the caller didn't touch them). */
+    val nightsBefore: List<GameNight>? = null
 )

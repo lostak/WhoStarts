@@ -55,7 +55,7 @@ class ShortcutsSourceTest {
                 Triple(file, lineOf(src, m.range.first), balanced(src, after))
             }.toList()
         }
-        assertEquals("the tiebreaker and tournament screens", 2, bare.size)
+        assertEquals("the tiebreaker, tournament and game night screens", 3, bare.size)
         val bareMissing = bare.filterNot { "closeOnEscape(" in it.third }.map { "${it.first}:${it.second}" }
         assertTrue("Dialogs without closeOnEscape:\n  " + bareMissing.joinToString("\n  "), bareMissing.isEmpty())
     }
@@ -68,8 +68,9 @@ class ShortcutsSourceTest {
 
     @Test fun everySingleLineFieldSubmitsOnEnter() {
         val fields = calls(Regex("""(?<![\w.])(?:Outlined)?TextField\(""")).filter { "singleLine = true" in it.third }
-        // Team name and player (add matchup, matchup settings), rename, tournament name and add player.
-        assertEquals(5, fields.size)
+        // Team name and player (add matchup, matchup settings), rename, tournament name and add player,
+        // and the game night's add player.
+        assertEquals(6, fields.size)
         val missing = fields.filterNot { "submitOnEnter(" in it.third }.map { "${it.first}:${it.second}" }
         assertTrue("Single-line fields without submitOnEnter:\n  " + missing.joinToString("\n  "), missing.isEmpty())
     }
@@ -113,7 +114,7 @@ class ShortcutsSourceTest {
         assertEquals(
             setOf(
                 "leaderboard", "FULL_HISTORY", "ARCHIVE", "TOURNAMENT_LIST", "PLAYER_RECORD", "RIVALRY_RECORD", "TOURNAMENT_PICK", "WIDGET_CHOICE",
-                "BADGE", "BADGE_PLAYER", "BADGE_UNLOCK"
+                "BADGE", "BADGE_PLAYER", "BADGE_UNLOCK", "NIGHT_STANDING", "NIGHT_TABLE", "NIGHT_PICK", "NIGHT_PAST"
             ),
             used
         )

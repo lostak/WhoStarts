@@ -146,4 +146,45 @@ class RowHeightsTest {
         assertEquals(maxOf(56f, 16f + 4f + 4f + 4f + 20f + 16f), RowSpecs.BADGE.heightDp(1f), eps)
         assertEquals(16f + 4f + 4f + 4f + 2 * (20f + 16f), RowSpecs.BADGE.heightDp(2f), eps)
     }
+
+    // ---- Game night ----
+
+    @Test fun aGameNightTableAlwaysFitsItsTitleLineAndButtons() {
+        // 12dp padding top and bottom, an 8dp spacer, the 48dp buttons and 4dp slack, plus a
+        // 20sp title and a 16sp detail line: 120dp at the default size, the text growing with it.
+        assertEquals(24f + 8f + 48f + 4f + 20f + 16f, RowSpecs.NIGHT_TABLE.heightDp(1f), eps)
+        assertEquals(24f + 8f + 48f + 4f + 2 * (20f + 16f), RowSpecs.NIGHT_TABLE.heightDp(2f), eps)
+        for (scale in listOf(0.85f, 1f, 1.3f, 2f)) {
+            // The buttons keep their full 48dp touch target at any text size.
+            assertTrue(RowSpecs.NIGHT_TABLE.heightDp(scale) - 24f - 8f - 4f - RowSpecs.NIGHT_TABLE.linesSp.sum() * scale >= 48f - eps)
+        }
+    }
+
+    @Test fun everyGameNightStandingIsOneHeightPlayedOrNot() {
+        // A leader on a run, a guest, someone who hasn't played and a very long name: every row
+        // is drawn with the one NIGHT_STANDING spec (one-line text), so they're all one height.
+        val n = GameNight("n", 0L, listOf("Al", "Bartholomew-Fitzgerald the Third", "Cy"))
+        val m = listOf(
+            Matchup(teams = listOf(Team(players = listOf("Al")), Team(players = listOf("Bartholomew-Fitzgerald the Third"))),
+                history = mutableListOf(GameResult(60_000L, 1), GameResult(120_000L, 1))),
+            Matchup(teams = listOf(Team(players = listOf("Al")), Team(players = listOf("Eve"))), history = mutableListOf(GameResult(180_000L, 1)))
+        )
+        val rows = n.standings(n.session(m, 200_000L))
+        assertEquals(setOf("Al", "Bartholomew-Fitzgerald the Third", "Cy", "Eve"), rows.map { it.name }.toSet())
+        assertTrue(rows.any { it.guest } && rows.any { it.games == 0 } && rows.any { it.run >= 2 })
+        for (scale in listOf(0.85f, 1f, 1.3f, 2f)) {
+            assertEquals("font scale $scale", 1, rows.map { RowSpecs.NIGHT_STANDING.heightDp(scale) }.distinct().size)
+            assertTrue(RowSpecs.NIGHT_STANDING.heightDp(scale) >= 48f)
+        }
+        // Same parts as a leaderboard row with no extra lines.
+        assertEquals(RowSpecs.leaderboard(0).heightDp(1f), RowSpecs.NIGHT_STANDING.heightDp(1f), eps)
+    }
+
+    @Test fun gameNightPickAndPastRowsAreTouchTargets() {
+        for (scale in listOf(0.85f, 1f, 2f)) {
+            assertTrue(RowSpecs.NIGHT_PICK.heightDp(scale) >= 48f)
+            assertTrue(RowSpecs.NIGHT_PAST.heightDp(scale) >= 48f)
+        }
+        assertEquals(RowSpecs.TOURNAMENT_PICK.heightDp(1.5f), RowSpecs.NIGHT_PICK.heightDp(1.5f), eps)
+    }
 }

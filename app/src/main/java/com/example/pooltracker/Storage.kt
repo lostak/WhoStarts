@@ -151,6 +151,19 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_GAME_NIGHTS = "game_nights_json"
+
+    /** Every game night, oldest first; the last may still be on (see GameNight.kt). */
+    fun loadGameNights(context: Context): List<GameNight> =
+        decodeGameNights(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAME_NIGHTS, null))
+
+    fun saveGameNights(context: Context, nights: List<GameNight>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_GAME_NIGHTS, encodeGameNights(nights))
+            .apply()
+    }
+
     private const val KEY_TOURNAMENTS = "tournaments_json"
 
     /** Every tournament, under way and finished (see Tournament.kt). */

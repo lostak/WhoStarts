@@ -104,6 +104,28 @@ object RowSpecs {
         minDp = 48f
     )
 
+    /** A player on the game night's standings: place, name and record, what they're on, and the win bar. */
+    val NIGHT_STANDING = RowSpec(
+        fixedDp = 12f + 8f + SLACK_DP, // 6dp padding top and bottom, the bar and its spacer
+        linesSp = listOf(LineSp.NAME, LineSp.DETAIL),
+        minDp = 48f
+    )
+
+    /**
+     * A table on the game night's screen: "Ann vs Bo" and tonight's score, who
+     * breaks next, then a 48dp "Ann won" button for each team.
+     */
+    val NIGHT_TABLE = RowSpec(
+        fixedDp = 24f + 8f + 48f + SLACK_DP, // 12dp padding top and bottom, the spacer, the buttons
+        linesSp = listOf(LineSp.NAME, LineSp.DETAIL)
+    )
+
+    /** A player to tick when starting a game night (or changing who's playing). */
+    val NIGHT_PICK = RowSpec(fixedDp = 8f + SLACK_DP, linesSp = listOf(LineSp.NAME), minDp = 48f)
+
+    /** A past game night: when it was, and its games and MVP. */
+    val NIGHT_PAST = RowSpec(fixedDp = 16f + SLACK_DP, linesSp = listOf(LineSp.NAME, LineSp.DETAIL), minDp = 48f)
+
     /** A matchup to pin on the widget's "Widget shows" screen: its title and its record. */
     val WIDGET_CHOICE = RowSpec(
         fixedDp = 16f + 2f + SLACK_DP,
