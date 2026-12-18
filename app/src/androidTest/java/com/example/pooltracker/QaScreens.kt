@@ -169,10 +169,12 @@ class QaScreens {
         tournaments: List<Tournament> = emptyList(),
         tips: Boolean = false,
         pages: Int = 6,
+        nights: List<GameNight> = emptyList(),
         open: () -> Unit = {}
     ) {
         Storage.save(context, seed)
         Storage.saveTournaments(context, tournaments)
+        Storage.saveGameNights(context, nights)
         Storage.saveThemeMode(context, config.theme)
         Storage.saveDismissedTips(context, if (tips) emptySet() else setOf(Tip.ALL_KEY))
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -352,6 +354,20 @@ class QaScreens {
             tapScrolling(By.text("See all achievements"))
             device.wait(Until.hasObject(By.textStartsWith("Earned (")), 10_000)
         }
+        // Game night: on (with guests who aren't on the list), its screen, a pairing, ending it, starting one, and its recap.
+        val roster = listOf("Mike", "Dave", "Luis", "Kev", "Andre", "Jess")
+        val on = listOf(GameNight(id = "qa-night", startedAt = now - 150 * minute, players = roster))
+        val ended = listOf(on[0].copy(endedAt = now - minute))
+        fun night(name: String, pages: Int = 6, nights: List<GameNight> = on, open: () -> Unit = {}) =
+            screen(name, matchups, tournaments, pages = pages, nights = nights, open = open)
+        val openNight = { timed("game night", By.text("Standings")) { tap(By.descStartsWith("Game night, ")) } }
+        night("29-game-night-home", pages = 2)
+        night("30-game-night", pages = 8) { openNight() }
+        night("31-game-night-pairing", pages = 2) { openNight(); tapScrolling(By.text("Add a pairing")) }
+        night("32-game-night-logged", pages = 1) { openNight(); tapScrolling(By.text("Mike won")); Thread.sleep(600) }
+        night("33-game-night-end", pages = 1) { openNight(); tapScrolling(By.text("End night")) }
+        night("34-game-night-start", pages = 4, nights = emptyList()) { menu("Game night") }
+        night("35-game-night-recap", pages = 2, nights = ended)
         screen("22-recap", nightAfter(), pages = 2)
         screen("23-coin-flip", fresh(), tips = true, pages = 1) { tapScrolling(By.textContains("Flip a coin")); tap(By.text("Flip")); Thread.sleep(3_500) }
         screen("24-first-matchup-tip", fresh(), tips = true, pages = 2)
