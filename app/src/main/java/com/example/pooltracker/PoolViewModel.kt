@@ -14,6 +14,12 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     /** Tournaments, under way and finished; each match's score follows its race in [matchups]. */
     val tournaments = mutableStateListOf<Tournament>()
 
+    /** Game nights, oldest first; the last may still be on (see GameNight.kt). */
+    val gameNights = mutableStateListOf<GameNight>()
+
+    /** The game night on now, if any. */
+    val nightOn: GameNight? get() = gameNights.onNow()
+
     /** Every distinct player name seen across all matchups, for autocomplete suggestions. */
     val knownPlayers: List<String>
         get() = matchups
@@ -48,10 +54,78 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         matchups.addAll(Storage.load(app))
         tournaments.addAll(Storage.loadTournaments(app))
         syncTournaments()
+        gameNights.addAll(Storage.loadGameNights(app))
         hapticsOn = Storage.loadHaptics(app)
         themeMode = Storage.loadThemeMode(app)
         dismissedTips = Storage.loadDismissedTips(app)
         dismissedRecap = Storage.loadDismissedRecap(app)
+    }
+
+    private fun saveGameNights() = Storage.saveGameNights(getApplication(), gameNights.toList())
+
+    /**
+     * Start a game night for [players] from [startAt] (now, or the start of tonight's
+     * session to count the games already played). A night still on ends first.
+     * Returns the new night, or null with fewer than two players.
+     */
+    fun startGameNight(players: List<String>, startAt: Long, now: Long = System.currentTimeMillis()): GameNight? {
+        val night = newGameNight(players, minOf(startAt, now)) ?: return null
+        val on = gameNights.indexOfFirst { it.isOn }
+        if (on != -1) gameNights[on] = gameNights[on].copy(endedAt = maxOf(gameNights[on].startedAt, now))
+        gameNights.add(night)
+        while (gameNights.size > GAME_NIGHTS_KEPT) gameNights.removeAt(0)
+        saveGameNights()
+        return night
+    }
+
+    /** Change who's on the night's list (at least two). */
+    fun setNightPlayers(players: List<String>) {
+        val idx = gameNights.indexOfFirst { it.isOn }
+        if (idx == -1) return
+        val roster = nightRoster(players)
+        if (roster.size < GAME_NIGHT_MIN_PLAYERS || roster == gameNights[idx].players) return
+        gameNights[idx] = gameNights[idx].copy(players = roster)
+        saveGameNights()
+    }
+
+    /** End the night that's on at [now]. Returns the ended night (for the recap and Undo), or null. */
+    fun endGameNight(now: Long = System.currentTimeMillis()): GameNight? {
+        val idx = gameNights.indexOfFirst { it.isOn }
+        if (idx == -1) return null
+        val ended = gameNights[idx].copy(endedAt = maxOf(gameNights[idx].startedAt, now))
+        gameNights[idx] = ended
+        saveGameNights()
+        return ended
+    }
+
+    /** Undo ending [night]: it's on again, as long as no other night has started since. */
+    fun resumeGameNight(night: GameNight) {
+        val idx = gameNights.indexOfFirst { it.id == night.id }
+        if (idx == -1 || gameNights.any { it.isOn } || idx != gameNights.lastIndex) return
+        gameNights[idx] = gameNights[idx].copy(endedAt = null)
+        saveGameNights()
+    }
+
+    /** A night left on with nothing played for hours ends by itself (see [autoEnded]). */
+    fun endStaleNight(now: Long = System.currentTimeMillis()) {
+        val idx = gameNights.indexOfFirst { it.isOn }
+        if (idx == -1) return
+        val ended = gameNights[idx].autoEnded(matchups.toList(), now)
+        if (ended == gameNights[idx]) return
+        gameNights[idx] = ended
+        saveGameNights()
+    }
+
+    /**
+     * Put [a] and [b]'s one-on-one matchup on the table for the night: their
+     * existing one (back from the archive if need be) or a new one. Returns its id.
+     */
+    fun addPairing(a: String, b: String): String? {
+        val m = pairingMatchup(matchups.toList(), a, b) ?: return null
+        val at = matchups.indexOfFirst { it.id == m.id }
+        if (at == -1) matchups.add(m) else if (matchups[at] != m) matchups[at] = m else return m.id
+        persist()
+        return m.id
     }
 
     /** Close the recap of the session that began at [sessionStart] (its ×). */
@@ -123,12 +197,23 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         // (before the matchups are saved, which brings every match's score up to date).
         val tournamentsBefore = tournaments.toList()
         replaceTournaments(tournamentsBefore.map { it.withPlayerRenamed(playerKey(from), cleanPlayerName(to)) })
-        return RenameDone(plan, replaceAll(plan.matchups), tournamentsBefore)
+        // Game nights' lists follow too.
+        val nightsBefore = gameNights.toList()
+        replaceGameNights(nightsBefore.withPlayerRenamed(from, to))
+        return RenameDone(plan, replaceAll(plan.matchups), tournamentsBefore, nightsBefore)
+    }
+
+    private fun replaceGameNights(list: List<GameNight>) {
+        if (list == gameNights.toList()) return
+        gameNights.clear()
+        gameNights.addAll(list)
+        saveGameNights()
     }
 
     /** Undo a rename from the player card: the matchups and the tournaments as they were. */
     fun undoRename(done: RenameDone) {
         done.tournamentsBefore?.let { replaceTournaments(it) }
+        done.nightsBefore?.let { replaceGameNights(it) }
         replaceAll(done.before)
     }
 

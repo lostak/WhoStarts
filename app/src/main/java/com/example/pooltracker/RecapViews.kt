@@ -84,7 +84,7 @@ fun RecapCard(
         Column(modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CardHeading(
-                    stringResource(R.string.recap_heading, title),
+                    stringResource(if (recap.gameNight) R.string.game_night_recap_heading else R.string.recap_heading, title),
                     session.gamesAndLength(),
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )

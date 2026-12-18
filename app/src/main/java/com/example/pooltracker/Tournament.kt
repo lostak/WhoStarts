@@ -473,19 +473,6 @@ fun tournamentMatchCount(format: TournamentFormat, players: Int): Int = when (fo
 /** Byes in round 1 of a knockout for [players]: the empty places in the bracket. */
 fun knockoutByes(players: Int): Int = bracketSize(players) - players
 
-/**
- * Whether [m] is a plain one-on-one matchup between exactly these two players
- * (any order, any case), so a tournament match can be played in it.
- */
-private fun Matchup.isOneOnOne(a: String, b: String): Boolean {
-    if (!isHeadToHead) return false
-    val sides = teams.map { t ->
-        t.players.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(t.displayName().trim()) }
-    }
-    if (sides.any { it.size != 1 }) return false
-    return sides.map { playerKey(it[0]) }.toSet() == setOf(playerKey(a), playerKey(b)) && playerKey(a) != playerKey(b)
-}
-
 /** The (1-based) team [player] is on in this matchup, or null. */
 fun Matchup.teamOfPlayer(player: String): Int? = seats()[playerKey(player)]?.teams?.singleOrNull()
 

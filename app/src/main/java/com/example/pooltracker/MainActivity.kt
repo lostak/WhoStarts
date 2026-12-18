@@ -33,6 +33,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -197,6 +198,11 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var showTournaments by rememberSaveable { mutableStateOf(false) }
     var showNewTournament by rememberSaveable { mutableStateOf(false) }
     var openTournamentId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Game night: its screen, starting one (or changing who's playing), and a past night's recap.
+    var showGameNight by rememberSaveable { mutableStateOf(false) }
+    var showStartNight by rememberSaveable { mutableStateOf(false) }
+    var editNightPlayers by rememberSaveable { mutableStateOf(false) }
+    var pastNightId by rememberSaveable { mutableStateOf<String?>(null) }
     // Whether the leaderboard was opened from the session card (this sitting only).
     var leaderboardForSession by rememberSaveable { mutableStateOf(false) }
     // All time, this month or this year; kept while the app is open.
@@ -204,6 +210,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // The same choice for History, shared by every matchup's History screen.
     var historyPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val homeListState = rememberLazyListState()
     // The "Ann won" bar (Undo, Rematch) for the result just saved, as an encoded
     // [ResultBar], so it survives turning the phone too; null when it's not up.
     var resultBar by rememberSaveable { mutableStateOf<String?>(null) }
@@ -224,10 +231,24 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // time a dialog opens: with years of games these go through every one of them.
     val allMatchups = viewModel.matchups.toList()
     val session = remember(allMatchups, clock) { currentSession(allMatchups, maxOf(clock, System.currentTimeMillis())) }
-    // Once the Tonight card has gone, the night's recap (MVP, best run) until it's closed.
+    // Game nights: the one on now (if any) takes the Tonight card's place, and ending one
+    // puts its recap up straight away. A night left on for hours ends by itself.
+    val nights = viewModel.gameNights.toList()
+    val nightOn = nights.onNow()
+    val nightOverAt = nights.lastEnded()?.endedAt
+    LaunchedEffect(clock) { viewModel.endStaleNight(System.currentTimeMillis()) }
+    val nightBoard = remember(nightOn, allMatchups, clock) {
+        nightOn?.let { n ->
+            val s = n.session(allMatchups, maxOf(clock, System.currentTimeMillis()))
+            s.recap() to n.standings(s)
+        }
+    }
+    val tonightShows = tonightCardShows(session, nights)
+    // Once the Tonight card has gone (or a game night has ended), the night's recap (MVP,
+    // best run) until it's closed.
     val dismissedRecap = viewModel.dismissedRecap
-    val recap = remember(allMatchups, clock, dismissedRecap) {
-        nightRecap(allMatchups, maxOf(clock, System.currentTimeMillis()), dismissedRecap)
+    val recap = remember(allMatchups, clock, dismissedRecap, nights) {
+        homeRecap(allMatchups, nights, maxOf(clock, System.currentTimeMillis()), dismissedRecap)
     }
     // Whether the leaderboard was opened from the recap card (that night only).
     var leaderboardForRecap by rememberSaveable { mutableStateOf(false) }
@@ -324,7 +345,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         val allNow = viewModel.matchups.toList()
         val tournamentsNow = viewModel.tournaments.toList()
         val unlock = withContext(Dispatchers.Default) {
-            badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone).unlockCallout(matchup)
+            badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone, nightOverAt).unlockCallout(matchup)
         }
         val message = withUnlockCallout(matchup.resultMessageWithBreak(), unlock)
         val action = withTimeoutOrNull(remaining) {
@@ -346,6 +367,32 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        }
+    }
+
+    // End the game night: its recap goes to the top of the home screen straight away (with
+    // the MVP and the night's badges), and the bar says how it went, with Undo to carry on.
+    val endNight: () -> Unit = {
+        val ended = viewModel.endGameNight()
+        showGameNight = false
+        if (ended != null) {
+            val played = ended.session(viewModel.matchups.toList(), ended.endedAt!!)
+            val mvp = played.recap().mvpName()
+            val message = if (played.games == 0) context.getString(R.string.game_night_ended_empty)
+            else context.getString(
+                R.string.game_night_ended,
+                listOfNotNull(played.gamesAndLength(), mvp?.let { context.getString(R.string.game_night_ended_mvp, it) }).joinToString(" · ")
+            )
+            if (viewModel.hapticsOn) scope.launch { view.playResultHaptic(ResultFeel.BIG) }
+            scope.launch {
+                homeListState.animateScrollToItem(0)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val action = snackbarHostState.showSnackbar(message = message, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+                if (action == SnackbarResult.ActionPerformed) {
+                    viewModel.resumeGameNight(ended)
+                    showGameNight = true
+                }
+            }
         }
     }
 
@@ -469,6 +516,22 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options), tint = CueCream)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        // Game night: open the one that's on, or start one.
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.game_night))
+                                    nightBoard?.let { (r, _) ->
+                                        Text(stringResource(R.string.game_night_on_now, r.session.gamesAndLength()), color = OnSurfaceMuted, fontSize = 12.sp)
+                                    }
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.Default.Star, contentDescription = null, tint = Brass, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                menuOpen = false
+                                if (nightOn != null) showGameNight = true else showStartNight = true
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.player_leaderboard)) },
                             onClick = {
@@ -663,6 +726,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             val direction = LocalLayoutDirection.current
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
+                    state = homeListState,
                     modifier = Modifier
                         .fillMaxHeight()
                         .widthIn(max = 640.dp)
@@ -680,24 +744,30 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             UpdateReadyCard(onRestart = { updates.install() }, onLater = { updateCardHidden = true })
                         }
                     }
-                    if (session != null) {
+                    if (nightBoard != null) {
+                        // A game night on: its card, one tap from logging games.
+                        item(key = "game-night") {
+                            GameNightCard(recap = nightBoard.first, standings = nightBoard.second, onOpen = { showGameNight = true })
+                        }
+                    } else if (session != null && tonightShows) {
                         item(key = "session") {
                             SessionCard(
                                 session = session,
                                 zone = zone,
-                                onOpen = { leaderboardForSession = true; leaderboardForRecap = false; showLeaderboard = true }
+                                onOpen = { leaderboardForSession = true; leaderboardForRecap = false; showLeaderboard = true },
+                                onGameNight = { showStartNight = true }
                             )
                         }
                     }
                     if (recap != null) {
                         item(key = "recap") {
                             // The badges earned that night, worked out once per recap (off the main thread).
-                            val recapBadges by produceState<String?>(null, recap.session.start, recap.session.end, allMatchups.size) {
+                            val recapBadges by produceState<String?>(null, recap.session.start, recap.session.end, allMatchups.size, nightOverAt) {
                                 val all = viewModel.matchups.toList()
                                 val tournamentsNow = viewModel.tournaments.toList()
                                 val at = now
                                 value = withContext(Dispatchers.Default) {
-                                    badgeBook(all, tournamentOrder(tournamentsNow), at, zone).nightLine(recap.session.start, recap.session.end)
+                                    badgeBook(all, tournamentOrder(tournamentsNow), at, zone, nightOverAt).nightLine(recap.session.start, recap.session.end)
                                 }
                             }
                             RecapCard(
@@ -758,7 +828,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                         scope.launch {
                                             // Earning a badge always feels like a big one (worked out off the main thread).
                                             val unlocked = updated != null && withContext(Dispatchers.Default) {
-                                                badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone)
+                                                badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone, nightOverAt)
                                                     .unlockCallout(updated) != null
                                             }
                                             val feel = if (unlocked) ResultFeel.BIG else updated?.resultFeel() ?: ResultFeel.ORDINARY
@@ -872,9 +942,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         undo = { done -> viewModel.undoRename(done) }
     )
     // Everyone's badges, from every game ever played; only worked out while a screen shows them.
-    val badges = if (showLeaderboard || showAchievements || achievementsPlayer != null) {
+    val badges = if (showLeaderboard || showAchievements || achievementsPlayer != null || pastNightId != null) {
         val tournamentList = viewModel.tournaments.toList()
-        remember(allMatchups, tournamentList) { badgeBook(allMatchups, tournamentOrder(tournamentList), now, zone) }
+        remember(allMatchups, tournamentList, nightOverAt) { badgeBook(allMatchups, tournamentOrder(tournamentList), now, zone, nightOverAt) }
     } else BadgeBook.EMPTY
     if (showLeaderboard) {
         // If the session goes stale while its leaderboard is open, fall back to all time.
@@ -973,6 +1043,82 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             onDismiss = { showNewTournament = false }
         )
     }
+    // Game night: start one (or change who's playing), its screen, and a past night's recap.
+    LaunchedEffect(nightOn == null) {
+        if (nightOn == null) {
+            showGameNight = false
+            editNightPlayers = false
+        }
+    }
+    if (showStartNight || (editNightPlayers && nightOn != null)) {
+        val editing = if (editNightPlayers) nightOn else null
+        val candidates = remember(allMatchups) { nightCandidates(allMatchups) }
+        val pastNights = remember(nights, allMatchups) { pastGameNights(nights, allMatchups) }
+        StartGameNightDialog(
+            candidates = candidates,
+            // Tonight's games so far can count, unless a game night already covered them.
+            tonight = session?.takeIf { tonightShows && editing == null },
+            editing = editing,
+            pastNights = pastNights,
+            zone = zone,
+            onStart = { players, countTonight ->
+                if (editing != null) {
+                    viewModel.setNightPlayers(players)
+                    editNightPlayers = false
+                } else {
+                    val startAt = session?.takeIf { countTonight }?.start ?: System.currentTimeMillis()
+                    if (viewModel.startGameNight(players, startAt) != null) {
+                        showStartNight = false
+                        showGameNight = true
+                        if (viewModel.hapticsOn) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    }
+                }
+            },
+            onOpenPast = { n -> pastNightId = n.id },
+            onDismiss = {
+                showStartNight = false
+                editNightPlayers = false
+            }
+        )
+    }
+    if (showGameNight && nightOn != null) {
+        GameNightDialog(
+            night = nightOn,
+            matchups = allMatchups,
+            now = now,
+            zone = zone,
+            onGameWon = { matchupId, team ->
+                val m = viewModel.matchups.find { it.id == matchupId }
+                val saved = m?.let { viewModel.recordResult(it, team) }
+                if (saved == null) null else {
+                    val updated = viewModel.matchups.find { it.id == matchupId }
+                    if (viewModel.hapticsOn) {
+                        val feel = updated?.resultFeel() ?: ResultFeel.ORDINARY
+                        scope.launch { view.playResultHaptic(feel) }
+                    }
+                    LoggedGame(matchupId, saved, updated?.resultMessageWithBreak() ?: "")
+                }
+            },
+            onUndoGame = { matchupId, result -> viewModel.undoResult(matchupId, result) },
+            onAddPairing = { a, b -> viewModel.addPairing(a, b) },
+            onEditPlayers = { editNightPlayers = true },
+            onEnd = endNight,
+            onDismiss = { showGameNight = false }
+        )
+    }
+    val pastNight = remember(pastNightId, nights, allMatchups) {
+        pastNightId?.let { id -> pastGameNights(nights, allMatchups).firstOrNull { it.first.id == id } }
+    }
+    pastNight?.let { (n, pastRecap) ->
+        PastGameNightDialog(
+            recap = pastRecap,
+            now = now,
+            zone = zone,
+            badges = badges.nightLine(n.startedAt, n.endedAt!!),
+            onDismiss = { pastNightId = null }
+        )
+    }
+
     // The open bracket follows the live tournament as games come in.
     val openTournament = openTournamentId?.let { id -> tournamentStates.firstOrNull { it.tournament.id == id } }
     LaunchedEffect(openTournamentId, openTournament == null) {
@@ -3872,9 +4018,10 @@ fun RowLine(text: String, color: Color, bold: Boolean = false, fontSize: Float =
  * just these games.
  */
 @Composable
-fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
+fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit, onGameNight: (() -> Unit)? = null) {
     val spoken = session.spokenSummary(zone)
     val openLabel = stringResource(R.string.open_session_leaderboard)
+    val gameNightLabel = stringResource(R.string.game_night_start_from_tonight)
     val topWins = session.standings.maxOfOrNull { it.wins } ?: 0
     Card(
         modifier = Modifier
@@ -3885,13 +4032,15 @@ fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
                 contentDescription = spoken
                 role = Role.Button
                 onClick(label = openLabel) { onOpen(); true }
+                // The Game night button below, for TalkBack (the card reads as one button).
+                if (onGameNight != null) customActions = listOf(CustomAccessibilityAction(gameNightLabel) { onGameNight(); true })
             },
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = FeltGreenDark),
         border = BorderStroke(1.dp, Brass.copy(alpha = 0.35f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (onGameNight != null) 4.dp else 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CardHeading(
                     session.title(zone),
@@ -3929,6 +4078,16 @@ fun SessionCard(session: Session, zone: ZoneId, onOpen: () -> Unit) {
                             .background(if (leading) Brass else SurfaceVariant)
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
+                }
+            }
+            // Make tonight a game night: its own screen with one-tap logging and a recap at the end.
+            if (onGameNight != null) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onGameNight) {
+                        Icon(Icons.Default.Star, contentDescription = null, tint = BrassLight, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.game_night_from_tonight), color = BrassLight, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
