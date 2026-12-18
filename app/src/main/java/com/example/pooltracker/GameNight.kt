@@ -328,22 +328,23 @@ fun GameNight.liveShareText(recap: NightRecap, standings: List<NightStanding>): 
  */
 fun homeRecap(matchups: List<Matchup>, nights: List<GameNight>, now: Long, dismissedStart: Long? = null): NightRecap? {
     if (nights.onNow() != null) return null
+    val latest = latestSessionBounds(matchups) ?: return null
     val last = nights.lastEnded()
-    if (last != null) {
-        val end = last.endedAt!!
-        val latest = latestSessionBounds(matchups)
-        val playedSince = latest != null && latest.last > end
-        if (!playedSince) {
-            if (now - end <= RECAP_WINDOW_MS && dismissedStart != last.startedAt) {
-                val s = sessionBetween(matchups, last.startedAt, end)
-                if (s.games > 0) return s.recap().copy(gameNight = true)
-            }
-            // The automatic recap would be of the same night's games.
-            if (latest != null && latest.last >= last.startedAt) return null
+    if (last != null && latest.last <= last.endedAt!!) {
+        val end = last.endedAt
+        if (now - end <= RECAP_WINDOW_MS && dismissedStart != last.startedAt) {
+            val s = sessionBetween(matchups, last.startedAt, end)
+            if (s.games > 0) return s.recap().copy(gameNight = true)
         }
     }
+    // The automatic recap never sums up games a game night already did.
+    if (nights.any { it.covers(latest.first, latest.last) }) return null
     return nightRecap(matchups, now, dismissedStart)
 }
+
+/** Whether this night has ended and its time overlaps [from]..[to]. */
+private fun GameNight.covers(from: Long, to: Long): Boolean =
+    endedAt != null && from <= endedAt && to >= startedAt
 
 /**
  * Whether the Tonight card shows: not while a game night is on (its own card
@@ -353,8 +354,7 @@ fun homeRecap(matchups: List<Matchup>, nights: List<GameNight>, now: Long, dismi
 fun tonightCardShows(session: Session?, nights: List<GameNight>): Boolean {
     if (session == null) return false
     if (nights.onNow() != null) return false
-    val last = nights.lastEnded() ?: return true
-    return !(session.end <= last.endedAt!! && session.end >= last.startedAt)
+    return nights.none { it.covers(session.end, session.end) }
 }
 
 /** Every night with [from]'s name on its list renamed to [to] (a rename or merge from a player card). */

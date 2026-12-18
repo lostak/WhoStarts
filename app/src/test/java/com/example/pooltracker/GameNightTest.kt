@@ -290,6 +290,15 @@ class GameNightTest {
         assertEquals("Ann", r.mvpName())
     }
 
+    @Test fun aLaterEmptyNightDoesntBringBackTheAutomaticRecapOfAnEarlierOne() {
+        val played = night("Ann", "Bo", "Cy", end = at(20, 30))
+        val empty = GameNight("n2", at(21), listOf("Ann", "Bo"), at(21, 30))
+        // 7 hours after the last game: the first night's recap was closed, the second had no games.
+        assertNull(homeRecap(friday(), listOf(played, empty), now = at(20, 10) + 7 * hour, dismissedStart = at(19)))
+        // Without the game nights, that's exactly when the automatic recap would show.
+        assertNotNull(homeRecap(friday(), emptyList(), now = at(20, 10) + 7 * hour))
+    }
+
     @Test fun theTonightCardMakesWayForTheNight() {
         val s = currentSession(friday(), at(20, 30))
         assertTrue(tonightCardShows(s, emptyList()))
