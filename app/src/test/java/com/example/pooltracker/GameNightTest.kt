@@ -315,14 +315,48 @@ class GameNightTest {
     @Test fun endingTheNightAwardsItsMvpBadgeWithoutWaiting() {
         val m = friday()
         val now = at(20, 31)
-        // Without the night ended, MVP waits until 3 hours after the last game.
-        assertNull(badgeBook(m, emptyList(), now, utc).of("Ann").statuses.first { it.badge == Badge.NIGHT_MVP }.earnedAt)
-        val book = badgeBook(m, emptyList(), now, utc, nightOverAt = at(20, 30))
-        assertEquals(at(20, 10), book.of("Ann").statuses.first { it.badge == Badge.NIGHT_MVP }.earnedAt)
+        fun mvpAt(book: BadgeBook, who: String) = book.of(who).statuses.first { it.badge == Badge.NIGHT_MVP }.earnedAt
+        // Without a game night, MVP waits until 3 hours after the last game.
+        assertNull(mvpAt(badgeBook(m, emptyList(), now, utc), "Ann"))
+        val ended = night("Ann", "Bo", "Cy", end = at(20, 30))
+        val book = badgeBook(m, emptyList(), now, utc, gameNights = listOf(ended))
+        assertEquals(at(20, 30), mvpAt(book, "Ann"))
         assertTrue(book.nightLine(at(19), at(20, 30))!!.contains("Ann: MVP"))
-        // A game after the night ended keeps the session open again.
+        // A game after the night ended doesn't take it back: the night is over.
         val later = m.map { if (it.id == "bc") it.copy(history = (it.history + GameResult(at(20, 40), 1)).toMutableList()) else it }
-        assertNull(badgeBook(later, emptyList(), at(20, 41), utc, nightOverAt = at(20, 30)).of("Ann").statuses.first { it.badge == Badge.NIGHT_MVP }.earnedAt)
+        assertEquals(at(20, 30), mvpAt(badgeBook(later, emptyList(), at(20, 41), utc, gameNights = listOf(ended)), "Ann"))
+        // A night still on doesn't settle anything.
+        assertNull(mvpAt(badgeBook(m, emptyList(), now, utc, gameNights = listOf(night("Ann", "Bo"))), "Ann"))
+    }
+
+    @Test fun theGameNightsMvpIsTheMvpEverywhereEvenWhenItStartedPartWayThroughTheEvening() {
+        // Cy beat Dee three times before the night began (18:00–18:20), then the Friday games:
+        // the whole evening's MVP would be Cy (4–1), but the game night's (19:00–20:30) is Ann (3–1).
+        val m = friday() + matchup("cd", solo("Cy"), solo("Dee"), games = listOf(at(18) to 1, at(18, 10) to 1, at(18, 20) to 1))
+        assertEquals("Cy", allSessions(m).last().recap().mvpName())
+        val ended = night("Ann", "Bo", "Cy", end = at(20, 30))
+        val nights = playedNights(m, listOf(ended))
+        // The afternoon before, Cy's three games before the night, and the game night itself.
+        assertEquals(listOf(1, 3, 6), nights.map { it.session.games })
+        assertEquals(listOf(false, false, true), nights.map { it.gameNight })
+        assertEquals("Ann", nights.last().session.recap().mvpName())
+        // The recap, the badges and the player card's MVP count all agree on Ann.
+        assertEquals("Ann", homeRecap(m, listOf(ended), at(20, 31))!!.mvpName())
+        val book = badgeBook(m, emptyList(), at(20, 31), utc, gameNights = listOf(ended))
+        assertTrue(book.nightLine(at(19), at(20, 30))!!.contains("Ann: MVP"))
+        assertNull(book.of("Cy").statuses.first { it.badge == Badge.NIGHT_MVP }.earnedAt)
+        assertEquals(1 to 1, mvpNights(m, "Ann", at(20, 31), listOf(ended)))
+        assertEquals(0 to 1, mvpNights(m, "Bo", at(20, 31), listOf(ended)))
+        // Three hours on, Cy's three early games are a finished night of their own, which Cy won.
+        assertEquals(1 to 2, mvpNights(m, "Cy", at(23, 30), listOf(ended)))
+    }
+
+    @Test fun aNightStartedToCountTonightNeverOverlapsOneAlreadyEnded() {
+        // Checked in the ViewModel; here, that played nights never count a game twice.
+        val a = GameNight("a", at(19), listOf("Ann", "Bo"), at(19, 25))
+        val b = GameNight("b", at(19, 25), listOf("Ann", "Bo", "Cy"), at(20, 30))
+        val nights = playedNights(friday(), listOf(a, b))
+        assertEquals(friday().sumOf { m -> m.history.count { it.timestamp >= at(19) } } + 1, nights.sumOf { it.session.games })
     }
 
     // ---- Share ----

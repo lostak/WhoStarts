@@ -140,16 +140,16 @@ data class Unlock(val player: String, val badge: Badge, val at: Long)
  * Games are gone through once, in time order across every matchup, as the
  * nights and ratings are, so a run can hop between tables. Badges for a whole
  * night (MVP, Flawless night) wait until the night is over: no game within
- * [SESSION_GAP_MS] of [now], or a game night was ended at [nightOverAt] with
- * nothing played since (see GameNight.kt). [zone] says when midnight is for
- * "Night owl".
+ * [SESSION_GAP_MS] of [now], or a game night in [gameNights] that's been ended
+ * (whose games make one night of their own, see [playedNights]). [zone] says
+ * when midnight is for "Night owl".
  */
 fun badgeBook(
     matchups: List<Matchup>,
     tournaments: List<TournamentState> = emptyList(),
     now: Long,
     zone: ZoneId,
-    nightOverAt: Long? = null
+    gameNights: List<GameNight> = emptyList()
 ): BadgeBook {
     class Tally(val name: String) {
         val earned = HashMap<Badge, Long>()
@@ -273,9 +273,9 @@ fun badgeBook(
     }
 
     // Finished nights: the MVP, and anyone who won every game of 5 or more.
-    for (s in allSessions(matchups)) {
-        val endedByHand = nightOverAt != null && s.end <= nightOverAt
-        if (now - s.end <= SESSION_GAP_MS && !endedByHand) continue
+    for (night in playedNights(matchups, gameNights)) {
+        if (!night.isOver(now)) continue
+        val s = night.session
         for (st in s.standings) {
             if (st.games >= FLAWLESS_MIN_GAMES && st.wins == st.games) tallies[playerKey(st.name)]?.earn(Badge.FLAWLESS, s.end)
         }

@@ -235,7 +235,6 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // puts its recap up straight away. A night left on for hours ends by itself.
     val nights = viewModel.gameNights.toList()
     val nightOn = nights.onNow()
-    val nightOverAt = nights.lastEnded()?.endedAt
     LaunchedEffect(clock) { viewModel.endStaleNight(System.currentTimeMillis()) }
     val nightBoard = remember(nightOn, allMatchups, clock) {
         nightOn?.let { n ->
@@ -345,7 +344,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         val allNow = viewModel.matchups.toList()
         val tournamentsNow = viewModel.tournaments.toList()
         val unlock = withContext(Dispatchers.Default) {
-            badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone, nightOverAt).unlockCallout(matchup)
+            badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone, nights).unlockCallout(matchup)
         }
         val message = withUnlockCallout(matchup.resultMessageWithBreak(), unlock)
         val action = withTimeoutOrNull(remaining) {
@@ -763,12 +762,12 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     if (recap != null) {
                         item(key = "recap") {
                             // The badges earned that night, worked out once per recap (off the main thread).
-                            val recapBadges by produceState<String?>(null, recap.session.start, recap.session.end, allMatchups.size, nightOverAt) {
+                            val recapBadges by produceState<String?>(null, recap.session.start, recap.session.end, allMatchups.size, nights) {
                                 val all = viewModel.matchups.toList()
                                 val tournamentsNow = viewModel.tournaments.toList()
                                 val at = now
                                 value = withContext(Dispatchers.Default) {
-                                    badgeBook(all, tournamentOrder(tournamentsNow), at, zone, nightOverAt).nightLine(recap.session.start, recap.session.end)
+                                    badgeBook(all, tournamentOrder(tournamentsNow), at, zone, nights).nightLine(recap.session.start, recap.session.end)
                                 }
                             }
                             RecapCard(
@@ -829,7 +828,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                                         scope.launch {
                                             // Earning a badge always feels like a big one (worked out off the main thread).
                                             val unlocked = updated != null && withContext(Dispatchers.Default) {
-                                                badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone, nightOverAt)
+                                                badgeBook(allNow, tournamentOrder(tournamentsNow), System.currentTimeMillis(), zone, nights)
                                                     .unlockCallout(updated) != null
                                             }
                                             val feel = if (unlocked) ResultFeel.BIG else updated?.resultFeel() ?: ResultFeel.ORDINARY
@@ -945,7 +944,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // Everyone's badges, from every game ever played; only worked out while a screen shows them.
     val badges = if (showLeaderboard || showAchievements || achievementsPlayer != null || pastNightId != null) {
         val tournamentList = viewModel.tournaments.toList()
-        remember(allMatchups, tournamentList, nightOverAt) { badgeBook(allMatchups, tournamentOrder(tournamentList), now, zone, nightOverAt) }
+        remember(allMatchups, tournamentList, nights) { badgeBook(allMatchups, tournamentOrder(tournamentList), now, zone, nights) }
     } else BadgeBook.EMPTY
     if (showLeaderboard) {
         // If the session goes stale while its leaderboard is open, fall back to all time.
@@ -963,6 +962,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 tournaments = TournamentScope(tournamentStates, recapScope.session.start, recapScope.session.end + 1),
                 renaming = playerRenaming,
                 badges = badges,
+                gameNights = nights,
                 onDismiss = { showLeaderboard = false }
             )
         } else if (sessionScope != null) {
@@ -975,6 +975,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 tournaments = TournamentScope(tournamentStates, sessionScope.start),
                 renaming = playerRenaming,
                 badges = badges,
+                gameNights = nights,
                 onDismiss = { showLeaderboard = false }
             )
         } else {
@@ -993,6 +994,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 tournaments = TournamentScope(tournamentStates, period.start(now, zone)),
                 renaming = playerRenaming,
                 badges = badges,
+                gameNights = nights,
                 onOpenYearReview = if (period == Period.THIS_YEAR) ({ showYearReview = true }) else null,
                 onDismiss = { showLeaderboard = false }
             )
@@ -1015,6 +1017,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         YearReviewDialog(
             matchups = viewModel.matchups.toList(),
             tournaments = tournamentStates,
+            gameNights = nights,
             now = now,
             zone = zone,
             onDismiss = { showYearReview = false }
@@ -3597,6 +3600,7 @@ fun LeaderboardDialog(
     tournaments: TournamentScope = TournamentScope.EMPTY,
     renaming: PlayerRenaming? = null,
     badges: BadgeBook? = null,
+    gameNights: List<GameNight> = emptyList(),
     onOpenYearReview: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -3725,7 +3729,7 @@ fun LeaderboardDialog(
     // Built once per player (and again when a game is saved), not on every redraw:
     // "MVP of the night" goes through every night ever played.
     val profile = remember(matchups, profileOf) { profileOf?.let { name -> playerProfile(matchups, name) } }
-    val mvp = remember(matchups, profile?.name) { profile?.let { mvpHighlight(matchups, it.name, System.currentTimeMillis()) } }
+    val mvp = remember(matchups, profile?.name, gameNights) { profile?.let { mvpHighlight(matchups, it.name, System.currentTimeMillis(), gameNights) } }
     profile?.let { profile ->
         PlayerProfileDialog(
             profile = profile,

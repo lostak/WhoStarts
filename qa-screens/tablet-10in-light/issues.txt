@@ -1,4 +1,0 @@
-light-100-01-home-1: no TalkBack label: android.view.View at [1647,1456][1864,1552]
-light-100-43-empty-new-tournament-1: no TalkBack label: android.view.View at [768,1304][1792,1336]
-light-100-43-empty-new-tournament-1: under 48dp: 512x16dp '' (android.view.View)
-light-200-43-empty-new-tournament-1: under 48dp: 195x35dp '' (android.view.View)

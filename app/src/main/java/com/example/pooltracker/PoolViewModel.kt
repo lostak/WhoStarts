@@ -69,7 +69,9 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
      * Returns the new night, or null with fewer than two players.
      */
     fun startGameNight(players: List<String>, startAt: Long, now: Long = System.currentTimeMillis()): GameNight? {
-        val night = newGameNight(players, minOf(startAt, now)) ?: return null
+        // Nights never overlap: one counting tonight's games starts after any night that's ended.
+        val lastEnd = gameNights.mapNotNull { it.endedAt }.maxOrNull() ?: Long.MIN_VALUE
+        val night = newGameNight(players, minOf(maxOf(startAt, lastEnd), now)) ?: return null
         val on = gameNights.indexOfFirst { it.isOn }
         if (on != -1) gameNights[on] = gameNights[on].copy(endedAt = maxOf(gameNights[on].startedAt, now))
         gameNights.add(night)

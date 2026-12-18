@@ -357,6 +357,44 @@ fun tonightCardShows(session: Session?, nights: List<GameNight>): Boolean {
     return nights.none { it.covers(session.end, session.end) }
 }
 
+/** A night for the MVP and the night badges: its games, and whether it's a game night that was ended. */
+data class PlayedNight(val session: Session, val gameNight: Boolean) {
+    /** Over, so its MVP counts: a game night once ended, otherwise once nothing's been played for [SESSION_GAP_MS]. */
+    fun isOver(now: Long): Boolean = gameNight || now - session.end > SESSION_GAP_MS
+}
+
+/**
+ * Every night in [matchups], oldest first, for MVPs and night badges: each
+ * ended game night's games (from its start to its end), and the sessions found
+ * by the gaps between all the other games. A game belongs to one night only, so
+ * a game night's MVP is its MVP everywhere (recap, badges, player cards, the
+ * year in review), even when it began partway through an evening.
+ */
+fun playedNights(matchups: List<Matchup>, gameNights: List<GameNight> = emptyList()): List<PlayedNight> {
+    val ended = gameNights.filter { it.endedAt != null }.sortedBy { it.startedAt }
+    if (ended.isEmpty()) return allSessions(matchups).map { PlayedNight(it, false) }
+    val starts = LongArray(ended.size) { ended[it].startedAt }
+    fun inNight(t: Long): Boolean {
+        // The last night that began at or before t, if t is before its end.
+        var lo = 0
+        var hi = starts.size - 1
+        var found = -1
+        while (lo <= hi) {
+            val mid = (lo + hi) / 2
+            if (starts[mid] <= t) { found = mid; lo = mid + 1 } else hi = mid - 1
+        }
+        // Nights can't overlap, but check the one before too in case two share a start.
+        return (found downTo maxOf(0, found - 1)).any { i -> i >= 0 && t <= ended[i].endedAt!! && t >= ended[i].startedAt }
+    }
+    val rest = matchups.map { m ->
+        if (m.history.none { inNight(it.timestamp) }) m
+        else m.copy(history = m.history.filterNot { inNight(it.timestamp) }.toMutableList())
+    }
+    val byGaps = allSessions(rest).map { PlayedNight(it, false) }
+    val byHand = ended.map { sessionBetween(matchups, it.startedAt, it.endedAt!!) }.filter { it.games > 0 }.map { PlayedNight(it, true) }
+    return (byGaps + byHand).sortedBy { it.session.start }
+}
+
 /** Every night with [from]'s name on its list renamed to [to] (a rename or merge from a player card). */
 fun List<GameNight>.withPlayerRenamed(from: String, to: String): List<GameNight> {
     val key = playerKey(from)

@@ -115,14 +115,17 @@ fun yearReview(
     year: Int,
     now: Long,
     zone: ZoneId,
-    tournaments: List<TournamentState> = emptyList()
+    tournaments: List<TournamentState> = emptyList(),
+    gameNights: List<GameNight> = emptyList()
 ): YearReview? {
     val bounds = yearBounds(year, zone)
     val played = matchups.playedBetween(bounds.first, bounds.last)
     val games = played.sumOf { it.history.size }
     if (games == 0) return null
 
-    val sessions = allSessions(played)
+    // Ended game nights are nights of their own (see [playedNights]).
+    val nights = playedNights(played, gameNights)
+    val sessions = nights.map { it.session }
     val standings = playerStandings(played).filter { it.games > 0 }
     val ranks = leaderboardRanks(standings)
     val champions = standings.filterIndexed { i, s -> ranks[i] == 1 && s.wins > 0 }
@@ -131,8 +134,9 @@ fun yearReview(
     val mvpTally = LinkedHashMap<String, Int>()
     val nightsPlayed = HashMap<String, Int>()
     val spelling = HashMap<String, String>()
-    for (s in sessions) {
-        if (s.games < RECAP_MIN_GAMES || now - s.end <= SESSION_GAP_MS) continue
+    for (night in nights) {
+        val s = night.session
+        if (s.games < RECAP_MIN_GAMES || !night.isOver(now)) continue
         for (p in s.standings) {
             val key = playerKey(p.name)
             nightsPlayed[key] = (nightsPlayed[key] ?: 0) + 1

@@ -377,14 +377,16 @@ fun NightRecap.shareText(now: Long, zone: ZoneId, badges: String? = null): Strin
  * How many of [player]'s nights they were MVP of, across [matchups]: nights
  * with at least [RECAP_MIN_GAMES] games that they played in. A session that
  * could still be going at [now] (last game within [SESSION_GAP_MS]) isn't
- * counted yet. Returns (times MVP, nights played).
+ * counted yet. Ended [gameNights] are nights of their own ([playedNights]).
+ * Returns (times MVP, nights played).
  */
-fun mvpNights(matchups: List<Matchup>, player: String, now: Long): Pair<Int, Int> {
+fun mvpNights(matchups: List<Matchup>, player: String, now: Long, gameNights: List<GameNight> = emptyList()): Pair<Int, Int> {
     val key = playerKey(player)
     var nights = 0
     var mvp = 0
-    for (s in allSessions(matchups)) {
-        if (s.games < RECAP_MIN_GAMES || now - s.end <= SESSION_GAP_MS) continue
+    for (night in playedNights(matchups, gameNights)) {
+        val s = night.session
+        if (s.games < RECAP_MIN_GAMES || !night.isOver(now)) continue
         if (s.standings.none { playerKey(it.name) == key }) continue
         nights++
         if (s.recap().mvps.any { playerKey(it.name) == key }) mvp++
@@ -396,8 +398,8 @@ fun mvpNights(matchups: List<Matchup>, player: String, now: Long): Pair<Int, Int
  * The player card's "MVP of the night · 3 of 7 nights" tile, once they've been
  * MVP at least once over [MVP_HIGHLIGHT_MIN_NIGHTS] or more nights. Null otherwise.
  */
-fun mvpHighlight(matchups: List<Matchup>, player: String, now: Long): Highlight? {
-    val (mvp, nights) = mvpNights(matchups, player, now)
+fun mvpHighlight(matchups: List<Matchup>, player: String, now: Long, gameNights: List<GameNight> = emptyList()): Highlight? {
+    val (mvp, nights) = mvpNights(matchups, player, now, gameNights)
     if (mvp == 0 || nights < MVP_HIGHLIGHT_MIN_NIGHTS) return null
     return Highlight(
         HighlightKind.MVP_NIGHTS,

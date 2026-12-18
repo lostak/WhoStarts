@@ -1,9 +1,0 @@
-light-100 TIMING history of 909 games: 16031 ms
-light-100 TIMING leaderboard: 3532 ms
-light-100 TIMING player card: 2708 ms
-light-100 TIMING year in review: 3189 ms
-light-100 TIMING achievements: 21613 ms (never showed)
-light-100 TIMING game night: 2381 ms
-light-100 TIMING game night: 2289 ms
-light-100 TIMING game night: 2338 ms
-light-100 TIMING game night: 2068 ms
