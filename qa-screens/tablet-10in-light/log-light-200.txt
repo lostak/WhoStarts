@@ -1,0 +1,5 @@
+light-200 03-history FAILED: Couldn't find BySelector [TEXT='\QHistory (909)\E']
+light-200 TIMING leaderboard: 2191 ms
+light-200 TIMING player card: 2111 ms
+light-200 TIMING year in review: 3406 ms
+light-200 TIMING achievements: 21832 ms (never showed)

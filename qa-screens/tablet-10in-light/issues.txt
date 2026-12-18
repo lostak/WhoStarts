@@ -1,0 +1,120 @@
+FAILED-light-100-21-result-bar: under 48dp: 288x2dp 'Dave: balls not set' (android.widget.Button)
+FAILED-light-100-21-result-bar: under 48dp: 288x2dp 'Jess: balls not set' (android.widget.Button)
+FAILED-light-200-03-history: under 48dp: 104x42dp '' (android.view.View)
+FAILED-light-200-03-history: under 48dp: 150x42dp '' (android.view.View)
+light-100-01-home-3: no TalkBack label: android.view.View at [1760,176][1856,204]
+light-100-01-home-3: under 48dp: 48x14dp '' (android.view.View)
+light-100-01-home-4: under 48dp: 288x46dp 'Alexandria Montgomery-Wells: balls not set' (android.widget.Button)
+light-100-01-home-4: under 48dp: 288x46dp 'Bartholomew Fitzgerald: balls not set' (android.widget.Button)
+light-100-01-home-5: under 48dp: 288x46dp 'Alexandria Montgomery-Wells: balls not set' (android.widget.Button)
+light-100-01-home-5: under 48dp: 288x46dp 'Bartholomew Fitzgerald: balls not set' (android.widget.Button)
+light-100-01-home-6: under 48dp: 284x22dp '' (android.view.View)
+light-100-01-home-7: under 48dp: 288x22dp 'Andre: balls not set' (android.widget.Button)
+light-100-01-home-7: under 48dp: 288x22dp 'Dave: balls not set' (android.widget.Button)
+light-100-03-history-10: no TalkBack label: android.view.View at [768,1191][1792,1265]
+light-100-03-history-10: no TalkBack label: android.view.View at [768,229][1792,231]
+light-100-03-history-10: under 48dp: 512x1dp '' (android.view.View)
+light-100-03-history-10: under 48dp: 512x37dp '' (android.view.View)
+light-100-03-history-11: no TalkBack label: android.view.View at [768,1191][1792,1265]
+light-100-03-history-11: no TalkBack label: android.view.View at [768,229][1792,231]
+light-100-03-history-11: under 48dp: 512x1dp '' (android.view.View)
+light-100-03-history-11: under 48dp: 512x37dp '' (android.view.View)
+light-100-03-history-2: no TalkBack label: android.view.View at [768,1192][1792,1265]
+light-100-03-history-2: under 48dp: 512x36dp '' (android.view.View)
+light-100-03-history-3: under 48dp: 512x41dp '' (android.view.View)
+light-100-03-history-4: under 48dp: 512x41dp '' (android.view.View)
+light-100-03-history-5: under 48dp: 512x41dp '' (android.view.View)
+light-100-03-history-6: no TalkBack label: android.view.View at [768,1239][1792,1265]
+light-100-03-history-6: no TalkBack label: android.view.View at [768,229][1792,279]
+light-100-03-history-6: under 48dp: 512x13dp '' (android.view.View)
+light-100-03-history-6: under 48dp: 512x25dp '' (android.view.View)
+light-100-03-history-7: no TalkBack label: android.view.View at [768,1230][1792,1265]
+light-100-03-history-7: no TalkBack label: android.view.View at [768,229][1792,270]
+light-100-03-history-7: under 48dp: 512x18dp '' (android.view.View)
+light-100-03-history-7: under 48dp: 512x20dp '' (android.view.View)
+light-100-03-history-8: no TalkBack label: android.view.View at [768,1221][1792,1265]
+light-100-03-history-8: no TalkBack label: android.view.View at [768,229][1792,261]
+light-100-03-history-8: under 48dp: 512x16dp '' (android.view.View)
+light-100-03-history-8: under 48dp: 512x22dp '' (android.view.View)
+light-100-03-history-9: no TalkBack label: android.view.View at [768,1212][1792,1265]
+light-100-03-history-9: no TalkBack label: android.view.View at [768,229][1792,252]
+light-100-03-history-9: under 48dp: 512x12dp '' (android.view.View)
+light-100-03-history-9: under 48dp: 512x26dp '' (android.view.View)
+light-100-06-leaderboard-rating-2: under 48dp: 512x46dp '2nd, Mike: 518 wins, 459 losses, 53 percent, across 3 matchu' (android.widget.Button)
+light-100-06-leaderboard-rating-3: under 48dp: 512x46dp '2nd, Mike: 518 wins, 459 losses, 53 percent, across 3 matchu' (android.widget.Button)
+light-100-07-player-card-3: no TalkBack label: android.view.View at [768,1205][1134,1281]
+light-100-07-player-card-3: under 48dp: 183x38dp '' (android.view.View)
+light-100-14-new-tournament-1: no TalkBack label: android.view.View at [768,1288][1792,1336]
+light-100-14-new-tournament-1: under 48dp: 512x24dp '' (android.view.View)
+light-100-14-new-tournament-2: no TalkBack label: android.view.View at [768,1288][1792,1336]
+light-100-14-new-tournament-2: under 48dp: 512x24dp '' (android.view.View)
+light-100-14-new-tournament-3: no TalkBack label: android.view.View at [768,1288][1792,1336]
+light-100-14-new-tournament-3: no TalkBack label: android.widget.EditText at [768,1325][1660,1336]
+light-100-14-new-tournament-3: under 48dp: 446x6dp '' (android.widget.EditText)
+light-100-14-new-tournament-3: under 48dp: 512x24dp '' (android.view.View)
+light-100-14-new-tournament-4: no TalkBack label: android.view.View at [768,1282][1792,1336]
+light-100-14-new-tournament-4: no TalkBack label: android.widget.EditText at [768,1325][1660,1336]
+light-100-14-new-tournament-4: under 48dp: 446x6dp '' (android.widget.EditText)
+light-100-14-new-tournament-4: under 48dp: 512x27dp '' (android.view.View)
+light-100-16-matchup-settings-1: under 48dp: 464x46dp 'Dave' (android.widget.EditText)
+light-100-16-matchup-settings-1: under 48dp: 48x38dp '' (android.view.View)
+light-100-16-matchup-settings-2: under 48dp: 464x46dp 'Dave' (android.widget.EditText)
+light-100-16-matchup-settings-2: under 48dp: 48x38dp '' (android.view.View)
+light-100-16-matchup-settings-3: no TalkBack label: android.view.View at [768,1230][1082,1248]
+light-100-16-matchup-settings-3: under 48dp: 157x9dp '' (android.view.View)
+light-100-16-matchup-settings-3: under 48dp: 464x46dp 'Dave' (android.widget.EditText)
+light-100-16-matchup-settings-3: under 48dp: 48x38dp '' (android.view.View)
+light-100-22-recap-1: no TalkBack label: android.view.View at [1768,1460][1864,1556]
+light-100-22-recap-2: no TalkBack label: android.view.View at [1768,1460][1864,1556]
+light-100-26-achievements-1: under 48dp: 512x25dp 'Andre: 5 of 20 achievements. Latest: On fire, 9 Dec 2026' (android.widget.Button)
+light-100-26-achievements-2: under 48dp: 512x25dp 'Andre: 5 of 20 achievements. Latest: On fire, 9 Dec 2026' (android.widget.Button)
+light-100-26-achievements-3: under 48dp: 512x25dp 'Andre: 5 of 20 achievements. Latest: On fire, 9 Dec 2026' (android.widget.Button)
+light-100-26-achievements-4: under 48dp: 512x25dp 'Andre: 5 of 20 achievements. Latest: On fire, 9 Dec 2026' (android.widget.Button)
+light-100-43-empty-new-tournament-1: no TalkBack label: android.view.View at [768,1304][1792,1336]
+light-100-43-empty-new-tournament-1: under 48dp: 512x16dp '' (android.view.View)
+light-100-43-empty-new-tournament-2: no TalkBack label: android.view.View at [768,1304][1792,1336]
+light-100-43-empty-new-tournament-2: under 48dp: 512x16dp '' (android.view.View)
+light-100-44-empty-add-matchup-2: no TalkBack label: android.view.View at [768,252][998,292]
+light-100-44-empty-add-matchup-2: under 48dp: 115x20dp '' (android.view.View)
+light-200-01-home-1: no TalkBack label: android.view.View at [1760,1466][1856,1562]
+light-200-01-home-2: no TalkBack label: android.view.View at [1760,1466][1856,1562]
+light-200-01-home-3: no TalkBack label: android.view.View at [1760,1466][1856,1562]
+light-200-01-home-4: no TalkBack label: android.view.View at [1760,1466][1856,1562]
+light-200-01-home-8: no TalkBack label: android.view.View at [1289,176][1856,191]
+light-200-01-home-8: no TalkBack label: android.view.View at [704,176][1271,191]
+light-200-01-home-8: under 48dp: 284x8dp '' (android.view.View)
+light-200-05-leaderboard-1: under 48dp: 512x19dp '3rd, Luis: 52 wins, 59 losses, 47 percent, across 3 matchups' (android.widget.Button)
+light-200-05-leaderboard-2: under 48dp: 512x40dp '1st, Mike: 518 wins, 459 losses, 53 percent, across 3 matchu' (android.widget.Button)
+light-200-05-leaderboard-3: under 48dp: 512x40dp '1st, Mike: 518 wins, 459 losses, 53 percent, across 3 matchu' (android.widget.Button)
+light-200-05-leaderboard-4: under 48dp: 512x40dp '1st, Mike: 518 wins, 459 losses, 53 percent, across 3 matchu' (android.widget.Button)
+light-200-06-leaderboard-rating-3: under 48dp: 512x45dp '6th, Andre: 37 wins, 37 losses, 50 percent, across 2 matchup' (android.widget.Button)
+light-200-14-new-tournament-1: under 48dp: 512x36dp '' (android.view.View)
+light-200-14-new-tournament-2: under 48dp: 512x36dp '' (android.view.View)
+light-200-14-new-tournament-3: no TalkBack label: android.view.View at [768,1318][1792,1325]
+light-200-14-new-tournament-3: under 48dp: 512x36dp '' (android.view.View)
+light-200-14-new-tournament-3: under 48dp: 512x4dp '' (android.view.View)
+light-200-14-new-tournament-4: no TalkBack label: android.view.View at [1057,1289][1447,1325]
+light-200-14-new-tournament-4: under 48dp: 195x18dp '' (android.view.View)
+light-200-14-new-tournament-4: under 48dp: 512x36dp '' (android.view.View)
+light-200-14-new-tournament-5: no TalkBack label: android.view.View at [1057,1289][1447,1325]
+light-200-14-new-tournament-5: under 48dp: 195x18dp '' (android.view.View)
+light-200-16-matchup-settings-1: no TalkBack label: android.widget.EditText at [768,1245][1792,1258]
+light-200-16-matchup-settings-1: under 48dp: 512x6dp '' (android.widget.EditText)
+light-200-16-matchup-settings-2: no TalkBack label: android.widget.EditText at [768,1245][1792,1258]
+light-200-16-matchup-settings-2: under 48dp: 512x6dp '' (android.widget.EditText)
+light-200-16-matchup-settings-3: no TalkBack label: android.widget.EditText at [768,242][1792,265]
+light-200-16-matchup-settings-3: under 48dp: 512x12dp '' (android.widget.EditText)
+light-200-16-matchup-settings-4: no TalkBack label: android.widget.EditText at [768,242][1792,265]
+light-200-16-matchup-settings-4: under 48dp: 512x12dp '' (android.widget.EditText)
+light-200-21-result-bar-1: under 48dp: 186x37dp '' (android.view.View)
+light-200-21-result-bar-1: under 48dp: 196x13dp 'House rule: winner breaks' (android.widget.Spinner)
+light-200-21-result-bar-1: under 48dp: 196x14dp 'House rule: winner breaks' (android.widget.Spinner)
+light-200-22-recap-1: no TalkBack label: android.view.View at [1289,1429][1856,1600]
+light-200-22-recap-1: no TalkBack label: android.view.View at [704,1429][1271,1600]
+light-200-22-recap-2: no TalkBack label: android.view.View at [1289,1429][1856,1600]
+light-200-22-recap-2: no TalkBack label: android.view.View at [704,1429][1271,1600]
+light-200-26-achievements-3: under 48dp: 512x28dp 'Andre: 5 of 20 achievements. Latest: On fire, 9 Dec 2026' (android.widget.Button)
+light-200-26-achievements-4: under 48dp: 512x28dp 'Andre: 5 of 20 achievements. Latest: On fire, 9 Dec 2026' (android.widget.Button)
+light-200-43-empty-new-tournament-1: under 48dp: 195x35dp '' (android.view.View)
+light-200-43-empty-new-tournament-2: under 48dp: 195x35dp '' (android.view.View)
+light-200-43-empty-new-tournament-3: under 48dp: 195x35dp '' (android.view.View)
