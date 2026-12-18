@@ -155,6 +155,11 @@ class CoreInvariantsTest {
                 // The current run is the tail of the timeline.
                 val tail = profile.timeline.asReversed().takeWhile { it == profile.timeline.lastOrNull() }.size
                 assertEquals("seed $seed $key", if (profile.timeline.isEmpty()) 0 else if (profile.timeline.last()) tail else -tail, profile.currentRun)
+                // The card's Copy text opens with the same record line the leaderboard shares.
+                val copied = profile.copyText("All time").lines()
+                assertEquals("seed $seed $key", if (standing.games == 0) "${standing.name} · All time" else standing.shareLine(null) + " · All time", copied.first())
+                assertEquals(profile.rivals.count { it.games > 0 } + profile.partners.count { it.games > 0 },
+                    copied.count { it.startsWith("vs ") || it.startsWith("with ") })
                 // The card lists rivals with games (as MainActivity does); a rivalry needs a game too.
                 for (rival in profile.rivals) {
                     if (rival.games == 0) {
