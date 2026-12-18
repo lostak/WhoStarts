@@ -1,5 +1,6 @@
 light-200 03-history FAILED: Couldn't find BySelector [TEXT='\QHistory (909)\E']
-light-200 TIMING leaderboard: 2191 ms
-light-200 TIMING player card: 2111 ms
-light-200 TIMING year in review: 3406 ms
-light-200 TIMING achievements: 21832 ms (never showed)
+light-200 TIMING leaderboard: 2035 ms
+light-200 TIMING player card: 2427 ms
+light-200 TIMING year in review: 2865 ms
+light-200 21-result-bar FAILED: Couldn't find BySelector [TEXT='\QCorner Pocket Legends\E']
+light-200 TIMING achievements: 21673 ms (never showed)
