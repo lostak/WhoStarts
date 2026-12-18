@@ -98,6 +98,7 @@ fun RestoreBackupDialog(
     val effective = if (canChoose) mode else RestoreMode.REPLACE
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,

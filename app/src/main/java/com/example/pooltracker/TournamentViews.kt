@@ -268,6 +268,7 @@ fun TournamentListDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -320,12 +321,13 @@ private fun TournamentListRow(state: TournamentState, zone: ZoneId, onOpen: () -
     val line = tournamentStatusLine(state, zone)
     val subtitle = tournamentSubtitle(state.tournament)
     val spoken = stringResource(R.string.tournament_row_spoken, state.tournament.name, subtitle, line)
+    // Every tournament the same height: a long name ends in "…" (TalkBack reads it all).
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(RowSpecs.TOURNAMENT_LIST.height())
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onOpen)
-            .heightIn(min = 48.dp)
             .padding(horizontal = 6.dp, vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically
@@ -338,9 +340,16 @@ private fun TournamentListRow(state: TournamentState, zone: ZoneId, onOpen: () -
         )
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(state.tournament.name, color = CueCream, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(line, color = CueCream, fontSize = 13.sp)
-            Text(subtitle, color = OnSurfaceMuted, fontSize = 12.sp)
+            Text(
+                state.tournament.name,
+                color = CueCream,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = LineSp.NAME.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            RowLine(line, CueCream, fontSize = 13f, lineHeight = LineSp.BODY)
+            RowLine(subtitle, OnSurfaceMuted)
         }
     }
 }
@@ -404,10 +413,14 @@ fun NewTournamentDialog(
         if (picked.none { playerKey(it) == playerKey(who) }) picked = ArrayList(picked + who)
         typed = ""
     }
+    fun start() {
+        newTournament(name, format, picked, seeding, raceTo, handicap, tracks, System.currentTimeMillis(), Random(shuffle))
+            ?.let(onCreate)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog(),
+        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
@@ -422,7 +435,10 @@ fun NewTournamentDialog(
                     label = { Text(stringResource(R.string.tournament_name)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    modifier = Modifier.fillMaxWidth()
+                    // A hardware keyboard's Enter starts the tournament once it's ready to go.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .submitOnEnter(canSubmit = problem == null) { start() }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 SectionHeading(stringResource(R.string.tournament_format))
@@ -453,21 +469,30 @@ fun NewTournamentDialog(
                 everyone.forEach { player ->
                     val checked = picked.any { playerKey(it) == playerKey(player) }
                     val track = tracks.trackFor(player)
+                    // One height for every player: a long name ends in "…".
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .toggleable(value = checked, role = Role.Checkbox, onValueChange = { toggle(player) })
-                            .heightIn(min = 48.dp),
+                            .height(RowSpecs.TOURNAMENT_PICK.height()),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(checked = checked, onCheckedChange = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(player, color = CueCream, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            player,
+                            color = CueCream,
+                            lineHeight = LineSp.NAME.sp,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (track.games > 0) {
                             Text(
                                 stringResource(R.string.tournament_player_rating, track.rating),
                                 color = OnSurfaceMuted,
-                                fontSize = 12.sp
+                                fontSize = 12.sp,
+                                maxLines = 1
                             )
                         }
                     }
@@ -480,7 +505,10 @@ fun NewTournamentDialog(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { addTyped() }),
-                        modifier = Modifier.weight(1f)
+                        // Enter on a hardware keyboard adds the name too.
+                        modifier = Modifier
+                            .weight(1f)
+                            .submitOnEnter(canSubmit = typed.isNotBlank()) { addTyped() }
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = { addTyped() }, enabled = typed.isNotBlank()) {
@@ -602,10 +630,7 @@ fun NewTournamentDialog(
         },
         confirmButton = {
             Button(
-                onClick = {
-                    newTournament(name, format, picked, seeding, raceTo, handicap, tracks, System.currentTimeMillis(), Random(shuffle))
-                        ?.let(onCreate)
-                },
+                onClick = { start() },
                 enabled = problem == null,
                 colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = OnBrass)
             ) { Text(stringResource(R.string.tournament_start), fontWeight = FontWeight.Bold) }
@@ -649,6 +674,7 @@ fun TournamentDialog(
         // Clear of the status bar, nav bar and any cutout; a readable width on a tablet.
         Box(
             modifier = Modifier
+                .closeOnEscape(onClose = onDismiss)
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(8.dp),
@@ -810,6 +836,7 @@ fun TournamentDialog(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
+            modifier = Modifier.closeOnEscape(onClose = { confirmDelete = false }),
             containerColor = SurfaceVariant,
             titleContentColor = CueCream,
             textContentColor = CueCream,
@@ -1211,6 +1238,7 @@ private fun MatchOptionsDialog(
     val seeds = match.seeds
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,

@@ -1,0 +1,121 @@
+package com.example.pooltracker
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * JVM tests for "one height per kind of row" (RowHeights.kt). The app has no
+ * Compose UI tests that CI runs (the instrumented ones only take store
+ * screenshots on an emulator), so these check the heights the rows are given,
+ * and RowSourceTest checks every list row uses them with one-line text.
+ */
+class RowHeightsTest {
+
+    private val eps = 0.001f
+
+    private val tappable = mapOf(
+        "FULL_HISTORY" to RowSpecs.FULL_HISTORY,
+        "ARCHIVE" to RowSpecs.ARCHIVE,
+        "TOURNAMENT_LIST" to RowSpecs.TOURNAMENT_LIST,
+        "PLAYER_RECORD" to RowSpecs.PLAYER_RECORD,
+        "TOURNAMENT_PICK" to RowSpecs.TOURNAMENT_PICK,
+        "WIDGET_CHOICE" to RowSpecs.WIDGET_CHOICE,
+        "LEADERBOARD(0)" to RowSpecs.leaderboard(0),
+        "LEADERBOARD(3)" to RowSpecs.leaderboard(3)
+    )
+
+    // ---- The leaderboard ----
+
+    private fun standing(name: String, games: Int = 10, races: Int = 0) =
+        PlayerStanding(name, games = games, wins = games / 2, matchups = 1, races = races, racesWon = races / 2)
+
+    @Test fun everyLeaderboardRowIsTheSameHeightWhateverItsLines() {
+        // Short and long names; with and without a rating, races and tournaments.
+        val rows = listOf(
+            standing("Al") to 0,
+            standing("Bartholomew-Fitzgerald the Third of Sheffield", races = 3) to 2,
+            standing("Cy", races = 1) to 0,
+            standing("Di", games = 0) to 0
+        )
+        val counts = rows.map { (s, entered) -> s.leaderboardDetailCount(hasRating = true, tournamentsEntered = entered) }
+        assertEquals(listOf(1, 3, 2, 0), counts)
+        val lines = leaderboardDetailLines(counts)
+        assertEquals(3, lines)
+        // Each row is drawn with the list's line count, so all four get one height.
+        for (scale in listOf(0.85f, 1f, 1.3f, 2f)) {
+            val heights = rows.map { RowSpecs.leaderboard(lines).heightDp(scale) }
+            assertEquals("font scale $scale", 1, heights.distinct().size)
+        }
+    }
+
+    @Test fun theDetailCountFollowsWhatTheRowShows() {
+        val s = standing("Ann", races = 2)
+        assertEquals(2, s.leaderboardDetailCount(hasRating = true, tournamentsEntered = 0))   // rating, races
+        assertEquals(1, s.leaderboardDetailCount(hasRating = false, tournamentsEntered = 0))  // races
+        assertEquals(2, s.leaderboardDetailCount(hasRating = false, tournamentsEntered = 1))  // races, tournaments
+        // No games, no rating line.
+        assertEquals(0, standing("Bo", games = 0).leaderboardDetailCount(hasRating = true, tournamentsEntered = 0))
+    }
+
+    @Test fun anEmptyLeaderboardNeedsNoDetailLines() {
+        assertEquals(0, leaderboardDetailLines(emptyList()))
+        assertEquals(0, leaderboardDetailLines(listOf(0, 0)))
+    }
+
+    @Test fun eachDetailLineAddsExactlyOneLineHeight() {
+        val one = RowSpecs.leaderboard(1).heightDp(1f)
+        val two = RowSpecs.leaderboard(2).heightDp(1f)
+        assertEquals(LineSp.DETAIL, two - one, eps)
+        assertEquals(RowSpecs.leaderboard(0).heightDp(1f), RowSpecs.leaderboard(-1).heightDp(1f), eps)
+    }
+
+    @Test fun theLeaderboardRowAtDefaultSizeIsWhatItsPartsAddUpTo() {
+        // 6dp padding top and bottom, bar 4dp + 4dp spacer, 4dp slack; name 20sp, record 16sp, 3 details at 16sp.
+        assertEquals(12f + 8f + 4f + 20f + 16f + 3 * 16f, RowSpecs.leaderboard(3).heightDp(1f), eps)
+    }
+
+    // ---- Every list ----
+
+    @Test fun tappableRowsAreAtLeast48dpTallAtAnyTextSize() {
+        for ((name, spec) in tappable) for (scale in listOf(0.85f, 1f, 2f)) {
+            assertTrue("$name at $scale: ${spec.heightDp(scale)}", spec.heightDp(scale) >= 48f)
+        }
+    }
+
+    @Test fun rowsGrowWithTheFontSizeSoBigTextStillFits() {
+        val all = tappable + ("RIVALRY_RECORD" to RowSpecs.RIVALRY_RECORD)
+        for ((name, spec) in all) {
+            val normal = spec.heightDp(1f)
+            val big = spec.heightDp(2f)
+            // At 200% every text line takes twice its sp; the dp parts stay put.
+            val expected = maxOf(spec.minDp, spec.fixedDp + 2 * spec.linesSp.sum())
+            assertEquals(name, expected, big, eps)
+            // Never shorter at a bigger size (a one-line row may stay at its 48dp minimum).
+            assertTrue("$name: $big >= $normal", big >= normal)
+            assertTrue("$name: never shorter than its lines at 200%", big >= spec.fixedDp + 2 * spec.linesSp.sum())
+        }
+    }
+
+    @Test fun aRowIsNeverShorterThanItsOwnTextAndPadding() {
+        for ((name, spec) in tappable + ("RIVALRY_RECORD" to RowSpecs.RIVALRY_RECORD)) {
+            for (scale in listOf(1f, 1.5f, 2f)) {
+                assertTrue(name, spec.heightDp(scale) + eps >= spec.fixedDp + spec.linesSp.sum() * scale)
+            }
+        }
+    }
+
+    @Test fun aNonlinearFontScaleIsUsedAsTheScreenGivesIt() {
+        // Android 14 scales big text less than linearly; the row follows the screen's own sp-to-dp.
+        val spec = RowSpecs.FULL_HISTORY
+        val halfway = spec.heightDp { sp -> sp * 1.5f }
+        assertEquals(maxOf(spec.minDp, spec.fixedDp + spec.linesSp.sum() * 1.5f), halfway, eps)
+    }
+
+    @Test fun aFullHistoryRowIs48dpAtTheDefaultTextSize() {
+        // One 13sp line (18sp tall) and 8dp of padding fit well inside the 48dp touch target.
+        assertEquals(1, RowSpecs.FULL_HISTORY.linesSp.size)
+        assertEquals(48f, RowSpecs.FULL_HISTORY.heightDp(1f), eps)
+        assertEquals(8f + 4f + 2 * 18f, RowSpecs.FULL_HISTORY.heightDp(2f), eps)
+    }
+}

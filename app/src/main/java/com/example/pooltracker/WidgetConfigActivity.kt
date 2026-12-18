@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * The widget's settings: which matchup this widget shows. Opens when the widget
@@ -114,6 +116,8 @@ private fun WidgetConfigScreen(
     onClose: () -> Unit
 ) {
     Scaffold(
+        // Esc on a keyboard closes the screen, as Back and the × do.
+        modifier = Modifier.closeOnEscape(onClose = onClose),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.widget_shows)) },
@@ -174,7 +178,8 @@ private fun WidgetConfigScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 64.dp)
+                            // Every choice the same height: a long matchup title ends in "…".
+                            .height(RowSpecs.WIDGET_CHOICE.height())
                             .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onPick(choice.matchupId) })
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
@@ -182,11 +187,20 @@ private fun WidgetConfigScreen(
                         RadioButton(selected = isSelected, onClick = null)
                         Spacer(Modifier.width(16.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(choice.label, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                choice.label,
+                                style = MaterialTheme.typography.titleMedium,
+                                lineHeight = LineSp.TITLE.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 choice.detail,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                lineHeight = LineSp.DETAIL.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

@@ -263,6 +263,7 @@ fun StartRaceDialog(
     val replacing = matchup.currentRace()
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
