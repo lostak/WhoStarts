@@ -59,19 +59,19 @@ enum class Badge(
     HAT_TRICK("Hat trick", "Win 3 games in a row", 3, BadgeTier.BRONZE, BadgeGroup.RUNS, "in a row"),
     ON_FIRE("On fire", "Win 5 games in a row", 5, BadgeTier.SILVER, BadgeGroup.RUNS, "in a row"),
     UNSTOPPABLE("Unstoppable", "Win 10 games in a row", 10, BadgeTier.GOLD, BadgeGroup.RUNS, "in a row"),
-    SPOILER("Spoiler", "End an opponent's run of $SPOILER_MIN_RUN or more wins", 1, BadgeTier.SILVER, BadgeGroup.RUNS),
-    GIANT_KILLER("Giant killer", "Beat someone rated $GIANT_KILLER_GAP or more points higher, one on one", 1, BadgeTier.SILVER, BadgeGroup.RUNS),
+    SPOILER("Spoiler", "End an opponent's run of $SPOILER_MIN_RUN+ wins", 1, BadgeTier.SILVER, BadgeGroup.RUNS),
+    GIANT_KILLER("Giant killer", "Beat someone rated $GIANT_KILLER_GAP+ above you, one on one", 1, BadgeTier.SILVER, BadgeGroup.RUNS),
     RACE_WIN("First past the post", "Win a race", 1, BadgeTier.BRONZE, BadgeGroup.RACES),
-    CLEAN_SWEEP("Clean sweep", "Win a race to 3 or more without dropping a game", 1, BadgeTier.SILVER, BadgeGroup.RACES),
-    HILL_HILL("Hill-hill hero", "Win a race's deciding game at hill-hill", 1, BadgeTier.SILVER, BadgeGroup.RACES),
+    CLEAN_SWEEP("Clean sweep", "Win a race to 3+ without dropping a game", 1, BadgeTier.SILVER, BadgeGroup.RACES),
+    HILL_HILL("Hill-hill hero", "Win a race at hill-hill", 1, BadgeTier.SILVER, BadgeGroup.RACES),
     COMEBACK("Comeback", "Win a race from $COMEBACK_MIN_DEFICIT games down", 1, BadgeTier.GOLD, BadgeGroup.RACES),
     CHAMPION("Champion", "Win a tournament", 1, BadgeTier.GOLD, BadgeGroup.RACES),
     NIGHT_MVP("MVP", "Be the MVP of a night", 1, BadgeTier.SILVER, BadgeGroup.NIGHTS),
-    FLAWLESS("Flawless night", "Win all your games on a night of $FLAWLESS_MIN_GAMES or more", 1, BadgeTier.GOLD, BadgeGroup.NIGHTS),
-    MARATHON("Marathon", "Play 20 games in one night", 20, BadgeTier.SILVER, BadgeGroup.NIGHTS, "games in a night"),
+    FLAWLESS("Flawless night", "Win every game of a night ($FLAWLESS_MIN_GAMES+)", 1, BadgeTier.GOLD, BadgeGroup.NIGHTS),
+    MARATHON("Marathon", "Play 20 games in one night", 20, BadgeTier.SILVER, BadgeGroup.NIGHTS, "games"),
     NIGHT_OWL("Night owl", "Win a game between midnight and ${NIGHT_OWL_UNTIL_HOUR}am", 1, BadgeTier.BRONZE, BadgeGroup.NIGHTS),
     REGULAR("Regular", "Play on 10 different nights", 10, BadgeTier.BRONZE, BadgeGroup.NIGHTS, "nights"),
-    OLD_RIVALS("Old rivals", "Play 50 games against the same person", 50, BadgeTier.GOLD, BadgeGroup.RIVALS, "games against one person");
+    OLD_RIVALS("Old rivals", "Play 50 games against one person", 50, BadgeTier.GOLD, BadgeGroup.RIVALS, "games");
 
     /** "7 of 10 wins", or null for a badge with no count. */
     fun progressLabel(progress: Int): String? = unit?.let { "${progress.coerceAtMost(target)} of $target $it" }
@@ -356,6 +356,18 @@ fun BadgeStatus.detailLine(zone: ZoneId, locale: Locale = Locale.getDefault()): 
         else -> badge.progressLabel(progress)
     }
     return if (after == null) badge.requirement else "${badge.requirement} · $after"
+}
+
+/**
+ * What sits beside a badge's name on its row: the date it was earned, how far
+ * along a badge with a count is ("7 of 10"), or null for one with no count yet.
+ * The requirement goes on the line under it, so at a large font size the date
+ * or progress stays in view while a long requirement ends in "…".
+ */
+fun BadgeStatus.statusLabel(zone: ZoneId, locale: Locale = Locale.getDefault()): String? = when {
+    earnedAt != null -> day(earnedAt, zone, locale)
+    badge.target > 1 -> "${progress.coerceAtMost(badge.target)} of ${badge.target}"
+    else -> null
 }
 
 /** What TalkBack reads for a badge: "Hat trick, earned 14 Dec 2026. Win 3 games in a row." */

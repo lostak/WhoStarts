@@ -70,7 +70,8 @@ class AchievementsTest {
         assertTrue(bo.earned.isEmpty())
         // Five games against Ann count towards Old rivals.
         assertEquals(5, bo.status(Badge.OLD_RIVALS).progress)
-        assertEquals("Play 50 games against the same person · 5 of 50 games against one person", bo.status(Badge.OLD_RIVALS).detailLine(utc))
+        assertEquals("Play 50 games against one person · 5 of 50 games", bo.status(Badge.OLD_RIVALS).detailLine(utc))
+        assertEquals("5 of 50", bo.status(Badge.OLD_RIVALS).statusLabel(utc))
     }
 
     @Test fun namesMatchWhateverTheCaseAndKeepTheFirstSpelling() {
@@ -229,7 +230,7 @@ class AchievementsTest {
         assertEquals(games[19].first, b.earnedAt("Bo", Badge.MARATHON))
         val nineteen = book(matchup(solo("Ann"), solo("Bo"), games = games.dropLast(1)))
         assertNull(nineteen.earnedAt("Ann", Badge.MARATHON))
-        assertEquals("19 of 20 games in a night", Badge.MARATHON.progressLabel(nineteen.of("Ann").status(Badge.MARATHON).progress))
+        assertEquals("19 of 20 games", Badge.MARATHON.progressLabel(nineteen.of("Ann").status(Badge.MARATHON).progress))
     }
 
     @Test fun aRegularHasPlayedOnTenNights() {
@@ -406,8 +407,12 @@ class AchievementsTest {
         val fire = b.of("Ann").status(Badge.ON_FIRE)
         assertEquals("On fire, not yet, 3 of 5 in a row. Win 5 games in a row.", fire.spoken(utc, Locale.UK))
         val sweep = b.of("Ann").status(Badge.CLEAN_SWEEP)
-        assertEquals("Win a race to 3 or more without dropping a game", sweep.detailLine(utc, Locale.UK))
-        assertEquals("Clean sweep, not yet. Win a race to 3 or more without dropping a game.", sweep.spoken(utc, Locale.UK))
+        assertEquals("Win a race to 3+ without dropping a game", sweep.detailLine(utc, Locale.UK))
+        assertEquals("Clean sweep, not yet. Win a race to 3+ without dropping a game.", sweep.spoken(utc, Locale.UK))
+        // Beside the name: the date, the progress, or nothing for a badge with no count.
+        assertEquals("12 Dec 2026", hat.statusLabel(utc, Locale.UK))
+        assertEquals("3 of 5", fire.statusLabel(utc, Locale.UK))
+        assertNull(sweep.statusLabel(utc, Locale.UK))
         assertEquals(1f, hat.fraction)
         assertEquals(0.6f, fire.fraction, 0.0001f)
     }

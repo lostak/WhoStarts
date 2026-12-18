@@ -89,13 +89,14 @@ fun BadgeMedal(badge: Badge, earned: Boolean, size: Dp = 40.dp) {
 }
 
 /**
- * One badge in a list: medal, name, "Win 10 games · 14 Dec 2026" (or "· 7 of 10
- * wins"), and a bar that is full once it's earned. Every badge row is the same
+ * One badge in a list: medal, its name with the date earned (or "7 of 10")
+ * beside it, what it takes ("Win 10 games"), and a bar that is full once it's
+ * earned. Every badge row is the same
  * height ([RowSpecs.BADGE]); TalkBack reads it as one sentence.
  */
 @Composable
 fun BadgeRow(status: BadgeStatus, zone: ZoneId) {
-    val detail = remember(status) { status.detailLine(zone) }
+    val label = remember(status) { status.statusLabel(zone) }
     val spoken = remember(status) { status.spoken(zone) }
     Row(
         modifier = Modifier
@@ -108,17 +109,32 @@ fun BadgeRow(status: BadgeStatus, zone: ZoneId) {
         BadgeMedal(status.badge, status.earned)
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
+            // The name, with the date earned (or "7 of 10") beside it; what it takes underneath.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    status.badge.title,
+                    color = if (status.earned) CueCream else OnSurfaceMuted,
+                    fontSize = 15.sp,
+                    lineHeight = LineSp.NAME.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (label != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        label,
+                        color = if (status.earned) BrassLight else OnSurfaceMuted,
+                        fontSize = 12.sp,
+                        lineHeight = LineSp.NAME.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
             Text(
-                status.badge.title,
-                color = if (status.earned) CueCream else OnSurfaceMuted,
-                fontSize = 15.sp,
-                lineHeight = LineSp.NAME.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                detail,
+                status.badge.requirement,
                 color = OnSurfaceMuted,
                 fontSize = 12.sp,
                 lineHeight = LineSp.DETAIL.sp,
