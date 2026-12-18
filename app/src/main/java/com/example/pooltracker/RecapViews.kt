@@ -58,11 +58,21 @@ import java.time.ZoneId
  * chat; the × closes it for good.
  */
 @Composable
-fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, onClose: () -> Unit) {
+fun RecapCard(
+    recap: NightRecap,
+    now: Long,
+    zone: ZoneId,
+    onOpen: () -> Unit,
+    onClose: () -> Unit,
+    badges: String? = null
+) {
     val context = LocalContext.current
     val session = recap.session
     val title = session.recapTitle(now, zone)
-    val spoken = remember(recap, title) { recap.spokenSummary(now, zone) }
+    val badgesLabel = stringResource(R.string.new_badges)
+    val spoken = remember(recap, title, badges) {
+        recap.spokenSummary(now, zone) + (badges?.let { ". $badgesLabel: $it" } ?: "")
+    }
     val mvpKeys = recap.mvps.map { playerKey(it.name) }.toSet()
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -138,6 +148,11 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
                     Spacer(modifier = Modifier.height(4.dp))
                     RecapFact(label = stringResource(R.string.races), value = line)
                 }
+                // Badges earned that night: "Ann: MVP and Hat trick · Bo: Spoiler".
+                badges?.let { line ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    RecapFact(label = badgesLabel, value = line)
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -165,7 +180,7 @@ fun RecapCard(recap: NightRecap, now: Long, zone: ZoneId, onOpen: () -> Unit, on
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val shareTitle = stringResource(R.string.share_recap_title)
-                TextButton(onClick = { context.openShareSheet(recap.shareText(now, zone), shareTitle) }) {
+                TextButton(onClick = { context.openShareSheet(recap.shareText(now, zone, badges), shareTitle) }) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = BrassLight, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.action_share), color = BrassLight, fontWeight = FontWeight.SemiBold)

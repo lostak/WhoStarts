@@ -338,6 +338,20 @@ class QaScreens {
             tap(By.text("Corner Pocket Legends won"))
             Thread.sleep(800)
         }
+        shot("26-achievements", pages = 4) {
+            tap(By.desc("More options"))
+            timed("achievements", By.text("Latest unlocks")) { tap(By.text("Achievements")) }
+        }
+        shot("27-player-achievements", pages = 6) {
+            menu("Achievements")
+            tapScrolling(By.descStartsWith("Mike: "))
+            device.wait(Until.hasObject(By.textStartsWith("Still to get")), 10_000)
+        }
+        shot("28-player-card-achievements", pages = 6) {
+            playerCard("Mike")
+            tapScrolling(By.text("See all achievements"))
+            device.wait(Until.hasObject(By.textStartsWith("Earned (")), 10_000)
+        }
         screen("22-recap", nightAfter(), pages = 2)
         screen("23-coin-flip", fresh(), tips = true, pages = 1) { tapScrolling(By.textContains("Flip a coin")); tap(By.text("Flip")); Thread.sleep(3_500) }
         screen("24-first-matchup-tip", fresh(), tips = true, pages = 2)
@@ -348,6 +362,9 @@ class QaScreens {
         screen("40-empty-home", emptyList(), tips = true, pages = 1)
         screen("41-empty-menu", emptyList(), pages = 1) { tap(By.desc("More options")) }
         screen("42-empty-leaderboard", emptyList(), pages = 1) { menu("Player leaderboard") }
+        // A first game: Off the mark, and the trophy room with one player in it.
+        val first = listOf(Matchup(teams = listOf(team("Mike", color = 1), team("Dave", color = 2)), history = games(1, 2, 3, endsAgo = 10 * day)))
+        screen("48-first-achievement", first, pages = 2) { menu("Achievements") }
         screen("43-empty-new-tournament", emptyList(), pages = 4) { tap(By.text("Start a tournament")) }
         screen("44-empty-add-matchup", emptyList(), pages = 2) { tap(By.text("Add your first matchup")) }
         // Played, but not this month: the leaderboard's and History's empty periods.

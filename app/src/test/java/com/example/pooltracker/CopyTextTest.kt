@@ -91,6 +91,16 @@ class CopyTextTest {
         assertEquals("", lines[4])
     }
 
+    @Test fun theAchievementsCountIsCopiedAfterTheHighlights() {
+        val highlights = listOf(Highlight(HighlightKind.BEST_RUN, "Best run", "6 in a row", "Best run: 6 in a row"))
+        val lines = card.copyText("All time", highlights, achievements = "9 of 20").lines()
+        assertEquals("Best run · 6 in a row", lines[2])
+        assertEquals("Achievements · 9 of 20", lines[3])
+        assertEquals("", lines[4])
+        // Without it, nothing is added.
+        assertFalse(card.copyText("All time").contains("Achievements"))
+    }
+
     @Test fun theCardsOwnWordingIsUsedForOpponentsAndPartners() {
         val text = card.copyText("All time", versus = { "contre $it" }, with = { "avec $it" })
         assertTrue("contre Bo 4–2" in text.lines())

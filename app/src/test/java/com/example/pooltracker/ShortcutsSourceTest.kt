@@ -111,7 +111,10 @@ class ShortcutsSourceTest {
     @Test fun everyListTypeHasAFixedHeightRow() {
         val used = fixedRows().map { it.second }.toSet()
         assertEquals(
-            setOf("leaderboard", "FULL_HISTORY", "ARCHIVE", "TOURNAMENT_LIST", "PLAYER_RECORD", "RIVALRY_RECORD", "TOURNAMENT_PICK", "WIDGET_CHOICE"),
+            setOf(
+                "leaderboard", "FULL_HISTORY", "ARCHIVE", "TOURNAMENT_LIST", "PLAYER_RECORD", "RIVALRY_RECORD", "TOURNAMENT_PICK", "WIDGET_CHOICE",
+                "BADGE", "BADGE_PLAYER", "BADGE_UNLOCK"
+            ),
             used
         )
     }
