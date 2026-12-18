@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.ZoneId
@@ -198,6 +200,7 @@ fun ArchiveDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -215,16 +218,28 @@ fun ArchiveDialog(
                     fontSize = 12.sp
                 )
                 matchups.forEach { m ->
+                    // Every archived matchup the same height: a long title ends in "…".
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(RowSpecs.ARCHIVE.height()),
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = FeltGreenDark)
                     ) {
-                        Column(modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 2.dp)) {
+                        Column(modifier = Modifier.fillMaxHeight().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 2.dp)) {
                             Column(modifier = Modifier.semantics(mergeDescendants = true) { }) {
-                                Text(m.title(), color = CueCream, fontWeight = FontWeight.Bold)
-                                Text(m.archiveSummary(zone), color = OnSurfaceMuted, fontSize = 12.sp)
+                                Text(
+                                    m.title(),
+                                    color = CueCream,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = LineSp.NAME.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                RowLine(m.archiveSummary(zone), OnSurfaceMuted)
                             }
+                            // History and Restore along the bottom edge.
+                            Spacer(modifier = Modifier.weight(1f))
                             val historyDescription = stringResource(R.string.history_of, m.title())
                             val restoreDescription = stringResource(R.string.restore_to_home, m.title())
                             Row {
@@ -232,11 +247,11 @@ fun ArchiveDialog(
                                 TextButton(
                                     onClick = { onHistory(m) },
                                     modifier = Modifier.semantics { contentDescription = historyDescription }
-                                ) { Text(stringResource(R.string.history), color = ChalkBlue) }
+                                ) { Text(stringResource(R.string.history), color = ChalkBlue, maxLines = 1) }
                                 TextButton(
                                     onClick = { onRestore(m) },
                                     modifier = Modifier.semantics { contentDescription = restoreDescription }
-                                ) { Text(stringResource(R.string.action_restore), color = Brass, fontWeight = FontWeight.Bold) }
+                                ) { Text(stringResource(R.string.action_restore), color = Brass, fontWeight = FontWeight.Bold, maxLines = 1) }
                             }
                         }
                     }

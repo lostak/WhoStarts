@@ -80,7 +80,7 @@ fun YearReviewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog(),
+        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,

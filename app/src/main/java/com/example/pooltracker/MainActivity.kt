@@ -24,7 +24,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -97,6 +100,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
@@ -2184,7 +2188,11 @@ fun TiebreakerShell(
     content: @Composable () -> Unit
 ) {
     Dialog(onDismissRequest = { if (!isBusy) onDismiss() }) {
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SurfaceVariant)) {
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = SurfaceVariant),
+            modifier = Modifier.closeOnEscape(onClose = { if (!isBusy) onDismiss() })
+        ) {
             // Scrolls when it can't fit: a phone on its side, or a large font size.
             Column(
                 modifier = Modifier
@@ -2351,7 +2359,12 @@ val TeamDraftsSaver: Saver<SnapshotStateList<TeamDraft>, String> = Saver(
  * them, manage their players, and pick their colors.
  */
 @Composable
-fun TeamDraftEditor(drafts: SnapshotStateList<TeamDraft>, knownPlayers: List<String>) {
+fun TeamDraftEditor(
+    drafts: SnapshotStateList<TeamDraft>,
+    knownPlayers: List<String>,
+    canSubmit: Boolean = false,
+    onSubmit: () -> Unit = {}
+) {
     Column {
         drafts.forEachIndexed { index, draft ->
             if (index > 0) {
@@ -2392,7 +2405,9 @@ fun TeamDraftEditor(drafts: SnapshotStateList<TeamDraft>, knownPlayers: List<Str
                 teamName = draft.name,
                 onTeamNameChange = { draft.name = it },
                 players = draft.players,
-                knownPlayers = knownPlayers
+                knownPlayers = knownPlayers,
+                canSubmit = canSubmit,
+                onSubmit = onSubmit
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -2429,10 +2444,12 @@ fun AddMatchupDialog(
             TeamDraft(initialColor = defaultTeamColor(1))
         )
     }
+    val canAdd = drafts.size >= 2 && drafts.all { it.isValid }
+    val add: () -> Unit = { if (drafts.size >= 2 && drafts.all { it.isValid }) onConfirm(drafts.map { it.toTeam() }) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog(),
+        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
@@ -2444,7 +2461,7 @@ fun AddMatchupDialog(
                     .heightIn(max = 440.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers)
+                TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers, canSubmit = canAdd, onSubmit = add)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     stringResource(R.string.new_matchup_hint),
@@ -2454,13 +2471,7 @@ fun AddMatchupDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    if (drafts.size >= 2 && drafts.all { it.isValid }) {
-                        onConfirm(drafts.map { it.toTeam() })
-                    }
-                }
-            ) { Text(stringResource(R.string.action_add), color = Brass, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = add) { Text(stringResource(R.string.action_add), color = Brass, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
@@ -2496,10 +2507,13 @@ fun MatchupSettingsDialog(
         }
     }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val canSave = drafts.size >= 2 && drafts.all { it.isValid }
+    // Results, solids and the coin toss follow each team by id.
+    val save: () -> Unit = { if (drafts.size >= 2 && drafts.all { it.isValid }) onSave(drafts.map { it.toTeam() }) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog(),
+        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
@@ -2511,7 +2525,7 @@ fun MatchupSettingsDialog(
                     .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers)
+                TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers, canSubmit = canSave, onSubmit = save)
 
                 if (matchup.history.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
@@ -2575,14 +2589,7 @@ fun MatchupSettingsDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    if (drafts.size >= 2 && drafts.all { it.isValid }) {
-                        // Results, solids and the coin toss follow each team by id.
-                        onSave(drafts.map { it.toTeam() })
-                    }
-                }
-            ) { Text(stringResource(R.string.action_save), color = Brass, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = save) { Text(stringResource(R.string.action_save), color = Brass, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = OnSurfaceMuted) }
@@ -2596,7 +2603,9 @@ fun TeamInputSection(
     teamName: String,
     onTeamNameChange: (String) -> Unit,
     players: SnapshotStateList<String>,
-    knownPlayers: List<String>
+    knownPlayers: List<String>,
+    canSubmit: Boolean = false,
+    onSubmit: () -> Unit = {}
 ) {
     Column {
         OutlinedTextField(
@@ -2604,7 +2613,10 @@ fun TeamInputSection(
             onValueChange = onTeamNameChange,
             label = { Text(stringResource(R.string.team_name_optional)) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            // Enter on a hardware keyboard saves the form, as its Add / Save button does.
+            modifier = Modifier
+                .fillMaxWidth()
+                .submitOnEnter(canSubmit = canSubmit, onSubmit = onSubmit),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brass, cursorColor = Brass)
         )
 
@@ -2616,7 +2628,9 @@ fun TeamInputSection(
                 onValueChange = { players[index] = it },
                 onRemove = { players.removeAt(index) },
                 knownPlayers = knownPlayers,
-                alreadyChosen = players.filterIndexed { i, _ -> i != index }
+                alreadyChosen = players.filterIndexed { i, _ -> i != index },
+                canSubmit = canSubmit,
+                onSubmit = onSubmit
             )
             Spacer(modifier = Modifier.height(8.dp))
         }
@@ -2636,7 +2650,9 @@ fun PlayerInputRow(
     onValueChange: (String) -> Unit,
     onRemove: () -> Unit,
     knownPlayers: List<String>,
-    alreadyChosen: List<String>
+    alreadyChosen: List<String>,
+    canSubmit: Boolean = false,
+    onSubmit: () -> Unit = {}
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2645,7 +2661,9 @@ fun PlayerInputRow(
                 onValueChange = onValueChange,
                 label = { Text(stringResource(R.string.player_name)) },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .submitOnEnter(canSubmit = canSubmit, onSubmit = onSubmit),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brass, cursorColor = Brass)
             )
             IconButton(onClick = onRemove) {
@@ -2904,7 +2922,7 @@ fun HistoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog(),
+        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
@@ -3090,10 +3108,11 @@ fun HistoryDialog(
                     val (listed, older) = shown.fullHistoryPage(fullHistoryShown)
                     listed.forEach { result ->
                         val c = colors.getOrElse(result.winnerTeam - 1) { BrassGold }
+                        // Every game the same height: long team names end in "…" (TalkBack still reads it all).
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .height(RowSpecs.FULL_HISTORY.height())
                                 .clip(RoundedCornerShape(6.dp))
                                 .clickable(onClickLabel = stringResource(R.string.fix_or_delete)) { editingAt = result.timestamp }
                                 .padding(vertical = 4.dp, horizontal = 2.dp),
@@ -3110,7 +3129,10 @@ fun HistoryDialog(
                                 stringResource(R.string.history_line_won, formatter.format(Date(result.timestamp)), matchup.teamName(result.winnerTeam)) +
                                     (result.breakerTeam?.let { stringResource(R.string.history_line_broke, matchup.teamName(it)) } ?: ""),
                                 fontSize = 13.sp,
+                                lineHeight = LineSp.BODY.sp,
                                 color = CueCream,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             Icon(
@@ -3185,6 +3207,7 @@ fun EditResultDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -3378,10 +3401,12 @@ fun LeaderboardDialog(
     // The player being renamed from their card, and the rename just saved (for Undo).
     var renamingName by rememberSaveable { mutableStateOf<String?>(null) }
     var renamed by remember { mutableStateOf<RenameDone?>(null) }
+    val copyClipLabel = stringResource(R.string.player_leaderboard)
+    val copiedMessage = stringResource(R.string.copied)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog(),
+        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
@@ -3430,6 +3455,10 @@ fun LeaderboardDialog(
                             fontSize = 12.sp,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
+                        // One row height for the whole table: room for the most detail lines any player has.
+                        val detailLines = leaderboardDetailLines(
+                            rows.map { s -> s.leaderboardDetailCount(hasRating = ratings != null, tournamentsEntered = tournaments.tally(s.name).entered) }
+                        )
                         rows.forEachIndexed { i, s ->
                             LeaderboardRow(
                                 standing = s,
@@ -3437,6 +3466,9 @@ fun LeaderboardDialog(
                                 ratings = ratings,
                                 byRating = ratingBoard != null,
                                 tournaments = tournaments.tally(s.name),
+                                detailLines = detailLines,
+                                // Long-press copies the row: "1. Ann · 12–8 · 60%".
+                                onCopy = { context.copyToClipboard(copyClipLabel, s.copyLine(ranks[i]), copiedMessage) },
                                 onSelect = { profileOf = s.name }
                             )
                         }
@@ -3447,18 +3479,30 @@ fun LeaderboardDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close), color = Brass, fontWeight = FontWeight.Bold) }
         },
-        // Share the standings as text, e.g. to the group chat after a night's play.
+        // Share the standings as text, e.g. to the group chat after a night's play,
+        // or Copy the same text to paste anywhere.
         dismissButton = if (shareText != null && anyGames) {
             {
                 val shareTitle = stringResource(R.string.share_standings_title)
                 val shareDescription = stringResource(R.string.share_standings_description)
-                TextButton(
-                    onClick = { context.openShareSheet(shareText, shareTitle) },
-                    modifier = Modifier.semantics { contentDescription = shareDescription }
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_share), color = ChalkBlue)
+                val copyDescription = stringResource(R.string.copy_standings_description)
+                FlowRow {
+                    TextButton(
+                        onClick = { context.copyToClipboard(copyClipLabel, shareText, copiedMessage) },
+                        modifier = Modifier.semantics { contentDescription = copyDescription }
+                    ) {
+                        Icon(CopyIcon, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_copy), color = ChalkBlue)
+                    }
+                    TextButton(
+                        onClick = { context.openShareSheet(shareText, shareTitle) },
+                        modifier = Modifier.semantics { contentDescription = shareDescription }
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_share), color = ChalkBlue)
+                    }
                 }
             }
         } else null
@@ -3605,8 +3649,13 @@ fun LeaderboardSortChips(byRating: Boolean, onSelect: (Boolean) -> Unit) {
 
 /**
  * One player on the leaderboard: place, name, win rate (or rating when sorted
- * by it), record, races and, with [ratings], their rating line.
+ * by it), record, races and, with [ratings], their rating line. Every row of a
+ * leaderboard is the same height ([RowSpecs.leaderboard] with the list's
+ * [detailLines]): each line is one line with an ellipsis, a player with fewer
+ * lines gets blank space, and the win-rate bar sits on the row's bottom edge.
+ * A long-press copies the row ([onCopy]), with a "Copy" action for TalkBack.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LeaderboardRow(
     standing: PlayerStanding,
@@ -3614,6 +3663,8 @@ fun LeaderboardRow(
     ratings: RatingBoard? = null,
     byRating: Boolean = false,
     tournaments: TournamentTally? = null,
+    detailLines: Int = 3,
+    onCopy: (() -> Unit)? = null,
     onSelect: () -> Unit
 ) {
     val ratingLine = ratings?.takeIf { standing.games > 0 }?.rowLabel(standing.name)
@@ -3630,17 +3681,25 @@ fun LeaderboardRow(
         (ratings?.takeIf { standing.games > 0 }?.let { ", " + it.spokenRow(standing.name) } ?: "") +
         (tournamentSpoken?.let { ", $it" } ?: "")
     val selectLabel = stringResource(R.string.show_head_to_head)
+    val copyLabel = stringResource(R.string.action_copy)
     val medal = medalColor(rank)
+    // Rating, races and tournaments, in that order; the list's other rows may have more.
+    val details = listOfNotNull(
+        ratingLine?.let { it to ChalkBlue },
+        standing.raceLabel()?.let { it to BrassLight },
+        tournamentLine?.let { it to BrassLight }
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .height(RowSpecs.leaderboard(maxOf(detailLines, details.size)).height())
             .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onSelect)
+            .combinedClickable(onClick = onSelect, onLongClick = onCopy)
             .clearAndSetSemantics {
                 contentDescription = spoken
                 role = Role.Button
                 onClick(label = selectLabel) { onSelect(); true }
+                if (onCopy != null) onLongClick(label = copyLabel) { onCopy(); true }
             }
             .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -3656,16 +3715,18 @@ fun LeaderboardRow(
                 rank?.toString() ?: "–",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
                 color = if (medal != null) contrastingTextColor(medal) else CueCream
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     standing.name,
                     color = CueCream,
                     fontSize = 15.sp,
+                    lineHeight = LineSp.NAME.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3676,22 +3737,19 @@ fun LeaderboardRow(
                         if (byRating && ratings != null) "${ratings.trackFor(standing.name).rating}" else "${standing.winPercent}%",
                         color = medal ?: OnSurfaceMuted,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        lineHeight = LineSp.NAME.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
                     )
                 }
             }
-            Text(standing.recordLabel(), color = OnSurfaceMuted, fontSize = 12.sp)
-            ratingLine?.let { line ->
-                Text(line, color = ChalkBlue, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            RowLine(standing.recordLabel(), OnSurfaceMuted)
+            details.forEach { (line, color) ->
+                RowLine(line, color, bold = color == BrassLight)
             }
-            standing.raceLabel()?.let { line ->
-                Text(line, color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-            tournamentLine?.let { line ->
-                Text(line, color = BrassLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
+            // The bar sits at the bottom whatever the lines above it.
+            Spacer(modifier = Modifier.weight(1f))
             if (standing.games > 0) {
-                Spacer(modifier = Modifier.height(4.dp))
                 // Win-rate bar: filled share is wins out of games played.
                 Box(
                     modifier = Modifier
@@ -3717,6 +3775,20 @@ fun LeaderboardRow(
             modifier = Modifier.size(20.dp)
         )
     }
+}
+
+/** One 12sp detail line of a fixed-height row: one line, cut off with "…" if it's long. */
+@Composable
+fun RowLine(text: String, color: Color, bold: Boolean = false, fontSize: Float = 12f, lineHeight: Float = LineSp.DETAIL) {
+    Text(
+        text,
+        color = color,
+        fontSize = fontSize.sp,
+        lineHeight = lineHeight.sp,
+        fontWeight = if (bold) FontWeight.SemiBold else null,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 
@@ -3820,29 +3892,40 @@ private fun RecordRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // Every opponent and partner row the same height (48dp or more), tappable or not.
+            .height(RowSpecs.PLAYER_RECORD.height())
             .then(
-                // A tappable row is a button at least 48dp tall, with TalkBack's action named.
+                // A tappable row is a button, with TalkBack's action named.
                 if (onClick != null) {
                     Modifier
-                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
                 } else Modifier
             )
             .padding(vertical = 5.dp)
-            .clearAndSetSemantics { contentDescription = spoken }
+            .clearAndSetSemantics { contentDescription = spoken },
+        verticalArrangement = Arrangement.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 name,
                 color = CueCream,
                 fontSize = 15.sp,
+                lineHeight = LineSp.NAME.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text(record, color = OnSurfaceMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(
+                record,
+                color = OnSurfaceMuted,
+                fontSize = 13.sp,
+                lineHeight = LineSp.NAME.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             if (onClick != null) {
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -3916,15 +3999,18 @@ fun PlayerProfileDialog(
 ) {
     val rivals = profile.rivals.filter { it.games > 0 }
     val partners = profile.partners.filter { it.games > 0 }
+    val highlights = withTournamentHighlight(listOfNotNull(rating) + withMvpHighlight(profile.highlights(), mvp), tournaments)
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog(),
+        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
-            DialogTitleColumn {
+            // The name and record can be selected and copied with a long-press.
+            DialogTitleColumn { SelectionContainer { Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         profile.name,
@@ -3951,7 +4037,7 @@ fun PlayerProfileDialog(
                     color = OnSurfaceMuted,
                     fontSize = 13.sp
                 )
-            }
+            } } }
         },
         text = {
             Column(
@@ -4001,7 +4087,6 @@ fun PlayerProfileDialog(
                         }
                     }
 
-                    val highlights = withTournamentHighlight(listOfNotNull(rating) + withMvpHighlight(profile.highlights(), mvp), tournaments)
                     if (highlights.isNotEmpty()) {
                         DialogSectionHeading(stringResource(R.string.highlights))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4061,6 +4146,27 @@ fun PlayerProfileDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_back), color = Brass, fontWeight = FontWeight.Bold) }
+        },
+        // Copy the whole card as text: record, run, highlights, opponents and partners.
+        dismissButton = {
+            val copyDescription = stringResource(R.string.copy_player_card_description, profile.name)
+            val copiedMessage = stringResource(R.string.copied)
+            TextButton(
+                onClick = {
+                    val text = profile.copyText(
+                        scopeLabel = scopeLabel,
+                        highlights = highlights,
+                        versus = { context.getString(R.string.versus_name, it) },
+                        with = { context.getString(R.string.with_name, it) }
+                    )
+                    context.copyToClipboard(profile.name, text, copiedMessage)
+                },
+                modifier = Modifier.semantics { contentDescription = copyDescription }
+            ) {
+                Icon(CopyIcon, contentDescription = null, tint = ChalkBlue, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.action_copy), color = ChalkBlue)
+            }
         }
     )
 }

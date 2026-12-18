@@ -68,7 +68,7 @@ fun RivalryDialog(
     val (badgeA, badgeB) = rivalry.badges()
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog(),
+        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
@@ -291,23 +291,35 @@ private fun RunTile(name: String, run: Int, accent: Color, modifier: Modifier) {
 private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: PairRivalry) {
     val others = if (record.othersWon > 0) stringResource(R.string.won_by_someone_else, record.othersWon) else ""
     val spoken = "$label: ${rivalry.a} ${record.aWins}, ${rivalry.b} ${record.bWins}$others"
+    // Every record line the same height, however long its label.
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .height(RowSpecs.RIVALRY_RECORD.height())
             .padding(vertical = 5.dp)
-            .clearAndSetSemantics { contentDescription = spoken }
+            .clearAndSetSemantics { contentDescription = spoken },
+        verticalArrangement = Arrangement.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
                 color = CueCream,
                 fontSize = 14.sp,
+                lineHeight = LineSp.NAME.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text(record.label(), color = OnSurfaceMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(
+                record.label(),
+                color = OnSurfaceMuted,
+                fontSize = 13.sp,
+                lineHeight = LineSp.NAME.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Spacer(modifier = Modifier.height(4.dp))
         SplitBar(record.aWins, record.bWins, record.othersWon, height = 5)

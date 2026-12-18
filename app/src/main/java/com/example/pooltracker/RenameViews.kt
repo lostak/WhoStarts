@@ -78,6 +78,8 @@ fun RenamePlayerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        // Esc stays with the keyboard while it's still building a word.
+        modifier = Modifier.closeOnEscape(composing = { field.composition != null }, onClose = onDismiss),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -103,7 +105,9 @@ fun RenamePlayerDialog(
                     keyboardActions = KeyboardActions(onDone = { if (plan.canApply) onRename(field.text) }),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focus),
+                        .focusRequester(focus)
+                        // A hardware keyboard's Enter renames (or merges), like the soft keyboard's Done.
+                        .submitOnEnter(canSubmit = plan.canApply, composing = { field.composition != null }) { onRename(field.text) },
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brass, cursorColor = Brass)
                 )
                 if (suggestions.isNotEmpty()) {

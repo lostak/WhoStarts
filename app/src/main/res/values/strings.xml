@@ -20,6 +20,9 @@
     <string name="action_delete">Delete</string>
     <string name="action_remove">Remove</string>
     <string name="action_share">Share</string>
+    <string name="action_copy">Copy</string>
+    <!-- Shown after a copy on Android 12 and older (Android 13 and later confirm copies themselves). -->
+    <string name="copied">Copied</string>
     <string name="action_restore">Restore</string>
     <string name="action_merge">Merge</string>
     <string name="action_replace">Replace</string>
@@ -153,6 +156,8 @@
     <string name="rivalry_odds">Next game by rating: %1$s</string>
     <string name="share_standings_title">Share standings</string>
     <string name="share_standings_description">Share these standings</string>
+    <string name="copy_standings_description">Copy these standings</string>
+    <string name="copy_player_card_description">Copy %1$s\'s player card</string>
     <string name="show_head_to_head">show head-to-head</string>
     <string name="open_session_leaderboard">open this session\'s leaderboard</string>
     <plurals name="games_count">
