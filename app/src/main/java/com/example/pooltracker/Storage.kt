@@ -271,10 +271,52 @@ object Storage {
         return out
     }
 
+    private const val KEY_MATCHUPS_COPY = "matchups_json_copy"
+    private const val KEY_MATCHUPS_COPY_DAY = "matchups_copy_day"
+    private const val KEY_MATCHUPS_DAMAGED = "matchups_json_damaged"
+
+    /**
+     * The saved matchups. A damaged save never stops the app from opening: what can be
+     * read is kept, with the day's copy filling in what can't, and the damaged text is put
+     * aside before anything is written over it. A save that reads cleanly becomes the copy, once a day.
+     */
     fun load(context: Context): MutableList<Matchup> {
-        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_MATCHUPS, null) ?: return mutableListOf()
-        return decode(json)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val json = prefs.getString(KEY_MATCHUPS, null) ?: return mutableListOf()
+        val clean = runCatching { decode(json) }.getOrNull()
+        if (clean != null) {
+            val today = System.currentTimeMillis() / DAY_MS
+            if (clean.isNotEmpty() && prefs.getLong(KEY_MATCHUPS_COPY_DAY, -1L) != today) {
+                prefs.edit().putString(KEY_MATCHUPS_COPY, json).putLong(KEY_MATCHUPS_COPY_DAY, today).apply()
+            }
+            return clean
+        }
+        prefs.edit().putString(KEY_MATCHUPS_DAMAGED, json).apply()
+        return rescue(json, prefs.getString(KEY_MATCHUPS_COPY, null))
+    }
+
+    private const val DAY_MS = 24L * 60 * 60 * 1000
+
+    /**
+     * What's left of a damaged save: every matchup in [json] that reads on its own, and from
+     * the [copy] the ones that don't (all of them when [json] isn't a list at all).
+     */
+    fun rescue(json: String, copy: String?): MutableList<Matchup> {
+        val kept = salvage(json)
+        val have = kept.map { it.id }.toSet()
+        copy?.let { salvage(it) }?.filterTo(kept) { it.id !in have }
+        return kept
+    }
+
+    /** The matchups in [json] that can be read, one by one; none when it isn't a list. */
+    private fun salvage(json: String): MutableList<Matchup> {
+        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return mutableListOf()
+        val out = mutableListOf<Matchup>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            runCatching { decode(JSONArray().put(item).toString()) }.getOrNull()?.let { out.addAll(it) }
+        }
+        return out
     }
 
     /** The saved JSON for [matchups]. Split out from [save] so it can be unit-tested. */
