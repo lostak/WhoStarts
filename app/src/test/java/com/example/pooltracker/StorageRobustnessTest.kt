@@ -134,4 +134,29 @@ class StorageRobustnessTest {
         assertEquals(1, c.winner)
         assertEquals(t, Storage.decodeTournaments(Storage.encodeTournaments(listOf(t))).single())
     }
+
+    private val ann = """{"id":"m1","teams":[["Ann"],["Bo"]],"history":[{"timestamp":5,"winnerTeam":1}]}"""
+    private val cy = """{"id":"m2","teams":[["Cy"],["Di"]],"history":[{"timestamp":6,"winnerTeam":2},{"timestamp":7,"winnerTeam":1}]}"""
+
+    @Test fun oneDamagedMatchupDoesNotTakeTheOthersWithIt() {
+        val broken = """{"id":"m2","teams":[["Cy"],["Di"]],"history":[{"timestamp":"soon"}]}"""
+        assertTrue(runCatching { Storage.decode("[$ann,$broken]") }.isFailure)
+        assertEquals(listOf("m1"), Storage.rescue("[$ann,$broken]", null).map { it.id })
+        val got = Storage.rescue("[$ann,$broken]", "[$cy]")
+        assertEquals("the day's copy fills in the one that can't be read", listOf("m1", "m2"), got.map { it.id })
+        assertEquals(listOf(6L, 7L), got[1].history.map { it.timestamp })
+    }
+
+    @Test fun aSaveCutOffHalfwayComesBackFromTheCopy() {
+        val saved = "[$ann,$cy]"
+        assertEquals(Storage.decode(saved), Storage.rescue(saved.dropLast(20), saved))
+        assertTrue(Storage.rescue("not json", null).isEmpty())
+        assertTrue(Storage.rescue("not json", "nor this").isEmpty())
+    }
+
+    @Test fun whatTheSaveStillHasWinsOverTheOlderCopy() {
+        val newer = ann.replace("\"timestamp\":5", "\"timestamp\":9")
+        val got = Storage.rescue("[$newer,{}]", "[$ann]")
+        assertEquals(listOf(9L), got.single().history.map { it.timestamp })
+    }
 }
