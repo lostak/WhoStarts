@@ -25,7 +25,7 @@ enum class Tip(
     LONG_PRESS(
         "long_press",
         "Long-press a card",
-        "For a rematch with the right person breaking, a race to 5, History or the archive."
+        "For a rematch with the right person breaking, a full-screen scoreboard, a race to 5, History or the archive."
     ),
     WIDGET(
         "widget",

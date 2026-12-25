@@ -206,6 +206,7 @@ fun GameNightDialog(
     onGameWon: (matchupId: String, team: Int) -> LoggedGame?,
     onUndoGame: (matchupId: String, result: GameResult) -> Unit,
     onAddPairing: (String, String) -> Unit,
+    onScoreboard: (matchupId: String) -> Unit,
     onEditPlayers: () -> Unit,
     onEnd: () -> Unit,
     onDismiss: () -> Unit
@@ -346,7 +347,7 @@ fun GameNightDialog(
                             Text(stringResource(R.string.game_night_no_tables), color = OnSurfaceMuted, fontSize = 13.sp)
                         }
                         shown.forEach { t ->
-                            NightTableCard(t, onWon = { team -> logGame(t.matchup, team) })
+                            NightTableCard(t, onScoreboard = { onScoreboard(t.matchup.id) }, onWon = { team -> logGame(t.matchup, team) })
                             Spacer(modifier = Modifier.height(8.dp))
                         }
                         OutlinedButton(onClick = { showPairing = true }, modifier = Modifier.fillMaxWidth()) {
@@ -591,9 +592,9 @@ private fun UpNextCard(a: String, b: String, canSetUp: Boolean, onSetUp: () -> U
     }
 }
 
-/** A table: its name, tonight's score and who breaks, and one "Ann won" button per team. */
+/** A table: its name, tonight's score and who breaks, its scoreboard, and one "Ann won" button per team. */
 @Composable
-private fun NightTableCard(table: NightTable, onWon: (Int) -> Unit) {
+private fun NightTableCard(table: NightTable, onScoreboard: () -> Unit, onWon: (Int) -> Unit) {
     val m = table.matchup
     val colors = m.teamColors()
     val detail = table.detailLine()
@@ -606,22 +607,24 @@ private fun NightTableCard(table: NightTable, onWon: (Int) -> Unit) {
             .background(SurfaceVariant)
             .padding(12.dp)
     ) {
-        Row(
-            modifier = Modifier.clearAndSetSemantics { contentDescription = "$title. $detail." },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                title,
-                color = CueCream,
-                fontSize = 15.sp,
-                lineHeight = LineSp.NAME.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$title. $detail." }) {
+                Text(
+                    title,
+                    color = CueCream,
+                    fontSize = 15.sp,
+                    lineHeight = LineSp.NAME.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                RowLine(detail, OnSurfaceMuted)
+            }
+            val openBoard = stringResource(R.string.scoreboard_for, title)
+            IconButton(onClick = onScoreboard) {
+                Icon(ScoreboardIcon, contentDescription = openBoard, tint = ChalkBlue)
+            }
         }
-        RowLine(detail, OnSurfaceMuted)
         Spacer(modifier = Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             m.teams.forEachIndexed { i, _ ->

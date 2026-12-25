@@ -158,6 +158,9 @@ class QaScreens {
 
     private var config = Config(ThemeMode.DARK, 1f)
 
+    /** "-e only scoreboard": just the screens whose name matches, for a quick look at one new thing. */
+    private val only: Regex? = InstrumentationRegistry.getArguments().getString("only")?.takeIf { it.isNotBlank() }?.let { Regex(it) }
+
     /**
      * Opens the app on [seed], runs [open] to reach the screen, then saves it as
      * [name], scrolling through it [pages] times when it scrolls. A screen that
@@ -172,6 +175,7 @@ class QaScreens {
         nights: List<GameNight> = emptyList(),
         open: () -> Unit = {}
     ) {
+        if (only != null && !only.containsMatchIn(name)) return
         Storage.save(context, seed)
         Storage.saveTournaments(context, tournaments)
         Storage.saveGameNights(context, nights)
@@ -340,6 +344,32 @@ class QaScreens {
             tap(By.text("Corner Pocket Legends won"))
             Thread.sleep(800)
         }
+        // The full-screen scoreboard: a handicap race, with the shot clock, on its side, and a game saved from it.
+        val board = { tapScrolling(By.desc("Scoreboard")); device.wait(Until.hasObject(By.desc("Close the scoreboard")), 10_000) }
+        val clockOn = { tap(By.desc("Shot clock settings")); tap(By.text("30 seconds")); device.wait(Until.hasObject(By.descStartsWith("Shot clock, 30")), 10_000) }
+        shot("31-scoreboard", pages = 1) { board() }
+        shot("32-scoreboard-clock", pages = 1) {
+            board()
+            clockOn()
+            tap(By.descStartsWith("Shot clock, 30"))
+            Thread.sleep(3_000)
+        }
+        shot("33-scoreboard-saved", pages = 1) {
+            board()
+            tap(By.descContains("breaks next"))
+            check(device.wait(Until.hasObject(By.descStartsWith("Undo: take back")), 10_000)) { "No Undo after a game saved from the scoreboard" }
+        }
+        try {
+            shot("34-scoreboard-sideways", pages = 1) {
+                device.setOrientationLeft()
+                Thread.sleep(2_000)
+                board()
+            }
+        } finally {
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+        Storage.saveShotClock(context, 0)
         shot("26-achievements", pages = 4) {
             tap(By.desc("More options"))
             timed("achievements", By.text("Latest unlocks")) { tap(By.text("Achievements")) }

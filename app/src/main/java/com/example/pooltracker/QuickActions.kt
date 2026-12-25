@@ -117,8 +117,8 @@ fun ResultSnackbar(data: SnackbarData, visuals: ResultSnackbarVisuals) {
 
 /**
  * The long-press menu on a home card: Rematch with the breaker named ("Rematch ·
- * Bo breaks"), or the coin flip when nobody can break yet, then start or stop a
- * race, History, settings and Archive.
+ * Bo breaks"), or the coin flip when nobody can break yet, then the full-screen
+ * scoreboard, start or stop a race, History, settings and Archive.
  */
 @Composable
 fun MatchupQuickMenu(
@@ -127,6 +127,7 @@ fun MatchupQuickMenu(
     now: Long,
     onDismiss: () -> Unit,
     onRematch: () -> Unit,
+    onScoreboard: () -> Unit,
     onStartRace: () -> Unit,
     onStopRace: () -> Unit,
     onFlipCoin: () -> Unit,
@@ -149,6 +150,11 @@ fun MatchupQuickMenu(
                 onClick = { onDismiss(); onFlipCoin() }
             )
         }
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.scoreboard)) },
+            leadingIcon = { Icon(ScoreboardIcon, contentDescription = null, tint = Brass) },
+            onClick = { onDismiss(); onScoreboard() }
+        )
         // Race to N: start one, or stop the one being played.
         val race = matchup.currentRace()
         if (race == null) {

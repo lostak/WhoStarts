@@ -157,6 +157,8 @@ class RowHeightsTest {
         for (scale in listOf(0.85f, 1f, 1.3f, 2f)) {
             // The buttons keep their full 48dp touch target at any text size.
             assertTrue(RowSpecs.NIGHT_TABLE.heightDp(scale) - 24f - 8f - 4f - RowSpecs.NIGHT_TABLE.linesSp.sum() * scale >= 48f - eps)
+            // And so does the scoreboard button beside the heading, small text included.
+            assertTrue(RowSpecs.NIGHT_TABLE.heightDp(scale) - 24f - 48f >= 48f - eps)
         }
     }
 

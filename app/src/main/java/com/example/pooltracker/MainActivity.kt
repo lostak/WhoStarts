@@ -209,6 +209,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var leaderboardPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     // The same choice for History, shared by every matchup's History screen.
     var historyPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
+    // The matchup on the full-screen scoreboard, if it's open.
+    var scoreboardId by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val homeListState = rememberLazyListState()
     // The "Ann won" bar (Undo, Rematch) for the result just saved, as an encoded
@@ -482,6 +484,46 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     .onFailure { showMessage((it as? BackupException)?.message ?: context.getString(R.string.backup_open_failed)) }
             }
         }
+    }
+
+    // The scoreboard takes the whole screen, in place of everything else: the matchups
+    // (and a game night or bracket it was opened over) are just as they were behind it.
+    val onBoard = scoreboardId?.let { id -> allMatchups.firstOrNull { it.id == id } }
+    if (onBoard != null) {
+        var raceSetup by rememberSaveable { mutableStateOf(false) }
+        val boardNow = maxOf(clock, System.currentTimeMillis())
+        ScoreboardScreen(
+            matchup = onBoard,
+            board = onBoard.scoreboard(nightOn?.startedAt ?: currentSession(allMatchups, boardNow)?.start, boardNow),
+            clockSeconds = viewModel.shotClockSeconds,
+            clockBeeps = viewModel.shotClockBeeps,
+            hapticsOn = viewModel.hapticsOn,
+            onGameWon = { team ->
+                if (viewModel.recordResult(onBoard, team) == null) null else {
+                    val updated = viewModel.matchups.find { it.id == onBoard.id }
+                    if (viewModel.hapticsOn) scope.launch { view.playResultHaptic(updated?.resultFeel() ?: ResultFeel.ORDINARY) }
+                    updated?.resultMessageWithBreak()
+                }
+            },
+            onUndo = { result -> viewModel.undoResult(onBoard.id, result) },
+            onStartRace = { raceSetup = true },
+            onRaceAgain = { race -> viewModel.startRace(onBoard.id, race.target, race.race.targets) },
+            onClockSeconds = { viewModel.chooseShotClock(it) },
+            onClockBeeps = { viewModel.chooseShotClockBeeps(it) },
+            onClose = { scoreboardId = null }
+        )
+        if (raceSetup) {
+            StartRaceDialog(
+                matchup = onBoard,
+                ratings = { playerRatings(viewModel.matchups.toList()) },
+                onStart = { target, targets ->
+                    raceSetup = false
+                    viewModel.startRace(onBoard.id, target, targets)
+                },
+                onDismiss = { raceSetup = false }
+            )
+        }
+        return
     }
 
     Scaffold(
@@ -814,6 +856,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             now = now,
                             onRematch = { startRematch(matchup.id) },
                             onArchive = { archiveMatchup(matchup) },
+                            onScoreboard = { scoreboardId = matchup.id },
                             onStartRace = { target, targets -> startRace(matchup.id, target, targets) },
                             // Only worked out when the race dialog opens, for a fair race by rating.
                             ratings = { playerRatings(viewModel.matchups.toList()) },
@@ -1105,6 +1148,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             },
             onUndoGame = { matchupId, result -> viewModel.undoResult(matchupId, result) },
             onAddPairing = { a, b -> viewModel.addPairing(a, b) },
+            onScoreboard = { scoreboardId = it },
             onEditPlayers = { editNightPlayers = true },
             onEnd = endNight,
             onDismiss = { showGameNight = false }
@@ -1334,6 +1378,7 @@ fun MatchupRow(
     now: Long = System.currentTimeMillis(),
     onRematch: () -> Unit = {},
     onArchive: () -> Unit = {},
+    onScoreboard: () -> Unit = {},
     onStartRace: (Int, List<Int>) -> Unit = { _, _ -> },
     onStopRace: () -> Unit = {},
     ratings: () -> Map<String, RatingTrack> = { emptyMap() },
@@ -1439,6 +1484,9 @@ fun MatchupRow(
                                     color = OnSurfaceMuted
                                 )
                             }
+                        }
+                        IconButton(onClick = onScoreboard) {
+                            Icon(ScoreboardIcon, contentDescription = stringResource(R.string.scoreboard), tint = ChalkBlue)
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.matchup_settings), tint = OnSurfaceMuted)
@@ -1614,6 +1662,7 @@ fun MatchupRow(
                     now = now,
                     onDismiss = { quickMenuOpen = false },
                     onRematch = onRematch,
+                    onScoreboard = onScoreboard,
                     onStartRace = { showStartRace = true },
                     onStopRace = onStopRace,
                     onFlipCoin = { showTiebreaker = true },
