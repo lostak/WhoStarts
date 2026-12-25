@@ -239,7 +239,12 @@ class QaScreens {
     }
 
     private fun tap(selector: BySelector) {
-        (device.wait(Until.findObject(selector), 10_000) ?: error("Couldn't find $selector")).click()
+        val target = device.wait(Until.findObject(selector), 5_000) ?: run {
+            // A slow emulator's "isn't responding" box can cover the app at any step.
+            dismissSystemDialogs()
+            device.wait(Until.findObject(selector), 10_000)
+        }
+        (target ?: error("Couldn't find $selector")).click()
         Thread.sleep(400)
     }
 
@@ -247,6 +252,7 @@ class QaScreens {
     private fun tapScrolling(selector: BySelector) {
         device.wait(Until.hasObject(selector), 3_000)
         repeat(30) {
+            dismissSystemDialogs()
             val clicked = runCatching {
                 val target = device.findObject(selector)
                 if (target != null && target.visibleBounds.height() >= 40) {

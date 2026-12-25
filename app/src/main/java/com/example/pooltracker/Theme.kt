@@ -184,6 +184,12 @@ fun ComponentActivity.applyPoolSystemBars(dark: Boolean) {
     window.setBackgroundDrawable(ColorDrawable(paletteSpec(dark).surface.toInt()))
 }
 
+/** True while a screen that is dark in both themes (the scoreboard) fills the window, so the bar icons are light on it. */
+var darkScreenOpen by mutableStateOf(false)
+
+/** Whether the status and navigation bar icons are the light ones. */
+fun lightBarIcons(darkTheme: Boolean, darkScreen: Boolean): Boolean = darkTheme || darkScreen
+
 /**
  * The app's theme. [mode] is the player's choice (More options > Theme); System
  * default follows the phone's dark mode and switches with it.
@@ -197,7 +203,8 @@ fun PoolTrackerTheme(mode: ThemeMode = ThemeMode.DARK, content: @Composable () -
     if (Snapshot.withoutReadObservation { activeColors } !== target) activeColors = target
 
     val activity = LocalView.current.context as? ComponentActivity
-    SideEffect { activity?.applyPoolSystemBars(dark) }
+    val lightIcons = lightBarIcons(dark, darkScreenOpen)
+    SideEffect { activity?.applyPoolSystemBars(lightIcons) }
 
     MaterialTheme(
         colorScheme = target.scheme(),

@@ -171,7 +171,11 @@ fun ScoreboardScreen(
     DisposableEffect(view) {
         val before = view.keepScreenOn
         view.keepScreenOn = true
-        onDispose { view.keepScreenOn = before }
+        darkScreenOpen = true
+        onDispose {
+            view.keepScreenOn = before
+            darkScreenOpen = false
+        }
     }
     BackHandler(onBack = onClose)
 

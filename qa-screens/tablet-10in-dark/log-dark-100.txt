@@ -1,2 +1,0 @@
-dark-100 32-scoreboard-clock FAILED: Couldn't find BySelector [TEXT='\Q30 seconds\E']
-dark-100 34-scoreboard-sideways FAILED: Couldn't find BySelector [DESC='\QScoreboard\E']
