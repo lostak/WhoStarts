@@ -367,9 +367,11 @@ class QaScreens {
         }
         try {
             shot("34-scoreboard-sideways", pages = 1) {
+                // Opened upright: scrolling the short sideways list can catch the phone's own swipe-up for recent apps.
+                board()
                 device.setOrientationLeft()
                 Thread.sleep(2_000)
-                board()
+                check(device.wait(Until.hasObject(By.desc("Close the scoreboard")), 10_000)) { "The scoreboard closed when the phone turned" }
             }
         } finally {
             device.setOrientationNatural()
