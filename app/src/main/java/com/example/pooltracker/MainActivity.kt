@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
@@ -2621,13 +2623,20 @@ val TeamDraftsSaver: Saver<SnapshotStateList<TeamDraft>, String> = Saver(
  * Editor for the full list of teams in a matchup: add or remove teams, rename
  * them, manage their players, and pick their colors.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TeamDraftEditor(
     drafts: SnapshotStateList<TeamDraft>,
     knownPlayers: List<String>,
     canSubmit: Boolean = false,
-    onSubmit: () -> Unit = {}
+    onSubmit: () -> Unit = {},
+    refused: Int = 0
 ) {
+    // Add or Save was tapped with a team still empty: that team says so, and is scrolled to.
+    val firstEmpty = drafts.indexOfFirst { !it.isValid }
+    val emptySpot = remember { BringIntoViewRequester() }
+    LaunchedEffect(refused) { if (refused > 0 && firstEmpty >= 0) emptySpot.bringIntoView() }
+
     Column {
         drafts.forEachIndexed { index, draft ->
             if (index > 0) {
@@ -2637,7 +2646,9 @@ fun TeamDraftEditor(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (index == firstEmpty) Modifier.bringIntoViewRequester(emptySpot) else Modifier),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2662,6 +2673,14 @@ fun TeamDraftEditor(
                 }
             }
 
+            if (refused > 0 && !draft.isValid) {
+                Text(
+                    stringResource(R.string.team_needs_name),
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 13.sp,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
 
             TeamInputSection(
@@ -2708,7 +2727,8 @@ fun AddMatchupDialog(
         )
     }
     val canAdd = drafts.size >= 2 && drafts.all { it.isValid }
-    val add: () -> Unit = { if (drafts.size >= 2 && drafts.all { it.isValid }) onConfirm(drafts.map { it.toTeam() }) }
+    var refused by rememberSaveable { mutableIntStateOf(0) }
+    val add: () -> Unit = { if (drafts.size >= 2 && drafts.all { it.isValid }) onConfirm(drafts.map { it.toTeam() }) else refused++ }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2724,7 +2744,7 @@ fun AddMatchupDialog(
                     .heightIn(max = 440.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers, canSubmit = canAdd, onSubmit = add)
+                TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers, canSubmit = canAdd, onSubmit = add, refused = refused)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     stringResource(R.string.new_matchup_hint),
@@ -2772,7 +2792,8 @@ fun MatchupSettingsDialog(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val canSave = drafts.size >= 2 && drafts.all { it.isValid }
     // Results, solids and the coin toss follow each team by id.
-    val save: () -> Unit = { if (drafts.size >= 2 && drafts.all { it.isValid }) onSave(drafts.map { it.toTeam() }) }
+    var refused by rememberSaveable { mutableIntStateOf(0) }
+    val save: () -> Unit = { if (drafts.size >= 2 && drafts.all { it.isValid }) onSave(drafts.map { it.toTeam() }) else refused++ }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2788,7 +2809,7 @@ fun MatchupSettingsDialog(
                     .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers, canSubmit = canSave, onSubmit = save)
+                TeamDraftEditor(drafts = drafts, knownPlayers = knownPlayers, canSubmit = canSave, onSubmit = save, refused = refused)
 
                 if (matchup.history.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))

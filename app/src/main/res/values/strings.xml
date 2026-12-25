@@ -96,6 +96,8 @@
     <string name="versus">vs</string>
     <!-- "Team 2" -->
     <string name="team_number">Team %1$d</string>
+    <!-- Under "Team 2" when Add or Save is tapped while that team is still empty -->
+    <string name="team_needs_name">Needs a team name or a player</string>
     <string name="color">Colour</string>
     <!-- "Add team (2 of 4)" -->
     <string name="add_team_count">Add team (%1$d of %2$d)</string>

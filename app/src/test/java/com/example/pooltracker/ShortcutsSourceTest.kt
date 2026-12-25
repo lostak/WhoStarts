@@ -39,6 +39,21 @@ class ShortcutsSourceTest {
         name.findAll(src).map { m -> Triple(file, lineOf(src, m.range.first), balanced(src, m.range.last)) }.toList()
     }
 
+    // ---- a form's button never does nothing ----
+
+    /** "Add" in New matchup did nothing with a team still empty and scrolled away (app testers, Dec 25 2026). */
+    @Test fun aFormThatCannotBeSavedSaysWhy() {
+        val submits = Regex("""val (\w+): \(\) -> Unit = \{ if \((.*)\}""")
+        val silent = sources.flatMap { (file, src) ->
+            submits.findAll(src).filterNot { " else " in it.value || Regex("""onClick = \{? ?${it.groupValues[1]}(\(\) \})?,\s*enabled =""").containsMatchIn(src) }
+                .map { "$file:${lineOf(src, it.range.first)} ${it.groupValues[1]}" }.toList()
+        }
+        assertTrue("Buttons that can be tapped and do nothing:\n  " + silent.joinToString("\n  "), silent.isEmpty())
+        val main = sources.getValue("MainActivity.kt")
+        assertEquals("New matchup and Matchup settings count a refused tap", 2, Regex("""else refused\+\+""").findAll(main).count())
+        assertEquals("and both hand it to the team editor, which names the empty team", 2, Regex("""TeamDraftEditor\([^)]*refused = refused\)""").findAll(main).count())
+    }
+
     // ---- Esc closes every dialog and screen ----
 
     @Test fun everyDialogClosesOnEsc() {
