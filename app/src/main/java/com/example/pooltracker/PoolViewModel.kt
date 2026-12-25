@@ -32,6 +32,14 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     var hapticsOn by mutableStateOf(true)
         private set
 
+    /** The scoreboard's shot clock in seconds; 0 is off. */
+    var shotClockSeconds by mutableStateOf(0)
+        private set
+
+    /** Whether the shot clock beeps (it buzzes with "Vibrate on results"). */
+    var shotClockBeeps by mutableStateOf(true)
+        private set
+
     /** System default, Light or Dark (More options > Theme). */
     var themeMode by mutableStateOf(ThemeMode.SYSTEM)
         private set
@@ -56,6 +64,8 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         syncTournaments()
         gameNights.addAll(Storage.loadGameNights(app))
         hapticsOn = Storage.loadHaptics(app)
+        shotClockSeconds = Storage.loadShotClock(app)
+        shotClockBeeps = Storage.loadShotClockBeeps(app)
         themeMode = Storage.loadThemeMode(app)
         dismissedTips = Storage.loadDismissedTips(app)
         dismissedRecap = Storage.loadDismissedRecap(app)
@@ -159,6 +169,16 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         if (hapticsOn == on) return
         hapticsOn = on
         Storage.saveHaptics(getApplication(), on)
+    }
+
+    fun chooseShotClock(seconds: Int) {
+        shotClockSeconds = shotClockLength(seconds)
+        Storage.saveShotClock(getApplication(), shotClockSeconds)
+    }
+
+    fun chooseShotClockBeeps(on: Boolean) {
+        shotClockBeeps = on
+        Storage.saveShotClockBeeps(getApplication(), on)
     }
 
     fun chooseTheme(mode: ThemeMode) {

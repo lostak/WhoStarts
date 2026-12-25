@@ -43,6 +43,7 @@ RACES
 • Play a set: race to 3, 5, 7 or any length up to 25
 • Handicap races: give a newer player a head start (race to 5 against 3), or let the skill ratings work out a fair race
 • The card keeps the score, calls "on the hill" and "hill-hill", and crowns the winner
+• Full-screen scoreboard to stand beside the table: huge numbers, tap a side to log the win, with a shot clock
 • Races won count on the leaderboard and player cards
 
 TOURNAMENTS

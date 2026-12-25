@@ -20,6 +20,24 @@ object Storage {
     }
 
     private const val KEY_HAPTICS = "haptics_on"
+    private const val KEY_SHOT_CLOCK = "shot_clock_seconds"
+    private const val KEY_SHOT_CLOCK_BEEPS = "shot_clock_beeps"
+
+    /** The scoreboard's shot clock in seconds, 0 for off (the default). */
+    fun loadShotClock(context: Context): Int =
+        shotClockLength(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_SHOT_CLOCK, 0))
+
+    fun saveShotClock(context: Context, seconds: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SHOT_CLOCK, seconds).apply()
+    }
+
+    /** Whether the shot clock beeps as well as buzzing; on unless turned off. */
+    fun loadShotClockBeeps(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SHOT_CLOCK_BEEPS, true)
+
+    fun saveShotClockBeeps(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SHOT_CLOCK_BEEPS, on).apply()
+    }
 
     /** Whether recording a result vibrates; on unless the player turned it off. */
     fun loadHaptics(context: Context): Boolean =

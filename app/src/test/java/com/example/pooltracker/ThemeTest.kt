@@ -16,6 +16,13 @@ class ThemeTest {
         assertTrue(ThemeMode.DARK.isDark(systemDark = false))
     }
 
+    @Test fun barIconsAreLightOnEveryDarkScreen() {
+        assertFalse(lightBarIcons(darkTheme = false, darkScreen = false))
+        assertTrue(lightBarIcons(darkTheme = false, darkScreen = true)) // the scoreboard, in the light theme
+        assertTrue(lightBarIcons(darkTheme = true, darkScreen = false))
+        assertTrue(lightBarIcons(darkTheme = true, darkScreen = true))
+    }
+
     @Test fun savedKeysRoundTripAndAnythingElseMeansSystem() {
         ThemeMode.entries.forEach { assertEquals(it, ThemeMode.fromKey(it.key)) }
         assertEquals(ThemeMode.SYSTEM, ThemeMode.fromKey(null))

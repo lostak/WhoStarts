@@ -13,6 +13,10 @@ on:
         type: choice
         options: [ store, qa ]
         default: store
+      only:
+        description: "qa: just the screens whose name matches this (a regular expression, e.g. scoreboard); blank for all"
+        type: string
+        default: ""
 
 jobs:
   screenshots:
@@ -20,6 +24,7 @@ jobs:
     timeout-minutes: 90
     env:
       SUITE: ${{ inputs.suite || 'store' }}
+      ONLY: ${{ inputs.only || '.' }}
     permissions:
       contents: write
     strategy:
@@ -71,7 +76,7 @@ jobs:
             adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4
             adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
             mkdir -p screens
-            if [ "$SUITE" = "qa" ]; then for f in 1.0 2.0; do adb shell am instrument -w -e class com.example.pooltracker.QaScreens -e theme ${{ matrix.theme }} -e font $f com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; adb pull /sdcard/Android/data/com.lostak.whostarts/files/qa/. screens/; done; fi
+            if [ "$SUITE" = "qa" ]; then for f in 1.0 2.0; do adb shell am instrument -w -e class com.example.pooltracker.QaScreens -e theme ${{ matrix.theme }} -e font $f -e only "$ONLY" com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; adb pull /sdcard/Android/data/com.lostak.whostarts/files/qa/. screens/; done; fi
             if [ "$SUITE" != "qa" ]; then adb shell am instrument -w -e class com.example.pooltracker.StoreScreenshots com.lostak.whostarts.test/androidx.test.runner.AndroidJUnitRunner; adb pull /sdcard/Android/data/com.lostak.whostarts/files/screens/. screens/; fi
             ls screens | wc -l
 

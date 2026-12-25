@@ -113,11 +113,13 @@ object RowSpecs {
 
     /**
      * A table on the game night's screen: "Ann vs Bo" and tonight's score, who
-     * breaks next, then a 48dp "Ann won" button for each team.
+     * breaks next, with a 48dp button to its scoreboard beside them, then a 48dp
+     * "Ann won" button for each team. The heading never gets lower than its button.
      */
     val NIGHT_TABLE = RowSpec(
         fixedDp = 24f + 8f + 48f + SLACK_DP, // 12dp padding top and bottom, the spacer, the buttons
-        linesSp = listOf(LineSp.NAME, LineSp.DETAIL)
+        linesSp = listOf(LineSp.NAME, LineSp.DETAIL),
+        minDp = 24f + 48f + 48f
     )
 
     /** A player to tick when starting a game night (or changing who's playing). */
