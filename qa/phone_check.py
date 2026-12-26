@@ -112,7 +112,7 @@ lowest_first("New matchup", ["Add matchup"], "Add")
 lowest_first("Matchup settings", ["Matchup settings"], "Save")
 lowest_first("New tournament", ["More options", "Tournaments", "New tournament"], "Start tournament")
 lowest_first("Game night", ["More options", "Game night"], "Start game night")
-lowest_first("Rename", ["Player leaderboard", "Mike", "Rename Mike"], "Rename")
+lowest_first("Rename", ["Player leaderboard", ".*Mike.*", "Rename Mike"], "Rename")
 g.close(); g.open(6); g.ok(g.wait("Mike", 20) and reaches((2, 1)), f"nothing was changed by looking {score()}")
 
 # ---- the widget on the home screen: it counts a game, and the app knows
