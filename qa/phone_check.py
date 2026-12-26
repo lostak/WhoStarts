@@ -24,8 +24,12 @@ def fits(where):
 
 def closed_by_android():
     """Another app is in front, Android needs the memory and closes this one; then it is opened again."""
-    sh("input keyevent 3"); time.sleep(4); sh("am kill " + g.p); time.sleep(2)
-    g.ok(not sh("pidof " + g.p).strip(), "Android has closed the app")
+    sh("input keyevent 3"); alive = True
+    for _ in range(15):                             # Android only closes it once it has really left the screen
+        time.sleep(3); sh("am kill " + g.p); time.sleep(1); alive = sh("pidof " + g.p).strip()
+        if not alive:
+            break
+    g.ok(not alive, "Android has closed the app")
     g.open(8)                                       # started the same way as the first time, or Android makes a new screen
 
 
