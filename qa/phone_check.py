@@ -59,7 +59,8 @@ if g.ok(free, "a box for a player's name is there from the start"):
     g.ok("Ana" in said and "Mike" in said, f"names typed are kept when the phone is turned {said}")
     g.shot("back-upright")
     closed_by_android(); g.look(); said = [b["text"] for b in boxes()]
-    sh("input swipe 540 700 540 1700 400"); time.sleep(1.5); g.look(); said += [b["text"] for b in boxes()]
+    for swipe in ("700 540 1700", "1500 540 700"):      # both ends of the form: it need not come back scrolled as it was
+        sh(f"input swipe 540 {swipe} 400"); time.sleep(1.5); g.look(); said += [b["text"] for b in boxes()]
     g.ok("Ana" in said and "Mike" in said, f"names typed are kept when Android closes the app in the background {said}")
     g.shot("back-after-android-closed-it"); g.press("Add", wait=3)
 if not g.ok(g.wait("Mike", 10) and g.find("Ana"), "the matchup is there, with a side for each player"):
