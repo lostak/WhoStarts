@@ -23,10 +23,10 @@ def fits(where):
 
 
 def closed_by_android():
-    """Another app is in front, Android needs the memory and closes this one; then it is opened again from its icon."""
+    """Another app is in front, Android needs the memory and closes this one; then it is opened again."""
     sh("input keyevent 3"); time.sleep(4); sh("am kill " + g.p); time.sleep(2)
     g.ok(not sh("pidof " + g.p).strip(), "Android has closed the app")
-    sh(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {g.p}/{g.a}"); time.sleep(8)
+    g.open(8)                                       # started the same way as the first time, or Android makes a new screen
 
 
 g.ok(g.wait("Add your first matchup", 60), "a new phone opens on 'Add your first matchup'")
