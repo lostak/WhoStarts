@@ -22,6 +22,13 @@ def fits(where):
     g.ok(page and min(n["y1"] for n in page) >= top and max(n["y2"] for n in page) <= nav + 2, f"{where}: nothing under the status or navigation bar")
 
 
+def closed_by_android():
+    """Another app is in front, Android needs the memory and closes this one; then it is opened again from its icon."""
+    sh("input keyevent 3"); time.sleep(4); sh("am kill " + g.p); time.sleep(2)
+    g.ok(not sh("pidof " + g.p).strip(), "Android has closed the app")
+    sh(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {g.p}/{g.a}"); time.sleep(8)
+
+
 g.ok(g.wait("Add your first matchup", 60), "a new phone opens on 'Add your first matchup'")
 fits("first screen"); g.shot("first")
 
@@ -46,7 +53,11 @@ if g.ok(free, "a box for a player's name is there from the start"):
     sh("settings put system user_rotation 0"); time.sleep(5); g.look(); said = [b["text"] for b in boxes()]
     sh("input swipe 540 700 540 1700 400"); time.sleep(1.5); g.look(); said += [b["text"] for b in boxes()]
     g.ok("Ana" in said and "Mike" in said, f"names typed are kept when the phone is turned {said}")
-    g.shot("back-upright"); g.press("Add", wait=3)
+    g.shot("back-upright")
+    closed_by_android(); g.look(); said = [b["text"] for b in boxes()]
+    sh("input swipe 540 700 540 1700 400"); time.sleep(1.5); g.look(); said += [b["text"] for b in boxes()]
+    g.ok("Ana" in said and "Mike" in said, f"names typed are kept when Android closes the app in the background {said}")
+    g.shot("back-after-android-closed-it"); g.press("Add", wait=3)
 if not g.ok(g.wait("Mike", 10) and g.find("Ana"), "the matchup is there, with a side for each player"):
     g.shot("no-matchup"); g.finish()
 
@@ -79,6 +90,7 @@ g.press("Ana", wait=1.5); g.ok(g.wait("Ana won", 6), "a tapped name asks before 
 g.ok(not g.find("Ana won") or g.find("Undo"), "a second tap on the name takes it back"); g.ok(score() == (2, 1), f"and nothing was counted {score()}")
 g.close(); g.open(6); g.wait("Mike", 20)
 g.ok(reaches((2, 1)), f"the score is kept after the app was closed {score()}")
+closed_by_android(); g.ok(reaches((2, 1), 25), f"and after Android closed it in the background {score()}")
 
 # ---- every way in and Back out: a word only that screen has
 for name, only in (("Player leaderboard", "Across 1 matchup"), ("Scoreboard", ".*(This session|(?i:shot clock)).*"), ("Matchup settings", "Save")):
