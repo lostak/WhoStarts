@@ -89,6 +89,7 @@ for name, only in (("Player leaderboard", "Across 1 matchup"), ("Scoreboard", ".
 # ---- every form with a box to type in: the lowest box is tapped first, before any other, and the keyboard goes again.
 # (In Tee Watch that box stayed hidden behind the keyboard, and the last button could be cut off afterwards: Dec 26 2026.)
 def lowest_first(form, way, last):
+    g.close(); g.open(6); g.wait("More options", 20)
     for step in way:
         g.press(step, wait=2.5)
     if not g.ok(g.wait(last, 10), f"{form} opens"):
@@ -109,9 +110,9 @@ def lowest_first(form, way, last):
 
 lowest_first("New matchup", ["Add matchup"], "Add")
 lowest_first("Matchup settings", ["Matchup settings"], "Save")
-lowest_first("New tournament", ["More options", "Tournaments", "New tournament"], "Start tournament"); g.back(2)
+lowest_first("New tournament", ["More options", "Tournaments", "New tournament"], "Start tournament")
 lowest_first("Game night", ["More options", "Game night"], "Start game night")
-g.press("Player leaderboard", wait=2.5); lowest_first("Rename", ["Mike", "Rename Mike"], "Rename")
+lowest_first("Rename", ["Player leaderboard", "Mike", "Rename Mike"], "Rename")
 g.close(); g.open(6); g.ok(g.wait("Mike", 20) and reaches((2, 1)), f"nothing was changed by looking {score()}")
 
 # ---- the widget on the home screen: it counts a game, and the app knows
