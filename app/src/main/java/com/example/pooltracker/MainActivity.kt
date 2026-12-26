@@ -1329,6 +1329,27 @@ fun Modifier.wideDialog(): Modifier =
     if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
     else this.fillMaxWidth().padding(horizontal = 16.dp)
 
+/**
+ * [wideDialog] for a form with names to type: it stays between the status bar and
+ * the phone's keyboard, so Add and Save can be tapped while typing. Android only
+ * slides a dialog up until the field shows, which left the buttons under the
+ * keyboard. Goes with [formDialogProperties].
+ */
+@Composable
+fun Modifier.formDialog(): Modifier =
+    if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
+    else this
+        .fillMaxSize()
+        .windowInsetsPadding(WindowInsets.safeDrawing)
+        .padding(horizontal = 16.dp)
+        .wrapContentHeight()
+
+@Composable
+fun formDialogProperties(): DialogProperties {
+    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP
+    return DialogProperties(usePlatformDefaultWidth = wide, decorFitsSystemWindows = wide)
+}
+
 /** Screens this wide (dp) or more keep Android's own dialog width. */
 const val WIDE_DIALOG_MAX_SCREEN_DP = 600
 
@@ -2688,6 +2709,7 @@ fun TeamDraftEditor(
                 onTeamNameChange = { draft.name = it },
                 players = draft.players,
                 knownPlayers = knownPlayers,
+                last = index == drafts.lastIndex,
                 canSubmit = canSubmit,
                 onSubmit = onSubmit
             )
@@ -2702,7 +2724,7 @@ fun TeamDraftEditor(
             Spacer(modifier = Modifier.height(14.dp))
             OutlinedButton(
                 onClick = {
-                    drafts.add(TeamDraft(initialColor = defaultTeamColor(drafts.size)))
+                    drafts.add(TeamDraft(initialPlayers = listOf(""), initialColor = defaultTeamColor(drafts.size)))
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -2722,8 +2744,9 @@ fun AddMatchupDialog(
 ) {
     val drafts = rememberSaveable(saver = TeamDraftsSaver) {
         mutableStateListOf(
-            TeamDraft(initialColor = defaultTeamColor(0)),
-            TeamDraft(initialColor = defaultTeamColor(1))
+            // A box for a name is there from the start; one left empty doesn't count.
+            TeamDraft(initialPlayers = listOf(""), initialColor = defaultTeamColor(0)),
+            TeamDraft(initialPlayers = listOf(""), initialColor = defaultTeamColor(1))
         )
     }
     val canAdd = drafts.size >= 2 && drafts.all { it.isValid }
@@ -2732,8 +2755,8 @@ fun AddMatchupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
-        properties = wideDialogProperties(),
+        modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
+        properties = formDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -2797,8 +2820,8 @@ fun MatchupSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
-        properties = wideDialogProperties(),
+        modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
+        properties = formDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -2888,6 +2911,7 @@ fun TeamInputSection(
     onTeamNameChange: (String) -> Unit,
     players: SnapshotStateList<String>,
     knownPlayers: List<String>,
+    last: Boolean = false,
     canSubmit: Boolean = false,
     onSubmit: () -> Unit = {}
 ) {
@@ -2897,6 +2921,8 @@ fun TeamInputSection(
             onValueChange = onTeamNameChange,
             label = { Text(stringResource(R.string.team_name_optional)) },
             singleLine = true,
+            keyboardOptions = nameKeyboard(last && players.isEmpty()),
+            keyboardActions = nameKeyboardActions(canSubmit, onSubmit),
             // Enter on a hardware keyboard saves the form, as its Add / Save button does.
             modifier = Modifier
                 .fillMaxWidth()
@@ -2913,6 +2939,7 @@ fun TeamInputSection(
                 onRemove = { players.removeAt(index) },
                 knownPlayers = knownPlayers,
                 alreadyChosen = players.filterIndexed { i, _ -> i != index },
+                last = last && index == players.lastIndex,
                 canSubmit = canSubmit,
                 onSubmit = onSubmit
             )
@@ -2935,6 +2962,7 @@ fun PlayerInputRow(
     onRemove: () -> Unit,
     knownPlayers: List<String>,
     alreadyChosen: List<String>,
+    last: Boolean = false,
     canSubmit: Boolean = false,
     onSubmit: () -> Unit = {}
 ) {
@@ -2945,6 +2973,8 @@ fun PlayerInputRow(
                 onValueChange = onValueChange,
                 label = { Text(stringResource(R.string.player_name)) },
                 singleLine = true,
+                keyboardOptions = nameKeyboard(last),
+                keyboardActions = nameKeyboardActions(canSubmit, onSubmit),
                 modifier = Modifier
                     .weight(1f)
                     .submitOnEnter(canSubmit = canSubmit, onSubmit = onSubmit),

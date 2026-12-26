@@ -25,34 +25,30 @@ def fits(where):
 g.ok(g.wait("Add your first matchup", 60), "a new phone opens on 'Add your first matchup'")
 fits("first screen"); g.shot("first")
 
-# ---- two teams typed on the phone's own keyboard
-g.press("Add your first matchup", wait=2)
-for i, who in enumerate(("Mike", "Ana")):
-    g.look()
-    if i:                                          # the second team is further down: scroll inside the box, as a thumb would
-        if g.keyboard():
-            g.back()
-        sh("input swipe 540 1300 540 700 400"); time.sleep(1.5); g.look()
-    more = [n for n in g.nodes if n["text"] == "Add player"]
-    if g.ok(more, f"'Add player' for {who}'s team"):
-        g.tap(more[-1], 2); g.look()
-    free = [b for b in boxes("Player name") if not b["text"] or b["text"] == "Player name"]
-    if not g.ok(free, f"a box for {who}'s name"):
-        print([(n["class"], n["text"], n["y1"]) for n in g.nodes if n["text"] or "Edit" in n["class"]]); continue
-    g.tap(free[-1], 2); g.type(who); k = g.keyboard(); g.look(); at = next((b for b in boxes() if b["focused"]), None)
-    g.ok(k, "the keyboard opens"); g.ok(at and who in at["text"], f"the box takes {who}")
-    g.ok(at and at["y2"] <= (k or 9999), f"{who}'s box is above the keyboard ({at and at['y2']} / {k})")
-    add = g.find("Add"); g.ok(add and add["y2"] <= (k or 9999), f"the Add button can be reached with the keyboard open ({add and add['y2']} / {k})")
-g.shot("typed")
+# ---- two teams typed on the phone's own keyboard: Next goes from box to box, the tick adds the matchup
+g.press("Add your first matchup", wait=3); g.look(); g.shot("new-matchup")
+corner = lambda: (sh("input tap 1000 2180"), time.sleep(2))         # the keyboard's own Next / tick key
 
-# ---- the phone turned on its side while typing: what was typed is still there
-sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); g.look(); g.shot("sideways")
-g.ok(any("Mike" in w or "Ana" in w for w in g.words()), "names typed are kept when the phone is turned")
-sh("settings put system user_rotation 0"); time.sleep(4)
-if g.keyboard():
-    g.back()
-g.press("Add", wait=3)
-g.ok(g.wait("Mike won", 10) and g.find("Ana won"), "the matchup is there, with a button for each player")
+
+def typed(who):
+    k = g.keyboard(); g.look(); at = next((b for b in boxes() if b["focused"]), None)
+    g.ok(k, "the keyboard is open"); g.ok(at and who in at["text"], f"the box takes {who}")
+    g.ok(at and at["y2"] <= (k or 9999), f"{who}'s box is above the keyboard ({at and at['y2']} / {k})")
+    add = g.find("Add"); g.ok(add and add["y2"] <= (k or 9999), f"Add can be tapped with the keyboard open ({add and add['y2']} / {k})")
+
+
+free = boxes("Player name")
+if g.ok(free, "a box for a player's name is there from the start"):
+    g.tap(free[0], 2); g.type("Mike"); typed("Mike"); g.shot("typed")
+    corner(); corner(); g.type("Ana"); typed("Ana")                 # past team 2's name, to its player
+    # turned on its side and back while typing: what was typed is still there
+    sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); g.shot("sideways")
+    sh("settings put system user_rotation 0"); time.sleep(5); g.look(); said = [b["text"] for b in boxes()]
+    sh("input swipe 540 700 540 1100 400"); time.sleep(1.5); g.look(); said += [b["text"] for b in boxes()]
+    g.ok("Ana" in said and "Mike" in said, f"names typed are kept when the phone is turned {said}")
+    g.shot("back-upright"); g.press("Add", wait=3)
+if not g.ok(g.wait("Mike won", 10) and g.find("Ana won"), "the matchup is there, with a button for each player"):
+    g.shot("no-matchup"); g.finish()
 
 # ---- games, Undo, and the score after Android closed the app
 for who in ("Mike", "Mike", "Ana"):
