@@ -86,6 +86,34 @@ for name, only in (("Player leaderboard", "Across 1 matchup"), ("Scoreboard", ".
         there = g.wait(only, 8); print(name, "says:", g.words()); g.shot(name.lower().replace(" ", "-")); g.ok(there, f"{name} opens")
         g.back(2); g.ok(g.on_top() == g.p and g.wait("Last winner: .*", 8), f"Back closes {name}, not the app")
 
+# ---- every form with a box to type in: the lowest box is tapped first, before any other, and the keyboard goes again.
+# (In Tee Watch that box stayed hidden behind the keyboard, and the last button could be cut off afterwards: Dec 26 2026.)
+def lowest_first(form, way, last):
+    for step in way:
+        g.press(step, wait=2.5)
+    if not g.ok(g.wait(last, 10), f"{form} opens"):
+        g.shot("form-missing"); return
+    for _ in range(2):
+        sh("input swipe 540 1300 540 700 300"); time.sleep(1)
+    time.sleep(1); g.look(); before = g.find(last); there = boxes()
+    if not g.ok(before and there, f"{form}: a box to type in, and {last}"):
+        g.shot("form-no-box"); return
+    g.tap(there[-1], 5); g.look(); k = g.keyboard(); at = next((b for b in boxes() if b["focused"]), None); end = g.find(last)
+    name = form.lower().replace(" ", "-"); g.shot("lowest-" + name)
+    g.ok(k and at and at["y2"] <= k and at["y2"] - at["y1"] > 100, f"{form}: the lowest box shows whole above the keyboard ({at and (at['y1'], at['y2'])} / {k})")
+    g.ok(k and end and end["y2"] <= k, f"{form}: {last} can be tapped with the keyboard open ({end and end['y2']} / {k})")
+    g.back(3); g.look(); end = g.find(last)
+    g.ok(not g.keyboard() and end and abs(end["y2"] - before["y2"]) <= 30, f"{form}: back to its size without the keyboard ({before['y2']} -> {end and end['y2']})")
+    g.press("Cancel", wait=2)
+
+
+lowest_first("New matchup", ["Add matchup"], "Add")
+lowest_first("Matchup settings", ["Matchup settings"], "Save")
+lowest_first("New tournament", ["More options", "Tournaments", "New tournament"], "Start tournament"); g.back(2)
+lowest_first("Game night", ["More options", "Game night"], "Start game night")
+g.press("Player leaderboard", wait=2.5); lowest_first("Rename", ["Mike", "Rename Mike"], "Rename")
+g.close(); g.open(6); g.ok(g.wait("Mike", 20) and reaches((2, 1)), f"nothing was changed by looking {score()}")
+
 # ---- the widget on the home screen: it counts a game, and the app knows
 g.press("More options"); g.press("Add home-screen widget", wait=4); g.look(); print("widget:", g.words()); g.shot("widget-ask")
 g.press(r"(?i)add( to home screen| automatically|)", seconds=8, wait=5); sh("input keyevent 3"); time.sleep(4); g.look()
