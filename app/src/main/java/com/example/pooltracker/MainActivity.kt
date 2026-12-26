@@ -169,6 +169,9 @@ class MainActivity : ComponentActivity() {
 /** Largest number of teams a single matchup may hold. */
 const val MAX_TEAMS = 8
 
+/** Room under the last card for the round + button: its 56dp, the 16dp below it and the list's own 12dp gap. */
+val AddButtonRoom = 84.dp
+
 const val PRIVACY_POLICY_URL = "https://github.com/lostak/WhoStarts/blob/master/PRIVACY.md"
 
 /** Preset palette offered when picking a team color. */
@@ -783,7 +786,8 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                         start = padding.calculateStartPadding(direction) + 12.dp,
                         top = padding.calculateTopPadding() + 12.dp,
                         end = padding.calculateEndPadding(direction) + 12.dp,
-                        bottom = padding.calculateBottomPadding() + 12.dp
+                        // The last card scrolls clear of the round + button, which stands over its History.
+                        bottom = padding.calculateBottomPadding() + AddButtonRoom
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
