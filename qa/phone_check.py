@@ -27,14 +27,19 @@ fits("first screen"); g.shot("first")
 
 # ---- two teams typed on the phone's own keyboard
 g.press("Add your first matchup", wait=2)
-for who in ("Mike", "Ana"):
-    g.look(); free = [b for b in boxes("Player name") if who not in b["text"] and "Mike" not in b["text"]]
-    if not free:                                   # further down: scroll inside the box, as a thumb would
-        sh("input swipe 540 1000 540 500 400"); time.sleep(1.5); g.look()
-        free = [b for b in boxes("Player name") if "Mike" not in b["text"]]
+for i, who in enumerate(("Mike", "Ana")):
+    g.look()
+    if i:                                          # the second team is further down: scroll inside the box, as a thumb would
+        if g.keyboard():
+            g.back()
+        sh("input swipe 540 1300 540 700 400"); time.sleep(1.5); g.look()
+    more = [n for n in g.nodes if n["text"] == "Add player"]
+    if g.ok(more, f"'Add player' for {who}'s team"):
+        g.tap(more[-1], 2); g.look()
+    free = [b for b in boxes("Player name") if not b["text"] or b["text"] == "Player name"]
     if not g.ok(free, f"a box for {who}'s name"):
         print([(n["class"], n["text"], n["y1"]) for n in g.nodes if n["text"] or "Edit" in n["class"]]); continue
-    g.tap(free[0], 2); g.type(who); k = g.keyboard(); g.look(); at = next((b for b in boxes() if b["focused"]), None)
+    g.tap(free[-1], 2); g.type(who); k = g.keyboard(); g.look(); at = next((b for b in boxes() if b["focused"]), None)
     g.ok(k, "the keyboard opens"); g.ok(at and who in at["text"], f"the box takes {who}")
     g.ok(at and at["y2"] <= (k or 9999), f"{who}'s box is above the keyboard ({at and at['y2']} / {k})")
     add = g.find("Add"); g.ok(add and add["y2"] <= (k or 9999), f"the Add button can be reached with the keyboard open ({add and add['y2']} / {k})")
