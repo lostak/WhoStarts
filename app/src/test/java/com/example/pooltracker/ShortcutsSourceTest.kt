@@ -39,6 +39,36 @@ class ShortcutsSourceTest {
         name.findAll(src).map { m -> Triple(file, lineOf(src, m.range.first), balanced(src, m.range.last)) }.toList()
     }
 
+    // ---- the app stays as it is when the phone around it changes ----
+
+    /** Without the whole list, a new mobile network, a Bluetooth keyboard or a fold starts the screen over. */
+    @Test fun theAppIsNotRestartedWhenThePhoneChanges() {
+        val manifest = File(srcDir, "AndroidManifest.xml").readText()
+        val main = Regex("""<activity\s[^>]*android:name="\.MainActivity"[^>]*>""").find(manifest)?.value ?: error("no MainActivity")
+        val handled = Regex("""android:configChanges="([^"]*)"""").find(main)?.groupValues?.get(1).orEmpty().split("|").toSet()
+        val wanted = "mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|colorMode"
+        assertEquals(wanted.split("|").toSet(), handled)
+    }
+
+    // ---- a tap does what the screen shows now ----
+
+    /**
+     * pointerInput(Unit) starts its listener once, with the callbacks of that moment. The winner tile called its first one
+     * for good: after one game, tapping a name did nothing (found on a real Android phone image, Dec 26 2026).
+     * Such a callback goes through rememberUpdatedState.
+     */
+    @Test fun aTapListenerNeverHoldsAnOldCallback() {
+        val stale = sources.flatMap { (file, src) ->
+            Regex("""\.pointerInput\(Unit\) \{""").findAll(src).flatMap { m ->
+                val body = balanced(src, m.range.last)
+                Regex("""\b(on[A-Z]\w*)\(""").findAll(body).map { "$file:${lineOf(src, m.range.first)} ${it.groupValues[1]}" }
+            }.toList()
+        }
+        assertTrue("Old callbacks in tap listeners:\n  " + stale.joinToString("\n  "), stale.isEmpty())
+        val tile = sources.getValue("MainActivity.kt").substringAfter("fun TeamSegment(").substringBefore("\n}\n")
+        assertTrue("the winner tile asks for its tap as it is now", "val tapNow by rememberUpdatedState(onTap)" in tile && "offset -> tapNow(offset" in tile)
+    }
+
     // ---- a form's button never does nothing ----
 
     /** "Add" in New matchup did nothing with a team still empty and scrolled away (app testers, Dec 25 2026). */

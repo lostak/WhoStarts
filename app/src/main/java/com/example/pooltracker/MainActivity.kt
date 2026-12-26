@@ -2036,6 +2036,9 @@ fun TeamSegment(
     )
     var segSize by remember { mutableStateOf(IntSize.Zero) }
     val tapLabel = stringResource(if (isPending) R.string.unpick_winner else R.string.pick_as_winner)
+    // The finger's listener below starts once and lives on, so it must ask for the tap's action as it is now. Holding the
+    // first one, it picked a winner as if no game had been played: after one game, tapping a name did nothing.
+    val tapNow by rememberUpdatedState(onTap)
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -2057,7 +2060,7 @@ fun TeamSegment(
                 }
             }
             .pointerInput(Unit) {
-                detectTapGestures { offset -> onTap(offset, size.width.toFloat()) }
+                detectTapGestures { offset -> tapNow(offset, size.width.toFloat()) }
             },
         contentAlignment = Alignment.Center
     ) {

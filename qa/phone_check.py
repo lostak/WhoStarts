@@ -51,27 +51,40 @@ if not g.ok(g.wait("Mike", 10) and g.find("Ana"), "the matchup is there, with a 
     g.shot("no-matchup"); g.finish()
 
 # ---- games, Undo, and the score after Android closed the app
-def win(who):                                       # the winner's side of the card, then "Mike won"
-    g.press(who, wait=1.5); g.press(who + " won", wait=2.5)
+def score():
+    """(Mike's wins, Ana's wins) as the top card says them out loud, or None."""
+    said = " ".join(g.words()); m, a = (re.search(who + r" (\d+) won, \d+ lost", said) for who in ("Mike", "Ana"))
+    return (int(m[1]), int(a[1])) if m and a else None
+
+
+def reaches(want, seconds=12):
+    end = time.time() + seconds
+    while g.look() is not None and score() != want and time.time() < end:
+        time.sleep(1.5)
+    return score() == want
+
+
+def win(who, after):                                # the winner's side of the card, then "Mike won"
+    g.press(who, wait=1.5); g.press(who + " won", wait=1)
+    g.ok(reaches(after), f"{who} won: the score is {after}, it says {score()}")
 
 
 if g.wait("Hide tips", 3):
     g.press("Hide tips", wait=2)
-for who in ("Mike", "Mike", "Ana"):
-    win(who)
-g.look(); print("on screen:", g.words()); g.shot("three-games"); fits("three games logged")
-score = lambda: [w for w in g.words() if re.fullmatch(r"\d+", w)]
-three = score(); g.ok("2" in three and "1" in three, f"2 games for Mike, 1 for Ana {three}")
-win("Ana"); g.press("Undo", seconds=6, wait=2); g.look()
-g.ok(score() == three, f"Undo takes the game back {score()}")
+win("Mike", (1, 0)); win("Mike", (2, 0)); win("Ana", (2, 1))
+g.shot("three-games"); fits("three games logged")
+win("Ana", (2, 2)); g.press("Undo", seconds=6, wait=1)
+g.ok(reaches((2, 1)), f"Undo takes the game back {score()}")
+g.press("Ana", wait=1.5); g.ok(g.wait("Ana won", 6), "a tapped name asks before it counts"); g.press("Ana", wait=2); g.look()
+g.ok(not g.find("Ana won") or g.find("Undo"), "a second tap on the name takes it back"); g.ok(score() == (2, 1), f"and nothing was counted {score()}")
 g.close(); g.open(6); g.wait("Mike", 20)
-g.ok(score() == three, f"the score is kept after the app was closed {score()}")
+g.ok(reaches((2, 1)), f"the score is kept after the app was closed {score()}")
 
-# ---- every way in and Back out
-for name, by in (("Player leaderboard", "Mike"), ("Scoreboard", "Mike.*"), ("Matchup settings", "Delete matchup")):
+# ---- every way in and Back out: a word only that screen has
+for name, only in (("Player leaderboard", "Across 1 matchup"), ("Scoreboard", ".*(This session|(?i:shot clock)).*"), ("Matchup settings", "Save")):
     if g.press(name, wait=2.5):
-        g.look(); g.shot(name.lower().replace(" ", "-")); g.ok(g.find(by), f"{name} opens")
-        g.back(2); g.ok(g.on_top() == g.p and g.wait("Mike", 8), f"Back closes {name}, not the app")
+        there = g.wait(only, 8); print(name, "says:", g.words()); g.shot(name.lower().replace(" ", "-")); g.ok(there, f"{name} opens")
+        g.back(2); g.ok(g.on_top() == g.p and g.wait("Last winner: .*", 8), f"Back closes {name}, not the app")
 
 # ---- the widget on the home screen: it counts a game, and the app knows
 g.press("More options"); g.press("Add home-screen widget", wait=4); g.look(); print("widget:", g.words()); g.shot("widget-ask")
@@ -84,6 +97,6 @@ g.ok(g.find(".*Mike.*") and g.find(".*Ana.*"), "the widget shows both players")
 won = g.find("(?i).*Mike won.*")
 if g.ok(won, "the widget has a button for Mike"):
     g.tap(won, 4); g.shot("widget-tapped"); g.open(5); g.wait("Mike", 20)
-    g.ok("3" in score() and "1" in score(), f"a win tapped on the widget is in the app {score()}")
+    g.ok(reaches((3, 1)), f"a win tapped on the widget is in the app {score()}")
 g.back(2); g.ok(g.on_top() != g.p, "Back on the first screen leaves the app")
 g.finish()

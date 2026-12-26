@@ -12,6 +12,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|colorMode"
             android:theme="@style/Theme.PoolTracker">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
