@@ -63,6 +63,16 @@ class AccessibilitySourceTest {
     }
 
     @Test
+    fun theLastCardScrollsClearOfTheAddButton() {
+        // Found by the app testers on a real phone: the round + button stood over "History (11)".
+        assertTrue("the button is 56dp tall and 16dp from the edge", AddButtonRoom.value >= 56 + 16)
+        val withButton = kotlinFiles.filter { "FloatingActionButton(" in it.readText() }
+        assertEquals("a new round button needs room under its list too", listOf("MainActivity.kt"), withButton.map { it.name })
+        val list = withButton.single().readText().substringAfter("floatingActionButton = {").substringAfter("contentPadding = PaddingValues(").substringBefore("verticalArrangement")
+        assertTrue(list, "bottom = padding.calculateBottomPadding() + AddButtonRoom" in list)
+    }
+
+    @Test
     fun theTouchTargetCheckCatchesWhatItShould() {
         val minHeight = Regex("""heightIn\(min = (\d+)\.dp\)""")
         assertEquals("40", minHeight.find(".heightIn(min = 40.dp)")!!.groupValues[1])
