@@ -96,7 +96,10 @@ def lowest_first(form, way, last):
         g.shot("form-missing"); return
     for _ in range(2):
         sh("input swipe 540 1300 540 700 300"); time.sleep(1)
-    time.sleep(1); g.look(); before = g.find(last); there = boxes()
+    time.sleep(1); g.look()
+    if g.keyboard():                                # Rename opens with the keyboard up: its own size is without it
+        g.back(3); g.look()
+    before = g.find(last); there = boxes()
     if not g.ok(before and there, f"{form}: a box to type in, and {last}"):
         g.shot("form-no-box"); return
     g.tap(there[-1], 5); g.look(); k = g.keyboard(); at = next((b for b in boxes() if b["focused"]), None); end = g.find(last)
