@@ -98,7 +98,7 @@
     <string name="team_number">Team %1$d</string>
     <!-- Under "Team 2" when Add or Save is tapped while that team is still empty -->
     <string name="team_needs_name">Needs a team name or a player</string>
-    <string name="color">Colour</string>
+    <string name="color">Color</string>
     <!-- "Add team (2 of 4)" -->
     <string name="add_team_count">Add team (%1$d of %2$d)</string>
     <string name="new_matchup">New matchup</string>
@@ -481,7 +481,7 @@
         <item>Bright blue</item>
         <item>Magenta</item>
         <item>Leaf green</item>
-        <item>Grey</item>
+        <item>Gray</item>
     </string-array>
     <!-- The Remove button over a team in New matchup / Matchup settings -->
     <string name="remove_team_n">Remove team %1$d</string>

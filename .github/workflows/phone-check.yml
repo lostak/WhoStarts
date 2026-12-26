@@ -1,0 +1,35 @@
+name: Phone check
+# The real app on a real Android phone image, used like a person: typing, keyboard, turning the phone, Back, restart, widget.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: ["claude/**"]
+    paths: ["qa/**", ".github/workflows/phone-check.yml", "app/src/main/**"]
+concurrency: { group: "phone-check-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: { repository: lostak/powder-report, sparse-checkout: android-check, path: hands }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the app
+        run: |
+          [ -f gradlew ] || gradle wrapper --gradle-version 8.11.1
+          chmod +x gradlew; ./gradlew -q assembleFreeDebug; pip install -q pillow
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: PYTHONPATH=hands/android-check python3 qa/phone_check.py app/build/outputs/apk/free/debug/app-free-debug.apk

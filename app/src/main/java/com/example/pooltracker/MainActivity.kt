@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.WindowManager
+import androidx.annotation.RequiresApi
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -73,6 +75,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -123,6 +126,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -1329,6 +1333,47 @@ fun Modifier.wideDialog(): Modifier =
     if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
     else this.fillMaxWidth().padding(horizontal = 16.dp)
 
+/**
+ * [wideDialog] for a form with names to type: it stays between the status bar and
+ * the phone's keyboard, so Add and Save can be tapped while typing. Android only
+ * slides a dialog up until the field shows, which left the buttons under the
+ * keyboard. Goes with [formDialogProperties].
+ */
+@Composable
+fun Modifier.formDialog(): Modifier =
+    if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
+    else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) wideDialog()
+    else this
+        .wholeScreenWindow()
+        .fillMaxSize()
+        .windowInsetsPadding(WindowInsets.safeDrawing)
+        .padding(horizontal = 16.dp)
+        .wrapContentHeight()
+
+@Composable
+fun formDialogProperties(): DialogProperties {
+    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP
+    return DialogProperties(usePlatformDefaultWidth = wide, decorFitsSystemWindows = wide || Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+}
+
+/**
+ * Lets the dialog this sits in cover the whole screen, bars included. Android places a
+ * dialog below the status bar, and a screen-high one then reached that much too far down.
+ */
+@RequiresApi(Build.VERSION_CODES.R)
+private fun Modifier.wholeScreenWindow(): Modifier = composed {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        if (window != null && window.attributes.fitInsetsTypes != 0) {
+            window.attributes = window.attributes.apply {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+    }
+    this
+}
+
 /** Screens this wide (dp) or more keep Android's own dialog width. */
 const val WIDE_DIALOG_MAX_SCREEN_DP = 600
 
@@ -1991,6 +2036,9 @@ fun TeamSegment(
     )
     var segSize by remember { mutableStateOf(IntSize.Zero) }
     val tapLabel = stringResource(if (isPending) R.string.unpick_winner else R.string.pick_as_winner)
+    // The finger's listener below starts once and lives on, so it must ask for the tap's action as it is now. Holding the
+    // first one, it picked a winner as if no game had been played: after one game, tapping a name did nothing.
+    val tapNow by rememberUpdatedState(onTap)
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -2012,7 +2060,7 @@ fun TeamSegment(
                 }
             }
             .pointerInput(Unit) {
-                detectTapGestures { offset -> onTap(offset, size.width.toFloat()) }
+                detectTapGestures { offset -> tapNow(offset, size.width.toFloat()) }
             },
         contentAlignment = Alignment.Center
     ) {
@@ -2688,6 +2736,7 @@ fun TeamDraftEditor(
                 onTeamNameChange = { draft.name = it },
                 players = draft.players,
                 knownPlayers = knownPlayers,
+                last = index == drafts.lastIndex,
                 canSubmit = canSubmit,
                 onSubmit = onSubmit
             )
@@ -2702,7 +2751,7 @@ fun TeamDraftEditor(
             Spacer(modifier = Modifier.height(14.dp))
             OutlinedButton(
                 onClick = {
-                    drafts.add(TeamDraft(initialColor = defaultTeamColor(drafts.size)))
+                    drafts.add(TeamDraft(initialPlayers = listOf(""), initialColor = defaultTeamColor(drafts.size)))
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -2722,8 +2771,9 @@ fun AddMatchupDialog(
 ) {
     val drafts = rememberSaveable(saver = TeamDraftsSaver) {
         mutableStateListOf(
-            TeamDraft(initialColor = defaultTeamColor(0)),
-            TeamDraft(initialColor = defaultTeamColor(1))
+            // A box for a name is there from the start; one left empty doesn't count.
+            TeamDraft(initialPlayers = listOf(""), initialColor = defaultTeamColor(0)),
+            TeamDraft(initialPlayers = listOf(""), initialColor = defaultTeamColor(1))
         )
     }
     val canAdd = drafts.size >= 2 && drafts.all { it.isValid }
@@ -2732,8 +2782,8 @@ fun AddMatchupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
-        properties = wideDialogProperties(),
+        modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
+        properties = formDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -2797,8 +2847,8 @@ fun MatchupSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
-        properties = wideDialogProperties(),
+        modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
+        properties = formDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
@@ -2888,6 +2938,7 @@ fun TeamInputSection(
     onTeamNameChange: (String) -> Unit,
     players: SnapshotStateList<String>,
     knownPlayers: List<String>,
+    last: Boolean = false,
     canSubmit: Boolean = false,
     onSubmit: () -> Unit = {}
 ) {
@@ -2897,6 +2948,8 @@ fun TeamInputSection(
             onValueChange = onTeamNameChange,
             label = { Text(stringResource(R.string.team_name_optional)) },
             singleLine = true,
+            keyboardOptions = nameKeyboard(last && players.isEmpty()),
+            keyboardActions = nameKeyboardActions(canSubmit, onSubmit),
             // Enter on a hardware keyboard saves the form, as its Add / Save button does.
             modifier = Modifier
                 .fillMaxWidth()
@@ -2913,6 +2966,7 @@ fun TeamInputSection(
                 onRemove = { players.removeAt(index) },
                 knownPlayers = knownPlayers,
                 alreadyChosen = players.filterIndexed { i, _ -> i != index },
+                last = last && index == players.lastIndex,
                 canSubmit = canSubmit,
                 onSubmit = onSubmit
             )
@@ -2935,6 +2989,7 @@ fun PlayerInputRow(
     onRemove: () -> Unit,
     knownPlayers: List<String>,
     alreadyChosen: List<String>,
+    last: Boolean = false,
     canSubmit: Boolean = false,
     onSubmit: () -> Unit = {}
 ) {
@@ -2945,6 +3000,8 @@ fun PlayerInputRow(
                 onValueChange = onValueChange,
                 label = { Text(stringResource(R.string.player_name)) },
                 singleLine = true,
+                keyboardOptions = nameKeyboard(last),
+                keyboardActions = nameKeyboardActions(canSubmit, onSubmit),
                 modifier = Modifier
                     .weight(1f)
                     .submitOnEnter(canSubmit = canSubmit, onSubmit = onSubmit),

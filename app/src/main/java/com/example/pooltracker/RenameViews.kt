@@ -79,7 +79,8 @@ fun RenamePlayerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         // Esc stays with the keyboard while it's still building a word.
-        modifier = Modifier.closeOnEscape(composing = { field.composition != null }, onClose = onDismiss),
+        modifier = Modifier.formDialog().closeOnEscape(composing = { field.composition != null }, onClose = onDismiss),
+        properties = formDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,

@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,9 +35,21 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/** The phone's own keyboard for a name: a capital first letter, and its corner key goes to the next box, or is a tick in the [last]. */
+fun nameKeyboard(last: Boolean): KeyboardOptions = KeyboardOptions(
+    capitalization = KeyboardCapitalization.Words,
+    imeAction = if (last) ImeAction.Done else ImeAction.Next
+)
+
+/** The tick saves the form once it [canSubmit]; until then it just puts the keyboard away. */
+fun nameKeyboardActions(canSubmit: Boolean, onSubmit: () -> Unit): KeyboardActions =
+    KeyboardActions(onDone = { if (canSubmit) onSubmit() else defaultKeyboardAction(ImeAction.Done) })
 
 /** A Compose key event as the plain [KeyPress] that Keyboard.kt decides on. */
 fun KeyEvent.toKeyPress(): KeyPress = KeyPress(

@@ -760,8 +760,8 @@ fun StartGameNightDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
-        properties = wideDialogProperties(),
+        modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
+        properties = formDialogProperties(),
         containerColor = SurfaceVariant,
         titleContentColor = CueCream,
         textContentColor = CueCream,
