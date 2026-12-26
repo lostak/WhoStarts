@@ -44,28 +44,34 @@ if g.ok(free, "a box for a player's name is there from the start"):
     # turned on its side and back while typing: what was typed is still there
     sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); g.shot("sideways")
     sh("settings put system user_rotation 0"); time.sleep(5); g.look(); said = [b["text"] for b in boxes()]
-    sh("input swipe 540 700 540 1100 400"); time.sleep(1.5); g.look(); said += [b["text"] for b in boxes()]
+    sh("input swipe 540 700 540 1700 400"); time.sleep(1.5); g.look(); said += [b["text"] for b in boxes()]
     g.ok("Ana" in said and "Mike" in said, f"names typed are kept when the phone is turned {said}")
     g.shot("back-upright"); g.press("Add", wait=3)
-if not g.ok(g.wait("Mike won", 10) and g.find("Ana won"), "the matchup is there, with a button for each player"):
+if not g.ok(g.wait("Mike", 10) and g.find("Ana"), "the matchup is there, with a side for each player"):
     g.shot("no-matchup"); g.finish()
 
 # ---- games, Undo, and the score after Android closed the app
+def win(who):                                       # the winner's side of the card, then "Mike won"
+    g.press(who, wait=1.5); g.press(who + " won", wait=2.5)
+
+
+if g.wait("Hide tips", 3):
+    g.press("Hide tips", wait=2)
 for who in ("Mike", "Mike", "Ana"):
-    g.press(who + " won", wait=2)
+    win(who)
 g.look(); print("on screen:", g.words()); g.shot("three-games"); fits("three games logged")
 score = lambda: [w for w in g.words() if re.fullmatch(r"\d+", w)]
 three = score(); g.ok("2" in three and "1" in three, f"2 games for Mike, 1 for Ana {three}")
-g.press("Ana won", wait=1); g.press("Undo", seconds=6, wait=2); g.look()
+win("Ana"); g.press("Undo", seconds=6, wait=2); g.look()
 g.ok(score() == three, f"Undo takes the game back {score()}")
-g.close(); g.open(6); g.wait("Mike won", 20)
+g.close(); g.open(6); g.wait("Mike", 20)
 g.ok(score() == three, f"the score is kept after the app was closed {score()}")
 
 # ---- every way in and Back out
 for name, by in (("Player leaderboard", "Mike"), ("Scoreboard", "Mike.*"), ("Matchup settings", "Delete matchup")):
     if g.press(name, wait=2.5):
         g.look(); g.shot(name.lower().replace(" ", "-")); g.ok(g.find(by), f"{name} opens")
-        g.back(2); g.ok(g.on_top() == g.p and g.wait("Mike won", 8), f"Back closes {name}, not the app")
+        g.back(2); g.ok(g.on_top() == g.p and g.wait("Mike", 8), f"Back closes {name}, not the app")
 
 # ---- the widget on the home screen: it counts a game, and the app knows
 g.press("More options"); g.press("Add home-screen widget", wait=4); g.look(); print("widget:", g.words()); g.shot("widget-ask")
@@ -75,9 +81,9 @@ if not g.find(".*Mike.*"):                         # it can land on the next pag
     sh("input swipe 900 1200 150 1200 250"); time.sleep(3); g.look(); print("next page:", g.words())
 g.shot("widget")
 g.ok(g.find(".*Mike.*") and g.find(".*Ana.*"), "the widget shows both players")
-won = g.find("(?i).*Mike won.*") or g.find("Mike")
+won = g.find("(?i).*Mike won.*")
 if g.ok(won, "the widget has a button for Mike"):
-    g.tap(won, 4); g.shot("widget-tapped"); g.open(5); g.wait("Mike won", 20)
+    g.tap(won, 4); g.shot("widget-tapped"); g.open(5); g.wait("Mike", 20)
     g.ok("3" in score() and "1" in score(), f"a win tapped on the widget is in the app {score()}")
 g.back(2); g.ok(g.on_top() != g.p, "Back on the first screen leaves the app")
 g.finish()

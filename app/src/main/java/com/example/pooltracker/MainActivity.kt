@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.WindowManager
+import androidx.annotation.RequiresApi
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -73,6 +75,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -123,6 +126,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -1338,7 +1342,9 @@ fun Modifier.wideDialog(): Modifier =
 @Composable
 fun Modifier.formDialog(): Modifier =
     if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
+    else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) wideDialog()
     else this
+        .wholeScreenWindow()
         .fillMaxSize()
         .windowInsetsPadding(WindowInsets.safeDrawing)
         .padding(horizontal = 16.dp)
@@ -1347,7 +1353,25 @@ fun Modifier.formDialog(): Modifier =
 @Composable
 fun formDialogProperties(): DialogProperties {
     val wide = LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP
-    return DialogProperties(usePlatformDefaultWidth = wide, decorFitsSystemWindows = wide)
+    return DialogProperties(usePlatformDefaultWidth = wide, decorFitsSystemWindows = wide || Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+}
+
+/**
+ * Lets the dialog this sits in cover the whole screen, bars included. Android places a
+ * dialog below the status bar, and a screen-high one then reached that much too far down.
+ */
+@RequiresApi(Build.VERSION_CODES.R)
+private fun Modifier.wholeScreenWindow(): Modifier = composed {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        if (window != null && window.attributes.fitInsetsTypes != 0) {
+            window.attributes = window.attributes.apply {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+    }
+    this
 }
 
 /** Screens this wide (dp) or more keep Android's own dialog width. */
