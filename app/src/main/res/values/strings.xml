@@ -650,4 +650,35 @@
     <string name="winner_stays_winner_breaks">Winner breaks</string>
     <string name="winner_stays_challenger_breaks">Challenger breaks</string>
     <string name="winner_stays_on_table">On the table</string>
+    <!-- Killer: one shot each in turn, a miss costs a life, last one left wins -->
+    <string name="killer">Killer</string>
+    <string name="killer_on_now">%1$s to shoot · %2$d left in</string>
+    <string name="killer_title_left">Killer · %1$d left in</string>
+    <string name="killer_first_shot">One shot each. Miss and you lose a life.</string>
+    <string name="killer_close">Close, the game is kept</string>
+    <string name="killer_undo_description">Undo the last shot</string>
+    <string name="killer_to_shoot">To shoot</string>
+    <string name="killer_winner">Winner</string>
+    <string name="killer_next">Then %1$s</string>
+    <string name="killer_finish">Then came %1$s</string>
+    <string name="killer_out">Out</string>
+    <string name="killer_player_out">%1$s is out</string>
+    <plurals name="killer_lives">
+        <item quantity="one">%1$d life</item>
+        <item quantity="other">%1$d lives</item>
+    </plurals>
+    <string name="killer_missed">Missed</string>
+    <string name="killer_potted">Potted</string>
+    <string name="killer_black">Potted the black · +1 life</string>
+    <string name="killer_again">Play again</string>
+    <string name="killer_new_game">New game</string>
+    <string name="killer_rules">Everyone takes one shot in turn. Pot any ball and you\'re safe, miss or foul and you lose a life. The last one left wins.</string>
+    <string name="killer_who">Who\'s playing? Tap in shooting order (%1$d picked)</string>
+    <string name="killer_need">Pick at least %1$d players.</string>
+    <string name="killer_full">%1$d is the most that can play.</string>
+    <string name="killer_lives_each">Lives each</string>
+    <string name="killer_black_rule">Potting the black</string>
+    <string name="killer_black_gives">Gains a life</string>
+    <string name="killer_black_plain">Just a ball</string>
+    <string name="killer_start">Start</string>
 </resources>

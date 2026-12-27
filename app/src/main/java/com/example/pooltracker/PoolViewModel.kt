@@ -20,6 +20,10 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     /** The game night on now, if any. */
     val nightOn: GameNight? get() = gameNights.onNow()
 
+    /** The game of Killer under way, or the last one finished; null when none was ever started. */
+    var killer by mutableStateOf<KillerGame?>(null)
+        private set
+
     /** Every distinct player name seen across all matchups, for autocomplete suggestions. */
     val knownPlayers: List<String>
         get() = matchups
@@ -63,12 +67,39 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         tournaments.addAll(Storage.loadTournaments(app))
         syncTournaments()
         gameNights.addAll(Storage.loadGameNights(app))
+        killer = Storage.loadKiller(app)
         hapticsOn = Storage.loadHaptics(app)
         shotClockSeconds = Storage.loadShotClock(app)
         shotClockBeeps = Storage.loadShotClockBeeps(app)
         themeMode = Storage.loadThemeMode(app)
         dismissedTips = Storage.loadDismissedTips(app)
         dismissedRecap = Storage.loadDismissedRecap(app)
+    }
+
+    /** Start (or go on with) a game of Killer. */
+    fun playKiller(game: KillerGame?) {
+        killer = game
+        Storage.saveKiller(getApplication(), game)
+    }
+
+    /** One shot in the game of Killer; the one that wins it saves the game. */
+    fun killerShot(shot: KillerShot, now: Long = System.currentTimeMillis()) {
+        val next = killer?.after(shot) ?: return
+        val won = next.saved(matchups.toList(), now)
+        if (won != null) {
+            val (_, updated) = won
+            val idx = matchups.indexOfFirst { it.id == updated.id }
+            if (idx == -1) matchups.add(updated) else matchups[idx] = updated
+            persist()
+        }
+        playKiller(won?.first ?: next)
+    }
+
+    /** Take the last shot back, and the game out of the history if that shot had won it. */
+    fun undoKillerShot() {
+        val (before, without) = killer?.undone(matchups.toList()) ?: return
+        if (without != null) replaceAll(without)
+        playKiller(before)
     }
 
     private fun saveGameNights() = Storage.saveGameNights(getApplication(), gameNights.toList())
@@ -289,7 +320,10 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         // Game nights' lists follow too.
         val nightsBefore = gameNights.toList()
         replaceGameNights(nightsBefore.withPlayerRenamed(from, to))
-        return RenameDone(plan, replaceAll(plan.matchups), tournamentsBefore, nightsBefore)
+        // And a game of Killer still going.
+        val killerBefore = killer
+        killerBefore?.let { playKiller(it.renamed(playerKey(from), cleanPlayerName(to))) }
+        return RenameDone(plan, replaceAll(plan.matchups), tournamentsBefore, nightsBefore, killerBefore)
     }
 
     /** Swap every game night for [list] (a restore, a rename, or their Undo). Returns what was there before. */
@@ -306,6 +340,7 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     fun undoRename(done: RenameDone) {
         done.tournamentsBefore?.let { replaceTournaments(it) }
         done.nightsBefore?.let { replaceGameNights(it) }
+        done.killerBefore?.let { playKiller(it) }
         replaceAll(done.before)
     }
 

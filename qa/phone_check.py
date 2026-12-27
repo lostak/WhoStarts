@@ -222,4 +222,41 @@ if g.press("Ana, 1st in line", wait=2):
     g.press("Ana, 1st in line", wait=2); g.press("Ana leaves the line", wait=2); at_table("Cy", "Mike", "", "Ana went home")
 g.close(); g.open(6); g.wait("Mike", 20)
 g.ok(reaches((4, 1)), f"the line's games are in the matchup too {score()}"); g.shot("home-after-line")
+
+# ---- Killer: a life each fewer for a miss, the turn goes round, Undo, Android closing the app, the last one left wins and it's saved
+def shooting(who, lives, what):
+    end = time.time() + 10
+    while True:
+        g.look(); said = [n["text"] for n in g.nodes]; now = said[said.index("To shoot") + 1:] if "To shoot" in said else []
+        if (now[:2] == [who, lives]) or time.time() > end:
+            return g.ok(now[:2] == [who, lives], f"{what}: {who} to shoot with {lives} {now[:3]}")
+        time.sleep(1.5)
+
+
+g.press("More options"); g.press("Killer", wait=3); g.ok(g.wait("Lives each", 8), "setting up Killer opens")
+for who in ("Mike", "Ana", "Cy"):                   # the night's two are in already: Cy joins them, last to shoot
+    if not g.find(rf"\d  {who}"):
+        g.press(who, wait=1.5); g.look()
+g.ok(g.find("1  Mike") and g.find("3  .*"), f"three are playing {[w for w in g.words() if re.match(r'[0-9]  ', w)]}"); g.shot("killer-setup"); fits("Killer's form")
+order = [g.find(rf"{i}  .*")["text"][3:] for i in (1, 2, 3) if g.find(rf"{i}  .*")]
+g.press("Start", wait=3); a, b, c = (order + ["?"] * 3)[:3]
+shooting(a, "3 lives", "first shot"); fits("Killer"); g.shot("killer")
+g.press("Missed", wait=1.5); shooting(b, "3 lives", "after a miss"); g.ok(g.find(f"{a}, 2 lives"), f"{a} has lost one")
+g.press("Potted the black.*", wait=1.5); shooting(c, "3 lives", "after the black"); g.ok(g.find(f"{b}, 4 lives"), f"{b} has gained one")
+g.press("Undo the last shot", wait=1.5); shooting(b, "3 lives", "Undo")
+closed_by_android(); g.look()
+if not g.find("To shoot"):
+    g.wait("More options", 20); g.press("More options"); g.press("Killer", wait=3)
+shooting(b, "3 lives", "after Android closed the app")
+sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); g.look(); g.shot("killer-sideways")
+g.ok(g.find("Missed") and g.find("Potted") and g.find(b), "on its side the buttons and the name are there"); fits("Killer sideways")
+sh("settings put system user_rotation 0"); time.sleep(5)
+g.press("Potted", wait=1.5); g.press("Missed", wait=1.5); shooting(a, "2 lives", "round again")
+for who in (a, b, c, a, b, c):                      # everyone misses: the first is out first, and the second has one more than the third
+    g.press("Missed", wait=1.5)
+g.ok(g.wait("Winner", 8) and g.find(b), f"{b} is the last one left"); g.shot("killer-won"); fits("Killer won")
+g.press("Undo the last shot", wait=1.5); g.ok(g.wait("To shoot", 6), "Undo works on the winning shot too")
+g.press("Missed", wait=1.5); g.ok(g.wait("Winner", 8), "won again"); g.back(2)
+g.ok(g.on_top() == g.p and g.wait("More options", 8), "Back closes Killer, not the app")
+g.press("Player leaderboard", wait=3); g.look(); print("leaderboard:", g.words()); g.shot("leaderboard-after-killer"); g.back(2)
 g.finish()

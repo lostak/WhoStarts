@@ -182,6 +182,19 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_KILLER = "killer_json"
+
+    /** The game of Killer under way (or the last one finished), or null (see Killer.kt). */
+    fun loadKiller(context: Context): KillerGame? =
+        decodeKiller(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_KILLER, null))
+
+    fun saveKiller(context: Context, game: KillerGame?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .apply { if (game == null) remove(KEY_KILLER) else putString(KEY_KILLER, game.encode()) }
+            .apply()
+    }
+
     private const val KEY_TOURNAMENTS = "tournaments_json"
 
     /** Every tournament, under way and finished (see Tournament.kt). */

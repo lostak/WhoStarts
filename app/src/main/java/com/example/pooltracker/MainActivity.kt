@@ -220,6 +220,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var historyPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     // The matchup on the full-screen scoreboard, if it's open.
     var scoreboardId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Killer: its screen, and setting up a game.
+    var showKiller by rememberSaveable { mutableStateOf(false) }
+    var showStartKiller by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val homeListState = rememberLazyListState()
     // The "Ann won" bar (Undo, Rematch) for the result just saved, as an encoded
@@ -548,6 +551,29 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         return
     }
 
+    // Killer takes the whole screen the same way.
+    val killer = viewModel.killer
+    if (showKiller && killer != null) {
+        KillerScreen(
+            game = killer,
+            onShot = { shot ->
+                viewModel.killerShot(shot)
+                if (viewModel.hapticsOn) {
+                    if (viewModel.killer?.savedAt != null) scope.launch { view.playResultHaptic(ResultFeel.BIG) }
+                    else view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
+            },
+            onUndo = { viewModel.undoKillerShot() },
+            onAgain = { viewModel.playKiller(killer.again()) },
+            onNewGame = {
+                showKiller = false
+                showStartKiller = true
+            },
+            onClose = { showKiller = false }
+        )
+        return
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // safeDrawing rather than just the system bars, so a camera cutout in
@@ -628,6 +654,23 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             onClick = {
                                 menuOpen = false
                                 if (viewModel.tournaments.isEmpty()) showNewTournament = true else showTournaments = true
+                            }
+                        )
+                        // Killer: back to the game that's on, or start one.
+                        val killerOn = viewModel.killer?.takeIf { it.savedAt == null }?.board()?.takeIf { !it.isOver }
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.killer))
+                                    killerOn?.let { b ->
+                                        Text(stringResource(R.string.killer_on_now, b.players[b.turn], b.left), color = OnSurfaceMuted, fontSize = 12.sp)
+                                    }
+                                }
+                            },
+                            leadingIcon = { Icon(KillerIcon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                menuOpen = false
+                                if (killerOn != null) showKiller = true else showStartKiller = true
                             }
                         )
                         val haptics = viewModel.hapticsOn
@@ -1111,6 +1154,22 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 openTournamentId = t.id
             },
             onDismiss = { showNewTournament = false }
+        )
+    }
+    if (showStartKiller) {
+        val candidates = remember(allMatchups) { nightCandidates(allMatchups) }
+        val last = viewModel.killer
+        StartKillerDialog(
+            candidates = candidates,
+            // Whoever's here tonight, or who played it last.
+            initial = nightOn?.players ?: last?.players ?: emptyList(),
+            last = last,
+            onStart = {
+                viewModel.playKiller(it)
+                showStartKiller = false
+                showKiller = true
+            },
+            onDismiss = { showStartKiller = false }
         )
     }
     // Game night: start one (or change who's playing), its screen, and a past night's recap.
