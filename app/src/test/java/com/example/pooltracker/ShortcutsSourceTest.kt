@@ -133,6 +133,19 @@ class ShortcutsSourceTest {
         assertTrue("Name fields that start with a small letter:\n  " + small.joinToString("\n  "), small.isEmpty())
     }
 
+    /** On a real phone (Dec 27 2026) the game night's result bar had its Undo below the bottom of the screen. */
+    @Test fun aDialogThatIsAScreenCoversExactlyTheScreen() {
+        val screens = sources.flatMap { (file, src) ->
+            Regex("""(?<![\w.])Dialog\(onDismissRequest""").findAll(src).map { m ->
+                val args = balanced(src, src.indexOf('(', m.range.first))
+                Triple("$file:${lineOf(src, m.range.first)}", args, balanced(src, src.indexOf('{', m.range.first + args.length)))
+            }.toList()
+        }.filter { "properties" in it.second }
+        assertEquals("game night and tournament", 2, screens.size)
+        val wrong = screens.filterNot { "properties = screenDialogProperties()" in it.second && ".screenDialog()" in it.third && "windowInsetsPadding(WindowInsets.safeDrawing)" in it.third }.map { it.first }
+        assertTrue("Screens Android can push past the bottom:\n  " + wrong.joinToString("\n  "), wrong.isEmpty())
+    }
+
     @Test fun aNewTeamHasABoxForANameFromTheStart() {
         val main = sources.getValue("MainActivity.kt")
         assertEquals("both teams of New matchup and 'Add team'", 3, Regex("""TeamDraft\(initialPlayers = listOf\(""\), initialColor""").findAll(main).count())

@@ -1448,6 +1448,17 @@ fun formDialogProperties(): DialogProperties {
 }
 
 /**
+ * For a dialog that is a screen of its own (a game night, a tournament), on any width:
+ * its window is the whole screen, and its content keeps clear of the bars itself. Left
+ * to Android it began under the status bar and ran on past the bottom, where the last
+ * button and the result bar's Undo were out of reach. Goes with [screenDialog].
+ */
+fun screenDialogProperties(): DialogProperties =
+    DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+
+fun Modifier.screenDialog(): Modifier = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) this else wholeScreenWindow()
+
+/**
  * Lets the dialog this sits in cover the whole screen, bars included. Android places a
  * dialog below the status bar, and a screen-high one then reached that much too far down.
  */

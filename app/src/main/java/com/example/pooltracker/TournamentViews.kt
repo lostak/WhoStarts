@@ -89,7 +89,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -672,10 +671,11 @@ fun TournamentDialog(
     // The match whose options (walkover, reopen) are open, by id.
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = screenDialogProperties()) {
         // Clear of the status bar, nav bar and any cutout; a readable width on a tablet.
         Box(
             modifier = Modifier
+                .screenDialog()
                 .closeOnEscape(onClose = onDismiss)
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)

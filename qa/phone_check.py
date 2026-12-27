@@ -258,5 +258,16 @@ g.ok(g.wait("Winner", 8) and g.find(b), f"{b} is the last one left"); g.shot("ki
 g.press("Undo the last shot", wait=1.5); g.ok(g.wait("To shoot", 6), "Undo works on the winning shot too")
 g.press("Missed", wait=1.5); g.ok(g.wait("Winner", 8), "won again"); g.back(2)
 g.ok(g.on_top() == g.p and g.wait("More options", 8), "Back closes Killer, not the app")
-g.press("Player leaderboard", wait=3); g.look(); print("leaderboard:", g.words()); g.shot("leaderboard-after-killer"); g.back(2)
+g.press("Player leaderboard", wait=3); g.look(); print("leaderboard:", g.words()); g.shot("leaderboard-after-killer"); fits("leaderboard"); g.back(2)
+
+# ---- the tall ones: longer than the screen, they still end above the navigation bar
+for way in (["History .*"], ["More options", "Year in review"], ["More options", "Achievements", ".*Mike.*"], ["More options", "Achievements"]):
+    for step in way:
+        g.press(step, wait=2.5)
+    g.look(); g.shot("tall-" + re.sub(r"\W+", "-", way[-1].lower()).strip("-")); fits(" > ".join(way))
+    for _ in way:
+        if not g.find("More options"):
+            g.back(2); g.look()
+g.press("Game night, .*", wait=3); g.press("Record a win for Mike.*", wait=1); g.ok(g.wait("Undo", 6), "the bar on the game night shows Undo"); fits("the night's result bar"); g.shot("night-bar")
+g.press("Undo", seconds=4, wait=1); at_table("Cy", "Mike", "", "taken back")
 g.finish()
