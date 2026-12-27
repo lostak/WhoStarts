@@ -71,6 +71,7 @@ fun RivalryDialog(
         modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {

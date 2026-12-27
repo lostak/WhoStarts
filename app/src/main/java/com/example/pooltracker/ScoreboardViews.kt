@@ -370,7 +370,7 @@ private fun ScoreboardBar(
                     tint = if (clockSeconds > 0) BrassGoldLight else Cream
                 )
             }
-            DropdownMenu(expanded = clockMenu, onDismissRequest = { clockMenu = false }) {
+            DropdownMenu(expanded = clockMenu, onDismissRequest = { clockMenu = false }, tonalElevation = MenuTint) {
                 Text(
                     stringResource(R.string.shot_clock),
                     color = OnSurfaceMuted,

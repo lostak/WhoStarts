@@ -41,6 +41,7 @@ fun ThemeDialog(current: ThemeMode, onPick: (ThemeMode) -> Unit, onDismiss: () -
         onDismissRequest = onDismiss,
         modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = { Text(stringResource(R.string.theme), modifier = Modifier.semantics { heading() }) },

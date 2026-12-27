@@ -19,6 +19,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 
 /** One theme's colours, ready for Compose (built once from a [PaletteSpec]). */
 class PoolColors(val spec: PaletteSpec) {
@@ -71,6 +72,13 @@ val OnRival: Color get() = activeColors.onRival
 val LossRed: Color get() = activeColors.lossRed
 val MedalSilver: Color get() = activeColors.medalSilver
 val MedalBronze: Color get() = activeColors.medalBronze
+
+/**
+ * How much of the theme's green goes into a dialog's and a menu's [SurfaceVariant], so they stand off the
+ * cards behind them. Material stopped doing this by itself in 1.3, so every AlertDialog and DropdownMenu asks for it.
+ */
+val DialogTint = 6.dp
+val MenuTint = 3.dp
 
 /** Whether the app is drawing its dark theme right now. */
 val isDarkTheme: Boolean get() = activeColors.isDark
