@@ -1,0 +1,16 @@
+dark-100-30-game-night-3: under 48dp: 48x30dp '' (android.view.View)
+dark-100-30-game-night-4: under 48dp: 48x30dp '' (android.view.View)
+dark-100-30-game-night-5: no TalkBack label: android.view.View at [1852,169][1948,197]
+dark-100-30-game-night-5: under 48dp: 330x20dp '' (android.view.View)
+dark-100-30-game-night-5: under 48dp: 48x14dp '' (android.view.View)
+dark-100-30-game-night-5: under 48dp: 48x43dp '' (android.view.View)
+dark-100-30-game-night-6: no TalkBack label: android.view.View at [1852,169][1948,197]
+dark-100-30-game-night-6: under 48dp: 330x20dp '' (android.view.View)
+dark-100-30-game-night-6: under 48dp: 48x14dp '' (android.view.View)
+dark-100-30-game-night-6: under 48dp: 48x43dp '' (android.view.View)
+dark-100-32-game-night-logged-1: under 48dp: 22x48dp '' (android.view.View)
+dark-200-32-game-night-logged-1: no TalkBack label: android.view.View at [588,1311][1972,1418]
+dark-200-32-game-night-logged-1: no TalkBack label: android.view.View at [588,1450][1972,1516]
+dark-200-32-game-night-logged-1: under 48dp: 22x48dp '' (android.view.View)
+dark-200-32-game-night-logged-1: under 48dp: 692x33dp '' (android.view.View)
+dark-200-39-winner-stays-won-1: under 48dp: 22x48dp '' (android.view.View)

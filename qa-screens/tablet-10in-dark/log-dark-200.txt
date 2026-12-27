@@ -1,0 +1,9 @@
+dark-200 TIMING game night: 2983 ms
+dark-200 TIMING game night: 2947 ms
+dark-200 TIMING game night: 2818 ms
+dark-200 TIMING game night: 2125 ms
+dark-200 TIMING game night: 2670 ms
+dark-200 TIMING game night: 2138 ms
+dark-200 TIMING game night: 2758 ms
+dark-200 51-killer FAILED: Couldn't find BySelector [TEXT='\Q1 life\E']
+dark-200 52-killer-won FAILED: Couldn't find BySelector [TEXT='\Q1 life\E']
