@@ -138,6 +138,10 @@ def lowest_first(form, way, last):
     time.sleep(1); g.look()
     if g.keyboard():                                # Rename opens with the keyboard up: its own size is without it
         g.back(3); g.look()
+    for _ in range(3):                              # only a sliver of the lowest box left under the heading: a little back
+        if not boxes() or boxes()[-1]["y2"] - boxes()[-1]["y1"] > 100:
+            break
+        sh("input swipe 540 900 540 1050 600"); time.sleep(1.5); g.look()
     before = g.find(last); there = boxes()
     if not g.ok(before and there, f"{form}: a box to type in, and {last}"):
         g.shot("form-no-box"); return
