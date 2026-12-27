@@ -178,7 +178,7 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     fun loggedMessage(matchupId: String, result: GameResult): String {
         val m = matchups.firstOrNull { it.id == matchupId } ?: return ""
         val stays = nightOn?.stays?.takeIf { result.timestamp in it.logged } ?: return m.resultMessageWithBreak()
-        return m.resultMessage() + (stays.line(matchups.toList()).challenger()?.let { " · $it is up" } ?: "")
+        return m.lineMessage(stays.line(matchups.toList()))
     }
 
     /** Undo a game just logged; a matchup made only for it goes too. */

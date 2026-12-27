@@ -207,4 +207,28 @@ class WinnerStaysTest {
         assertTrue(night.liveShareText(s.recap(), night.standings(s), t.line).contains("\nOn the table: Ann vs Di\nNext: Bo, Cy\n"))
         assertTrue("On the table" !in night.liveShareText(s.recap(), night.standings(s)))
     }
+
+    @Test fun theBarCountsTheRunOnTheTableNotAgainstOnePlayer() {
+        val t = Table("Ann", "Bo", "Cy", maxRun = 3)
+        fun bar(winner: String): String {
+            val r = t.wins(winner)
+            return t.matchups.first { r in it.history }.lineMessage(t.line)
+        }
+        assertEquals("Ann won · Cy is up", bar("Ann"))
+        assertEquals("a second win, though the first against Cy", "Ann won · 2 in a row · Bo is up", bar("Ann"))
+        assertEquals("Bo won · Cy is up", bar("Bo"))
+        assertEquals("Bo won · 2 in a row · Ann is up", bar("Bo"))
+        val limit = Table("Ann", "Bo", "Cy", "Di", maxRun = 1)
+        val r = limit.wins("Ann")
+        assertEquals("nobody holds it after the limit", "Ann won · Cy and Di are up", limit.matchups.first { r in it.history }.lineMessage(limit.line))
+    }
+
+    @Test fun theBarSaysHowItWasWonAndTheRace() {
+        val t = Table("Ann", "Bo", "Cy")
+        val r = t.wins("Ann")
+        val m = t.matchups.single()
+        assertEquals("Ann won · break and run · Cy is up", m.withHowWon(r, HowWon.BREAK_RUN)!!.first.lineMessage(t.line))
+        val racing = m.copy(races = listOf(Race(startedAt = 1000, target = 3)))
+        assertEquals("Ann won · ${racing.latestRaceCallout()!!.text} · Cy is up", racing.lineMessage(t.line))
+    }
 }

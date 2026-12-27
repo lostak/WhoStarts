@@ -1,9 +1,0 @@
-light-100 TIMING game night: 2944 ms
-light-100 TIMING game night: 2919 ms
-light-100 TIMING game night: 1865 ms
-light-100 TIMING game night: 2215 ms
-light-100 TIMING game night: 1768 ms
-light-100 TIMING game night: 1930 ms
-light-100 TIMING game night: 1759 ms
-light-100 51-killer FAILED: Couldn't find BySelector [TEXT='\Q1 life\E']
-light-100 52-killer-won FAILED: Couldn't find BySelector [TEXT='\Q1 life\E']

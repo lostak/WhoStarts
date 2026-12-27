@@ -1,8 +1,0 @@
-light-100-30-game-night-3: under 48dp: 48x30dp '' (android.view.View)
-light-100-30-game-night-4: no TalkBack label: android.view.View at [1852,169][1948,233]
-light-100-30-game-night-4: under 48dp: 48x32dp '' (android.view.View)
-light-100-30-game-night-5: no TalkBack label: android.view.View at [1852,169][1948,233]
-light-100-30-game-night-5: under 48dp: 48x32dp '' (android.view.View)
-light-100-30-game-night-6: under 48dp: 48x38dp '' (android.view.View)
-light-100-32-game-night-logged-1: under 48dp: 22x48dp '' (android.view.View)
-light-200-39-winner-stays-won-1: under 48dp: 22x48dp '' (android.view.View)

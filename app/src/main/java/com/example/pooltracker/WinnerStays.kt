@@ -196,6 +196,24 @@ fun WinnerStays.line(matchups: List<Matchup>, until: Long = Long.MAX_VALUE): Tab
 fun TableLine.challenger(): String? =
     if (holder == null || pair == null) null else seats.firstOrNull { it != null && playerKey(it) != playerKey(holder) }
 
+/**
+ * What the bar says after a game on the line: "Ann won · break and run · 3 in a row · Cy is up".
+ * The run is the one on this table ([line], after the game), the same as on Ann's button;
+ * her run against Bo alone would be another number.
+ */
+fun Matchup.lineMessage(line: TableLine): String {
+    val winner = lastWinner ?: return resultMessage()
+    val race = latestRaceCallout()
+    val up = line.challenger()?.let { "$it is up" } ?: line.pair?.let { (a, b) -> "$a and $b are up" }
+    return listOfNotNull(
+        if (race?.decided == true) race.text else "${teamName(winner)} won",
+        latestHowLine(),
+        race?.takeIf { !it.decided }?.text,
+        "${line.run} in a row".takeIf { line.holder != null && line.run >= 2 },
+        up
+    ).joinToString(" · ")
+}
+
 /** Under a player's name on the table: "3 in a row · breaks", "Stays on", "Challenger · breaks". Empty before the first game. */
 fun TableLine.seatLabel(seat: Int): String {
     val who = seats[seat] ?: return ""
