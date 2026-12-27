@@ -82,6 +82,7 @@ fun RenamePlayerDialog(
         modifier = Modifier.formDialog().closeOnEscape(composing = { field.composition != null }, onClose = onDismiss),
         properties = formDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = { Text(stringResource(R.string.rename_player_title, from)) },

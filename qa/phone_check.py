@@ -103,6 +103,28 @@ for name, only in (("Player leaderboard", "Across 1 matchup"), ("Scoreboard", ".
         there = g.wait(only, 8); print(name, "says:", g.words()); g.shot(name.lower().replace(" ", "-")); g.ok(there, f"{name} opens")
         g.back(2); g.ok(g.on_top() == g.p and g.wait("Last winner: .*", 8), f"Back closes {name}, not the app")
 
+# ---- Back closes an open menu, and only that. (Since Android 16 a menu has to ask for Back itself: on his Pixel 10 it stayed
+# open and Back did nothing, Dec 27 2026. The phone here has to be Android 16 or newer to see it.)
+g.ok(int(sh("getprop ro.build.version.sdk").strip() or 0) >= 36, "this phone is on Android 16 or newer")
+
+
+def menu(name, only, still):
+    """Opens it, sees a line only it has, goes Back: the line is gone and what was behind is there."""
+    if not g.press(name, wait=2.5):
+        return
+    there = g.wait(only, 8); g.shot("menu-" + re.sub(r"\W+", "-", name.lower())); g.ok(there, f"the menu '{name}' opens")
+    g.back(2); g.look(); gone = not g.find(only)
+    g.ok(gone and g.on_top() == g.p and g.find(still), f"Back closes the menu '{name}' and nothing else")
+    if not gone:                                    # out of the way for what comes next
+        sh("input tap 540 2250"); time.sleep(2)
+
+
+menu("More options", "Year in review", "Last winner: .*")
+menu("House rule: .*", "(Loser breaks|Alternat.*)", "Last winner: .*")
+if g.press("Scoreboard", wait=2.5):
+    menu("Shot clock settings", "Beep", "Shot clock settings")
+    g.close(); g.open(6); g.wait("Mike", 20)
+
 # ---- every form with a box to type in: the lowest box is tapped first, before any other, and the keyboard goes again.
 # (In Tee Watch that box stayed hidden behind the keyboard, and the last button could be cut off afterwards: Dec 26 2026.)
 def lowest_first(form, way, last):

@@ -270,6 +270,7 @@ fun TournamentListDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         icon = { Icon(TrophyIcon, contentDescription = null, tint = Brass) },
@@ -423,6 +424,7 @@ fun NewTournamentDialog(
         modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
         properties = formDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         icon = { Icon(TrophyIcon, contentDescription = null, tint = Brass) },
@@ -721,7 +723,7 @@ fun TournamentDialog(
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options), tint = CueCream)
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, tonalElevation = MenuTint) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.tournament_delete)) },
                                 onClick = {
@@ -838,6 +840,7 @@ fun TournamentDialog(
             onDismissRequest = { confirmDelete = false },
             modifier = Modifier.closeOnEscape(onClose = { confirmDelete = false }),
             containerColor = SurfaceVariant,
+            tonalElevation = DialogTint,
             titleContentColor = CueCream,
             textContentColor = CueCream,
             title = { Text(stringResource(R.string.tournament_delete_title, state.tournament.name)) },
@@ -1240,6 +1243,7 @@ private fun MatchOptionsDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = { Text(matchTitle(state, match), modifier = Modifier.semantics { heading() }) },

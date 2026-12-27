@@ -298,7 +298,7 @@ fun GameNightDialog(
                             IconButton(onClick = { menuOpen = true }) {
                                 Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options), tint = CueCream)
                             }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, tonalElevation = MenuTint) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_copy)) },
                                     leadingIcon = { Icon(CopyIcon, contentDescription = null, modifier = Modifier.size(20.dp)) },
@@ -391,6 +391,7 @@ fun GameNightDialog(
             onDismissRequest = { confirmEnd = false },
             modifier = Modifier.closeOnEscape(onClose = { confirmEnd = false }),
             containerColor = SurfaceVariant,
+            tonalElevation = DialogTint,
             titleContentColor = CueCream,
             textContentColor = CueCream,
             title = { Text(stringResource(R.string.game_night_end_title)) },
@@ -678,6 +679,7 @@ private fun AddPairingDialog(
         modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = { Text(stringResource(R.string.game_night_pairing_title), modifier = Modifier.semantics { heading() }) },
@@ -763,6 +765,7 @@ fun StartGameNightDialog(
         modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
         properties = formDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         icon = { Icon(Icons.Default.Star, contentDescription = null, tint = Brass) },
@@ -906,6 +909,7 @@ fun PastGameNightDialog(recap: NightRecap, now: Long, zone: ZoneId, badges: Stri
         modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         icon = { Icon(Icons.Default.Star, contentDescription = null, tint = Brass) },

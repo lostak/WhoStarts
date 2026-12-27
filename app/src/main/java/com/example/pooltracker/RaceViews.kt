@@ -265,6 +265,7 @@ fun StartRaceDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         icon = { Icon(FlagIcon, contentDescription = null, tint = Brass) },

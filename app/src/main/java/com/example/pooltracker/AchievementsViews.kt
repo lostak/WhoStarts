@@ -218,6 +218,7 @@ fun PlayerAchievementsDialog(badges: PlayerBadges, zone: ZoneId, onDismiss: () -
         modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
@@ -314,6 +315,7 @@ fun AchievementsDialog(book: BadgeBook, zone: ZoneId, onOpenPlayer: (String) -> 
         modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {

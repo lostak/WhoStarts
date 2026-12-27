@@ -566,7 +566,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options), tint = CueCream)
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, tonalElevation = MenuTint) {
                         // Game night: open the one that's on, or start one.
                         DropdownMenuItem(
                             text = {
@@ -1852,7 +1852,7 @@ fun NextBreakRow(matchup: Matchup, colors: List<Color>, now: Long, onSetRule: (B
                     modifier = Modifier.size(20.dp)
                 )
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, tonalElevation = MenuTint) {
                 matchup.availableBreakRules().forEach { option ->
                     val selected = option == rule
                     DropdownMenuItem(
@@ -2789,6 +2789,7 @@ fun AddMatchupDialog(
         modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
         properties = formDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = { Text(stringResource(R.string.new_matchup)) },
@@ -2854,6 +2855,7 @@ fun MatchupSettingsDialog(
         modifier = Modifier.formDialog().closeOnEscape(onClose = onDismiss),
         properties = formDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = { Text(stringResource(R.string.matchup_settings)) },
@@ -3270,6 +3272,7 @@ fun HistoryDialog(
         modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
@@ -3554,6 +3557,7 @@ fun EditResultDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.closeOnEscape(onClose = onDismiss),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
@@ -3758,6 +3762,7 @@ fun LeaderboardDialog(
         modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {
@@ -4382,6 +4387,7 @@ fun PlayerProfileDialog(
         modifier = Modifier.wideDialog().closeOnEscape(onClose = onDismiss),
         properties = wideDialogProperties(),
         containerColor = SurfaceVariant,
+        tonalElevation = DialogTint,
         titleContentColor = CueCream,
         textContentColor = CueCream,
         title = {

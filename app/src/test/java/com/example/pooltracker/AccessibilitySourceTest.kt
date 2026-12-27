@@ -39,6 +39,35 @@ class AccessibilitySourceTest {
     }
 
     @Test
+    fun everyDialogAndMenuStandsOffTheCardsBehindIt() {
+        // Material 1.3 draws both in the cards' own colour unless they ask for the tint (Theme.kt).
+        val bare = mutableListOf<String>()
+        var seen = 0
+        for (file in kotlinFiles) {
+            val lines = file.readLines()
+            lines.forEachIndexed { i, line ->
+                val tint = when {
+                    Regex("""\bAlertDialog\($""").containsMatchIn(line) -> "tonalElevation = DialogTint"
+                    Regex("""\bDropdownMenu\(""").containsMatchIn(line) -> "tonalElevation = MenuTint"
+                    else -> return@forEachIndexed
+                }
+                seen++
+                if (tint !in lines.subList(i, minOf(lines.size, i + 8)).joinToString("\n")) bare += "${file.name}:${i + 1}"
+            }
+        }
+        assertTrue("Only $seen dialogs and menus found", seen >= 29)
+        assertTrue("Without the tint:\n  " + bare.joinToString("\n  "), bare.isEmpty())
+    }
+
+    @Test
+    fun menusUseAComposeThatHearsBackOnAndroid16() {
+        // Before Compose 1.7, Back did nothing on an open menu once the app targeted Android 16.
+        val gradle = listOf("build.gradle.kts", "app/build.gradle.kts").map { File(it) }.first { it.exists() && "compose-bom" in it.readText() }.readText()
+        val bom = Regex("""compose-bom:(\d{4})\.(\d{2})""").find(gradle)!!
+        assertTrue("compose-bom ${bom.value} is too old", bom.groupValues[1].toInt() * 100 + bom.groupValues[2].toInt() >= 202409)
+    }
+
+    @Test
     fun openDialogsSurviveTurningThePhone() {
         // `var showX by remember { mutableStateOf(false) }` loses the dialog on rotation;
         // use rememberSaveable (menus that close on rotation anyway are fine).
