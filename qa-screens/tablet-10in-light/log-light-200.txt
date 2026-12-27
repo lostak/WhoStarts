@@ -1,0 +1,10 @@
+light-200 TIMING game night: 2234 ms
+light-200 TIMING game night: 1983 ms
+light-200 TIMING game night: 2168 ms
+light-200 32-game-night-logged FAILED: Couldn't find BySelector [TEXT='\QMike won\E']
+light-200 TIMING game night: 1943 ms
+light-200 TIMING game night: 1847 ms
+light-200 TIMING game night: 1962 ms
+light-200 TIMING game night: 1837 ms
+light-200 51-killer FAILED: Couldn't find BySelector [TEXT='\Q1 life\E']
+light-200 52-killer-won FAILED: Couldn't find BySelector [TEXT='\Q1 life\E']
