@@ -29,7 +29,9 @@ data class GameNight(
     val id: String = UUID.randomUUID().toString(),
     val startedAt: Long,
     val players: List<String>,
-    val endedAt: Long? = null
+    val endedAt: Long? = null,
+    /** The table's line, when they're playing winner stays on (see WinnerStays.kt). */
+    val stays: WinnerStays? = null
 ) {
     val isOn: Boolean get() = endedAt == null
 }
@@ -262,14 +264,8 @@ private fun compareScores(a: List<Long>, b: List<Long>): Int {
  * Whether [m] is a plain one-on-one matchup between exactly these two players
  * (any order, any case).
  */
-internal fun Matchup.isOneOnOne(a: String, b: String): Boolean {
-    if (!isHeadToHead) return false
-    val sides = teams.map { t ->
-        t.players.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(t.displayName().trim()) }
-    }
-    if (sides.any { it.size != 1 }) return false
-    return sides.map { playerKey(it[0]) }.toSet() == setOf(playerKey(a), playerKey(b)) && playerKey(a) != playerKey(b)
-}
+internal fun Matchup.isOneOnOne(a: String, b: String): Boolean =
+    playerKey(a) != playerKey(b) && oneOnOneKeys()?.toList()?.toSet() == setOf(playerKey(a), playerKey(b))
 
 /**
  * The matchup for [a] against [b], one on one: their existing one (the most
@@ -298,7 +294,7 @@ fun pairingMatchup(matchups: List<Matchup>, a: String, b: String, newId: () -> S
  * Not played yet: Cy
  * ```
  */
-fun GameNight.liveShareText(recap: NightRecap, standings: List<NightStanding>): String {
+fun GameNight.liveShareText(recap: NightRecap, standings: List<NightStanding>, line: TableLine? = null): String {
     val (leader, stat) = recap.liveLeader()
     val leaderLine = if (recap.mvps.isNotEmpty()) "MVP so far: $leader · $stat" else leader
     val played = standings.filter { it.games > 0 }.map { s ->
@@ -313,8 +309,9 @@ fun GameNight.liveShareText(recap: NightRecap, standings: List<NightStanding>): 
             leaderLine,
             recap.bestRunLine()?.let { "Best run: $it" },
             recap.session.raceLine(),
+            recap.session.finishesLine(),
             ""
-        ) + played + listOfNotNull(waiting.takeIf { it.isNotEmpty() }?.let { "Not played yet: " + it.joinToString(", ") })
+        ) + (line?.shareLines()?.takeIf { it.isNotEmpty() }?.plus("") ?: emptyList()) + played + listOfNotNull(waiting.takeIf { it.isNotEmpty() }?.let { "Not played yet: " + it.joinToString(", ") })
     ).joinToString("\n").trimEnd()
 }
 
@@ -401,7 +398,10 @@ fun List<GameNight>.withPlayerRenamed(from: String, to: String): List<GameNight>
     val clean = cleanPlayerName(to)
     return map { n ->
         if (n.players.none { playerKey(it) == key }) n
-        else n.copy(players = nightRoster(n.players.map { if (playerKey(it) == key) clean else it }))
+        else n.copy(
+            players = nightRoster(n.players.map { if (playerKey(it) == key) clean else it }),
+            stays = n.stays?.renamed(key, clean)
+        )
     }
 }
 
@@ -436,6 +436,7 @@ fun encodeGameNights(nights: List<GameNight>): String {
             .put("startedAt", n.startedAt)
             .put("players", JSONArray(n.players))
         if (n.endedAt != null) obj.put("endedAt", n.endedAt)
+        if (n.stays != null) obj.put("winnerStays", n.stays.toJson())
         arr.put(obj)
     }
     return arr.toString()
@@ -459,7 +460,7 @@ fun decodeGameNights(json: String?): List<GameNight> {
         val players = obj.optJSONArray("players")?.let { a -> nightRoster((0 until a.length()).map { a.optString(it, "") }) } ?: continue
         if (players.size < GAME_NIGHT_MIN_PLAYERS) continue
         val ended = if (obj.has("endedAt") && !obj.isNull("endedAt")) obj.optLong("endedAt", -1L).takeIf { it >= started } ?: continue else null
-        out += GameNight(id, started, players, ended)
+        out += GameNight(id, started, players, ended, winnerStaysFrom(obj.optJSONObject("winnerStays")))
     }
     return tidyNights(out)
 }

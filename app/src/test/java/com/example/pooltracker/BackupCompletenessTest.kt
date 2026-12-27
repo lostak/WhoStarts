@@ -15,7 +15,7 @@ class BackupCompletenessTest {
 
     @Test fun theSavedTypesHaveExactlyTheFieldsThisTestCovers() {
         val msg = "a saved type changed: make Storage.encode/decode keep the new field, then add it to the fixture and this list"
-        assertEquals(msg, listOf("breakerTeam", "timestamp", "winnerTeam"), fieldsOf(GameResult::class.java))
+        assertEquals(msg, listOf("breakerTeam", "how", "timestamp", "winnerTeam"), fieldsOf(GameResult::class.java))
         assertEquals(msg, listOf("colorArgb", "id", "name", "players"), fieldsOf(Team::class.java))
         assertEquals(msg, listOf("startedAt", "target", "targets"), fieldsOf(Race::class.java))
         assertEquals(
@@ -45,8 +45,8 @@ class BackupCompletenessTest {
         ),
         history = mutableListOf(
             GameResult(t0, 1, null),
-            GameResult(t0 + 60_000, 2, 1),
-            GameResult(t0 + 120_000, 2, 2),
+            GameResult(t0 + 60_000, 2, 1, HowWon.RUN_OUT),
+            GameResult(t0 + 120_000, 2, 2, HowWon.BREAK_RUN),
             GameResult(t0 + 180_000, 1, 2)
         ),
         solidsTeam = 2,

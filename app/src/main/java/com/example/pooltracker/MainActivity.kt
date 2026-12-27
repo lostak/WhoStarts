@@ -250,7 +250,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val nightBoard = remember(nightOn, allMatchups, clock) {
         nightOn?.let { n ->
             val s = n.session(allMatchups, maxOf(clock, System.currentTimeMillis()))
-            s.recap() to n.standings(s)
+            Triple(s.recap(), n.standings(s), n.stays?.line(allMatchups))
         }
     }
     val tonightShows = tonightCardShows(session, nights)
@@ -360,7 +360,20 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
         val message = withUnlockCallout(matchup.resultMessageWithBreak(), unlock)
         val action = withTimeoutOrNull(remaining) {
             snackbarHostState.showSnackbar(
-                ResultSnackbarVisuals(message, undoLabel, rematch) { startRematch(bar.matchupId) }
+                ResultSnackbarVisuals(
+                    message,
+                    undoLabel,
+                    rematch,
+                    howChoices = HowWon.choices(bar.result.winnerTeam, bar.result.breakerTeam),
+                    how = bar.result.how,
+                    // The bar comes back up with it noted, for its full time again.
+                    onHow = { how ->
+                        viewModel.noteHowWon(bar.matchupId, bar.result, how)?.let {
+                            resultBar = encodeResultBar(bar.copy(result = it, shownAt = System.currentTimeMillis()))
+                        }
+                    },
+                    onRematch = { startRematch(bar.matchupId) }
+                )
             )
         }
         if (action == SnackbarResult.ActionPerformed) viewModel.undoResult(bar.matchupId, bar.result)
@@ -799,7 +812,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     if (nightBoard != null) {
                         // A game night on: its card, one tap from logging games.
                         item(key = "game-night") {
-                            GameNightCard(recap = nightBoard.first, standings = nightBoard.second, onOpen = { showGameNight = true })
+                            GameNightCard(recap = nightBoard.first, standings = nightBoard.second, line = nightBoard.third, onOpen = { showGameNight = true })
                         }
                     } else if (session != null && tonightShows) {
                         item(key = "session") {
@@ -982,7 +995,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
             onPeriodChange = { historyPeriod = it },
             now = maxOf(clock, System.currentTimeMillis()),
             zone = zone,
-            onFixResult = { result, winner, breaker -> viewModel.fixResult(matchup.id, result, winner, breaker) },
+            onFixResult = { result, winner, breaker, how -> viewModel.fixResult(matchup.id, result, winner, breaker, how) },
             onDeleteResult = { result -> viewModel.undoResult(matchup.id, result) },
             onDismiss = { historyTargetId = null }
         )
@@ -1156,7 +1169,22 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     LoggedGame(matchupId, saved, updated?.resultMessageWithBreak() ?: "")
                 }
             },
-            onUndoGame = { matchupId, result -> viewModel.undoResult(matchupId, result) },
+            onLineWon = { winner ->
+                viewModel.recordLineResult(winner)?.also { logged ->
+                    if (viewModel.hapticsOn) {
+                        val feel = viewModel.matchups.find { it.id == logged.matchupId }?.resultFeel() ?: ResultFeel.ORDINARY
+                        scope.launch { view.playResultHaptic(feel) }
+                    }
+                }
+            },
+            onHowWon = { logged, how ->
+                viewModel.noteHowWon(logged.matchupId, logged.result, how)?.let { noted ->
+                    logged.copy(result = noted, message = viewModel.loggedMessage(logged.matchupId, noted))
+                }
+            },
+            onUndoGame = { viewModel.undoLogged(it) },
+            onWinnerStays = { viewModel.setWinnerStays(it) },
+            onMoveInLine = { player, kind -> viewModel.moveInLine(player, kind) },
             onAddPairing = { a, b -> viewModel.addPairing(a, b) },
             onScoreboard = { scoreboardId = it },
             onEditPlayers = { editNightPlayers = true },
@@ -3237,6 +3265,43 @@ fun BreakStatsSection(matchup: Matchup, colors: List<Color>, scope: String?) {
     }
 }
 
+/** How games were won, for the ones that say so: each team's break and runs, table runs and so on. Nothing until one does. */
+@Composable
+private fun HowWonSection(matchup: Matchup, colors: List<Color>) {
+    val byTeam = matchup.howWonByTeam()
+    if (byTeam.all { it.isEmpty() }) return
+    Spacer(modifier = Modifier.height(16.dp))
+    Text(
+        stringResource(R.string.how_games_were_won),
+        style = MaterialTheme.typography.labelMedium,
+        color = OnSurfaceMuted,
+        modifier = Modifier.semantics { heading() }
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    byTeam.forEachIndexed { i, counts ->
+        val line = howWonLabel(counts) ?: return@forEachIndexed
+        Row(
+            modifier = Modifier.padding(vertical = 2.dp).semantics(mergeDescendants = true) { },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(colors.getOrElse(i) { BrassGold })
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(matchup.teamName(i + 1), color = CueCream, fontSize = 13.sp)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(line, color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        }
+    }
+    matchup.howWonNote()?.let { note ->
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(note, color = OnSurfaceMuted, fontSize = 11.sp)
+    }
+}
+
 /**
  * A matchup's History: score summary, win share, chart, the break, recent form
  * and every game. Chips at the top narrow it all to [period] (this month or this year);
@@ -3249,7 +3314,7 @@ fun HistoryDialog(
     onPeriodChange: (Period) -> Unit,
     now: Long,
     zone: ZoneId,
-    onFixResult: (GameResult, Int, Int?) -> Unit,
+    onFixResult: (GameResult, Int, Int?, HowWon?) -> Unit,
     onDeleteResult: (GameResult) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -3393,6 +3458,7 @@ fun HistoryDialog(
                     }
 
                     BreakStatsSection(matchup = shown, colors = colors, scope = scope)
+                    HowWonSection(matchup = shown, colors = colors)
 
                     // Races are worked out on the full history, then kept if they began in the period.
                     val races = matchup.racesSince(period.start(now, zone))
@@ -3475,6 +3541,7 @@ fun HistoryDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 stringResource(R.string.history_line_won, formatter.format(Date(result.timestamp)), matchup.teamName(result.winnerTeam)) +
+                                    (matchup.howLine(result)?.let { " · $it" } ?: "") +
                                     (result.breakerTeam?.let { stringResource(R.string.history_line_broke, matchup.teamName(it)) } ?: ""),
                                 fontSize = 13.sp,
                                 lineHeight = LineSp.BODY.sp,
@@ -3520,8 +3587,8 @@ fun HistoryDialog(
             matchup = matchup,
             result = result,
             dateText = formatter.format(Date(result.timestamp)),
-            onSave = { winner, breaker ->
-                onFixResult(result, winner, breaker)
+            onSave = { winner, breaker, how ->
+                onFixResult(result, winner, breaker, how)
                 editingAt = null
             },
             onDelete = {
@@ -3543,13 +3610,15 @@ fun EditResultDialog(
     matchup: Matchup,
     result: GameResult,
     dateText: String,
-    onSave: (winner: Int, breaker: Int?) -> Unit,
+    onSave: (winner: Int, breaker: Int?, how: HowWon?) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = matchup.teamColors()
     var selected by rememberSaveable(result) { mutableStateOf(result.winnerTeam) }
     var breaker by rememberSaveable(result) { mutableStateOf(result.breakerTeam) }
+    var how by rememberSaveable(result) { mutableStateOf(result.how) }
+    val howChoices = HowWon.choices(selected, breaker)
     var confirmDelete by rememberSaveable(result) { mutableStateOf(false) }
     val gameNumber = matchup.gameNumberOf(result) ?: return
 
@@ -3659,6 +3728,29 @@ fun EditResultDialog(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.how_was_it_won),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = OnSurfaceMuted,
+                    modifier = Modifier.semantics { heading() }
+                )
+                // Only what fits who won and who broke; tapping the picked one clears it.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    howChoices.forEach { choice ->
+                        FilterChip(
+                            selected = how == choice,
+                            onClick = { how = if (how == choice) null else choice },
+                            label = { Text(choice.chip) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Brass,
+                                selectedLabelColor = OnBrass,
+                                labelColor = CueCream
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
                 HorizontalDivider(color = OnSurfaceMuted.copy(alpha = 0.2f))
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -3697,8 +3789,9 @@ fun EditResultDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (selected == result.winnerTeam && breaker == result.breakerTeam) onDismiss()
-                    else onSave(selected, breaker)
+                    val fits = how?.takeIf { it in howChoices }
+                    if (selected == result.winnerTeam && breaker == result.breakerTeam && fits == result.how) onDismiss()
+                    else onSave(selected, breaker, fits)
                 },
                 enabled = !confirmDelete
             ) { Text(stringResource(R.string.action_save), color = if (confirmDelete) OnSurfaceMuted else Brass, fontWeight = FontWeight.Bold) }

@@ -121,7 +121,7 @@ fun pairRivalry(matchups: List<Matchup>, first: String, second: String): PairRiv
             played += r.timestamp to outcome
             here.add(outcome)
             (if (alone) oneOnOne else teamGames).add(outcome)
-            when (r.breakerTeam) {
+            when (r.brokenBy) {
                 null -> {}
                 in sa.teams -> aBreaks.add(outcome)
                 in sb.teams -> bBreaks.add(outcome)

@@ -3,6 +3,8 @@ package com.example.pooltracker
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,6 +25,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Snackbar
@@ -69,13 +74,18 @@ val ArchiveIcon: ImageVector by lazy {
  * The "Ann won" bar after a result: Undo (the snackbar's own action) plus
  * Rematch, which starts the next rack with the house rule's breaker.
  * [rematchDescription] is what TalkBack reads for Rematch ("Rematch: start
- * game 9, Bo breaks"); null hides the button.
+ * game 9, Bo breaks"); null hides the button. Underneath, how it was won:
+ * [howChoices] are the ways this game could have been, [how] the one picked so
+ * far. Nobody has to answer; the bar goes away as ever.
  */
 class ResultSnackbarVisuals(
     override val message: String,
     override val actionLabel: String,
     val rematchDescription: String?,
-    val onRematch: () -> Unit
+    val howChoices: List<HowWon> = emptyList(),
+    val how: HowWon? = null,
+    val onHow: (HowWon) -> Unit = {},
+    val onRematch: () -> Unit = {}
 ) : SnackbarVisuals {
     override val withDismissAction: Boolean = false
     // The caller times the bar itself (RESULT_BAR_MS, Material's Long, or longer with
@@ -83,13 +93,14 @@ class ResultSnackbarVisuals(
     override val duration: SnackbarDuration = SnackbarDuration.Indefinite
 }
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ResultSnackbar(data: SnackbarData, visuals: ResultSnackbarVisuals) {
     val buttonColors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
     val rematch = visuals.rematchDescription
     Snackbar(
         modifier = Modifier.padding(12.dp),
-        actionOnNewLine = rematch != null,
+        actionOnNewLine = rematch != null || visuals.howChoices.isNotEmpty(),
         action = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (rematch != null) {
@@ -111,7 +122,30 @@ fun ResultSnackbar(data: SnackbarData, visuals: ResultSnackbarVisuals) {
             }
         }
     ) {
-        Text(visuals.message)
+        Column {
+            Text(visuals.message)
+            if (visuals.howChoices.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    visuals.howChoices.forEach { how ->
+                        FilterChip(
+                            selected = visuals.how == how,
+                            onClick = { visuals.onHow(how) },
+                            label = { Text(how.chip) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                labelColor = SnackbarDefaults.contentColor,
+                                selectedContainerColor = SnackbarDefaults.actionColor,
+                                selectedLabelColor = SnackbarDefaults.color
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = visuals.how == how,
+                                borderColor = SnackbarDefaults.contentColor.copy(alpha = 0.5f)
+                            )
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -18,12 +18,17 @@ class GameNightBackupTest {
     )
     private val nights = listOf(
         GameNight("n1", t0 - hour, listOf("Ann", "Bo", "Cy"), t0 + hour),
-        GameNight("n2", t0 + 5 * hour, listOf("Ann", "Bo"), null)
+        GameNight(
+            "n2", t0 + 5 * hour, listOf("Ann", "Bo"), null,
+            WinnerStays(t0 + 5 * hour, listOf("Bo", "Ann"), 3, true, listOf(LineMove(t0 + 6 * hour, LineMoveKind.JOIN, "Cy")), setOf(t0 + 5 * hour + 9))
+        )
     )
 
     @Test fun theSavedNightHasExactlyTheFieldsTheBackupKeeps() {
         val fields = GameNight::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !it.isSynthetic }.map { it.name }.sorted()
-        assertEquals("a saved type changed: make encodeGameNights/decodeGameNights keep the new field", listOf("endedAt", "id", "players", "startedAt"), fields)
+        assertEquals("a saved type changed: make encodeGameNights/decodeGameNights keep the new field", listOf("endedAt", "id", "players", "startedAt", "stays"), fields)
+        val line = WinnerStays::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !it.isSynthetic }.map { it.name }.sorted()
+        assertEquals("make toJson/winnerStaysFrom keep the new field", listOf("challengerBreaks", "logged", "maxRun", "moves", "order", "startedAt"), line)
     }
 
     @Test fun nightsSurviveABackupFileExactly() {

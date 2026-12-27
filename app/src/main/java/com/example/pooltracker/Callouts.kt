@@ -86,10 +86,11 @@ fun Matchup.resultMessage(): String {
     // "Ann won · Ann on the hill · 4–2 in the race to 5 · ends Bo's 3-game run",
     // or for the deciding game, "Ann wins the race to 5 · 5–3 · 3 in a row".
     val race = latestRaceCallout()
+    val how = listOfNotNull(latestHowLine())
     val parts = when {
-        race == null -> listOf("${teamName(winner)} won") + latestResultCallouts()
-        race.decided -> listOf(race.text) + latestResultCallouts(max = 1)
-        else -> listOf("${teamName(winner)} won", race.text) + latestResultCallouts(max = 1)
+        race == null -> listOf("${teamName(winner)} won") + how + latestResultCallouts()
+        race.decided -> listOf(race.text) + how + latestResultCallouts(max = 1)
+        else -> listOf("${teamName(winner)} won") + how + race.text + latestResultCallouts(max = 1)
     }
     return parts.joinToString(" · ")
 }

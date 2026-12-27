@@ -352,6 +352,7 @@ object Storage {
                 hObj.put("timestamp", h.timestamp)
                 hObj.put("winnerTeam", h.winnerTeam)
                 if (h.breakerTeam != null) hObj.put("breakerTeam", h.breakerTeam)
+                if (h.how != null) hObj.put("how", h.how.storageKey)
                 historyArr.put(hObj)
             }
             obj.put("history", historyArr)
@@ -412,7 +413,9 @@ object Storage {
                     val breaker = if (hObj.has("breakerTeam") && !hObj.isNull("breakerTeam")) {
                         hObj.optInt("breakerTeam", 0).takeIf { it in 1..teams.size }
                     } else null
-                    history.add(GameResult(hObj.getLong("timestamp"), winner, breaker))
+                    // How it was won: only kept while it fits who broke.
+                    val how = HowWon.fromStorage(hObj.optString("how", ""))?.takeIf { it in HowWon.choices(winner, breaker) }
+                    history.add(GameResult(hObj.getLong("timestamp"), winner, breaker, how))
                 }
             }
 

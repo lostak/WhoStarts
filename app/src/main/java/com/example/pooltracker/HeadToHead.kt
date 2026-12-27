@@ -26,7 +26,8 @@ data class Partnership(val partner: String, val games: Int, val wins: Int) {
  * games their team broke (where who broke is known) and [breakWins] how many of
  * those they won; doubles breaks count for both partners, like wins.
  * [raceResults] is every finished race they played, oldest first (true = their
- * team took it), counted the same way.
+ * team took it), counted the same way. [howWon] counts how they won, for the
+ * games that say so, and [lostOnEight] the two-sided games they gave away on the 8.
  */
 data class PlayerProfile(
     val name: String,
@@ -39,7 +40,9 @@ data class PlayerProfile(
     val timeline: List<Boolean> = recentForm,
     val breaks: Int = 0,
     val breakWins: Int = 0,
-    val raceResults: List<Boolean> = emptyList()
+    val raceResults: List<Boolean> = emptyList(),
+    val howWon: Map<HowWon, Int> = emptyMap(),
+    val lostOnEight: Int = 0
 ) {
     val losses: Int get() = games - wins
     val races: Int get() = raceResults.size
@@ -59,6 +62,8 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
     var wins = 0
     var breaks = 0
     var breakWins = 0
+    var lostOnEight = 0
+    val finishes = mutableMapOf<HowWon, Int>()
     class Tally(val name: String) { var games = 0; var wins = 0; var losses = 0 }
     val rivals = LinkedHashMap<String, Tally>()
     val partners = LinkedHashMap<String, Tally>()
@@ -73,7 +78,8 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
         for (r in m.history) {
             val won = r.winnerTeam in mine.teams
             if (won) wins++
-            if (r.breakerTeam != null && r.breakerTeam in mine.teams) {
+            r.how?.let { how -> if (won) finishes[how] = (finishes[how] ?: 0) + 1 else if (how == HowWon.FOUL && m.isHeadToHead) lostOnEight++ }
+            if (r.brokenBy != null && r.brokenBy in mine.teams) {
                 breaks++
                 if (won) breakWins++
             }
@@ -117,7 +123,9 @@ fun playerProfile(matchups: List<Matchup>, player: String, formLength: Int = 10)
         timeline = timeline,
         breaks = breaks,
         breakWins = breakWins,
-        raceResults = raced.sortedBy { it.first }.map { it.second }
+        raceResults = raced.sortedBy { it.first }.map { it.second },
+        howWon = finishes,
+        lostOnEight = lostOnEight
     )
 }
 

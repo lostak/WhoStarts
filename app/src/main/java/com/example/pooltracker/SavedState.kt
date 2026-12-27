@@ -119,6 +119,7 @@ fun encodeResultBar(bar: ResultBar): String =
         .put("at", bar.result.timestamp)
         .put("winner", bar.result.winnerTeam)
         .apply { bar.result.breakerTeam?.let { put("breaker", it) } }
+        .apply { bar.result.how?.let { put("how", it.storageKey) } }
         .put("shown", bar.shownAt)
         .put("life", bar.lifetimeMs)
         .toString()
@@ -133,7 +134,8 @@ fun decodeResultBar(text: String?): ResultBar? {
             result = GameResult(
                 timestamp = o.getLong("at"),
                 winnerTeam = o.getInt("winner"),
-                breakerTeam = if (o.has("breaker")) o.getInt("breaker") else null
+                breakerTeam = if (o.has("breaker")) o.getInt("breaker") else null,
+                how = HowWon.fromStorage(o.optString("how", ""))
             ),
             shownAt = o.getLong("shown"),
             lifetimeMs = o.optLong("life", RESULT_BAR_MS)
