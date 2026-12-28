@@ -179,7 +179,7 @@ private fun WidgetConfigScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             // Every choice the same height: a long matchup title ends in "…".
-                            .height(RowSpecs.WIDGET_CHOICE.height())
+                            .rowHeight(RowSpecs.WIDGET_CHOICE)
                             .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onPick(choice.matchupId) })
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
@@ -191,7 +191,7 @@ private fun WidgetConfigScreen(
                                 choice.label,
                                 style = MaterialTheme.typography.titleMedium,
                                 lineHeight = LineSp.TITLE.sp,
-                                maxLines = 1,
+                                maxLines = lines(1),
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -199,7 +199,7 @@ private fun WidgetConfigScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 lineHeight = LineSp.DETAIL.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = lines(1),
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

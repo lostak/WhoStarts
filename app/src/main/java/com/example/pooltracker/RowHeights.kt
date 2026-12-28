@@ -7,7 +7,8 @@ package com.example.pooltracker
  * of single-line text slots (their line heights in sp), and every text slot is
  * one line with an ellipsis, so the text never pushes the row taller. The sp
  * part grows with the phone's font size (up to 200%), so big text still fits;
- * it's the same for every row of the list either way.
+ * it's the same for every row of the list either way. Only on a [Tight] screen the
+ * words wrap instead, and each row is as tall as its own.
  *
  * The views ([RowSpec.height] in KeyboardViews.kt) turn sp into dp with the screen's
  * own density, and set each slot's text to the same line height as listed here.
@@ -35,6 +36,18 @@ object LineSp {
     const val DETAIL = 16f    // 11-12sp detail lines
     const val TITLE = 24f     // 16sp titleMedium
     const val BUTTON = 20f    // a TextButton's label
+}
+
+/** A screen with little room for words: a small phone, bigger letters, or a bigger display size (Android's settings). */
+object Tight {
+    /**
+     * Under this many dp for letters of normal size, names and details in a row wrap and the row is as tall as they
+     * need: one line of it only held "Off the …" and "1 matc…".
+     */
+    const val DP = 370f
+    fun isTight(widthDp: Float, fontScale: Float): Boolean = widthDp / maxOf(fontScale, 0.5f) < DP
+    /** How many lines a text may take that has [normal] on a roomy screen. */
+    fun lines(normal: Int, tight: Boolean): Int = if (tight) Int.MAX_VALUE else normal
 }
 
 /** A little room so a font's own padding never clips a fixed row. */
