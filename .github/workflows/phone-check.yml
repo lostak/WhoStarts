@@ -9,8 +9,12 @@ concurrency: { group: "phone-check-${{ github.ref }}", cancel-in-progress: true 
 permissions: { contents: read }
 jobs:
   phone:
+    strategy:
+      fail-fast: false
+      # tight: small phone, biggest letters, biggest display size, on its side
+      matrix: { walk: [phone_check, tight] }
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -32,4 +36,4 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: PYTHONPATH=hands/android-check python3 qa/phone_check.py app/build/outputs/apk/free/debug/app-free-debug.apk
+          script: PYTHONPATH=hands/android-check python3 qa/${{ matrix.walk }}.py app/build/outputs/apk/free/debug/app-free-debug.apk
