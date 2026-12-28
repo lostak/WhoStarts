@@ -88,6 +88,10 @@ dependencies {
     // the app itself still asks for no internet permission.
     implementation("com.google.android.play:app-update:2.1.0")
 
+    // Age range from Google Play where the law requires asking (AgeSignals.kt). Also over
+    // IPC with the Play Store app: no internet permission.
+    implementation("com.google.android.play:age-signals:0.0.6")
+
     testImplementation("junit:junit:4.13.2")
     // The real org.json for JVM tests of Storage's JSON (android.jar only has stubs).
     testImplementation("org.json:json:20240303")

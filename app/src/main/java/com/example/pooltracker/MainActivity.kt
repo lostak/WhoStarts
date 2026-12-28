@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
                 PoolTrackerApp(viewModel)
             }
         }
+        AgeSignalsCheck.run(this)
     }
 }
 

@@ -1,6 +1,6 @@
 # WhoStarts Privacy Policy
 
-Covers WhoStarts and WhoStarts Pro for Android. Last updated: December 15, 2026
+Covers WhoStarts and WhoStarts Pro for Android. Last updated: December 28, 2026
 
 This is the same policy published at https://lostak.github.io/WhoStarts/privacy.html (source: `docs/privacy.html`). Keep the two in sync.
 
@@ -37,6 +37,10 @@ If you add the WhoStarts widget to your home screen, it shows the matchup you're
 ## App updates
 
 When you open the app, it asks the Google Play Store app on your phone whether a newer version of WhoStarts is available. If there is one, Google Play shows its own update prompt (at most once every few days, and not straight after a game). If you choose to update, Google Play downloads it in the background, and the app offers to restart into it. This check is between the app and the Play Store app on your phone: WhoStarts sends none of your matchups, names or results, and still has no internet permission of its own. Google Play handles the check and the download under Google's privacy policy, as it does for its automatic updates.
+
+## Age range from Google Play
+
+From January 2027, laws in some places, such as California and Brazil, require apps to ask the app store for the user's age range. Where Google Play says this applies to you, the app asks Google Play for your age range when you open it, and Google Play may show its own prompt about sharing it. The app doesn't store, show or send your age range anywhere, and everyone sees the same all-ages app. This request is between the app and the Play Store app on your phone, and Google Play handles it under Google's privacy policy.
 
 ## Sharing standings
 
