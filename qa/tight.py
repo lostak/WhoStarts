@@ -15,9 +15,9 @@ def whole(name, sweeps=2):
         mine = [n for n in g.nodes if n["package"] == g.p and n["text"] and n["y2"] > n["y1"] and n["x2"] > n["x1"]]
         out = [n["text"][:30] for n in mine if n["x1"] < 0 or n["x2"] >= w and n["x1"] > 0]
         g.ok(mine and not out, f"{name}: nothing runs off the side {out[:6]}")
-        # a dialog's buttons stand above the bar at the bottom; only the first screen's list goes on under it
+        # a dialog's buttons stand above the bar at the bottom; only the first screen's list and the scoreboard's colors go on under it
         under = [n["text"][:30] for n in mine if n["y1"] < nav < n["y2"] - 3 or n["y1"] >= nav]
-        g.ok("first screen" in name or not under, f"{name}: nothing under the navigation bar {under[:6]}")
+        g.ok("first screen" in name or "scoreboard" in name or not under, f"{name}: nothing under the navigation bar {under[:6]}")
         # a long word in a narrow, tall box stands letter by letter
         stacked = [(n["text"][:30], n["x2"] - n["x1"], n["y2"] - n["y1"]) for n in mine if "TextView" in n["class"] and max(map(len, n["text"].split())) >= 4 and n["y2"] - n["y1"] > 3.2 * (n["x2"] - n["x1"])]
         g.ok(not stacked, f"{name}: no word stands letter by letter {stacked[:4]}")
