@@ -101,7 +101,7 @@ fun BadgeRow(status: BadgeStatus, zone: ZoneId) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RowSpecs.BADGE.height())
+            .rowHeight(RowSpecs.BADGE)
             .padding(vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically
@@ -117,7 +117,7 @@ fun BadgeRow(status: BadgeStatus, zone: ZoneId) {
                     fontSize = 15.sp,
                     lineHeight = LineSp.NAME.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = lines(1),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
@@ -138,7 +138,7 @@ fun BadgeRow(status: BadgeStatus, zone: ZoneId) {
                 color = OnSurfaceMuted,
                 fontSize = 12.sp,
                 lineHeight = LineSp.DETAIL.sp,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -381,7 +381,7 @@ private fun TrophyPlayerRow(player: PlayerBadges, zone: ZoneId, onOpen: () -> Un
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RowSpecs.BADGE_PLAYER.height())
+            .rowHeight(RowSpecs.BADGE_PLAYER)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
             .padding(horizontal = 4.dp, vertical = 8.dp)
@@ -396,7 +396,7 @@ private fun TrophyPlayerRow(player: PlayerBadges, zone: ZoneId, onOpen: () -> Un
                     fontSize = 15.sp,
                     lineHeight = LineSp.NAME.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = lines(1),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
@@ -414,7 +414,7 @@ private fun TrophyPlayerRow(player: PlayerBadges, zone: ZoneId, onOpen: () -> Un
                 color = OnSurfaceMuted,
                 fontSize = 12.sp,
                 lineHeight = LineSp.DETAIL.sp,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -437,7 +437,7 @@ private fun UnlockRow(unlock: Unlock, zone: ZoneId) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RowSpecs.BADGE_UNLOCK.height())
+            .rowHeight(RowSpecs.BADGE_UNLOCK)
             .padding(vertical = 6.dp)
             .clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
@@ -452,7 +452,7 @@ private fun UnlockRow(unlock: Unlock, zone: ZoneId) {
                 fontSize = 14.sp,
                 lineHeight = LineSp.NAME.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -460,7 +460,7 @@ private fun UnlockRow(unlock: Unlock, zone: ZoneId) {
                 color = OnSurfaceMuted,
                 fontSize = 12.sp,
                 lineHeight = LineSp.DETAIL.sp,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis
             )
         }

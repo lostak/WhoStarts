@@ -1422,7 +1422,24 @@ fun wideDialogProperties(): DialogProperties =
 @Composable
 fun Modifier.wideDialog(): Modifier =
     if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
-    else this.fillMaxWidth().padding(horizontal = 16.dp)
+    else this.fillMaxWidth().padding(horizontal = 16.dp).aboveNavigationBar()
+
+/**
+ * Keeps a long dialog's buttons above the navigation bar. Android starts a dialog's window under the status bar and
+ * lets it be as tall as the whole screen, so on a small phone Copy and Back were under the bar at the bottom.
+ */
+@Composable
+private fun Modifier.aboveNavigationBar(): Modifier {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return this
+    val context = LocalContext.current
+    val screen = LocalConfiguration.current
+    val most = remember(screen, context) {
+        val metrics = context.getSystemService(WindowManager::class.java).currentWindowMetrics
+        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+        tallestDialogPx(metrics.bounds.height(), bars.top, bars.bottom)
+    }
+    return heightIn(max = with(LocalDensity.current) { most.toDp() })
+}
 
 /**
  * [wideDialog] for a form with names to type: it stays between the status bar and
@@ -2037,6 +2054,14 @@ fun WinnerTile(
             .onGloballyPositioned { tileCoords = it }
     ) {
         val segWidth = maxWidth / count
+        val measurer = rememberTextMeasurer()
+        val room = with(LocalDensity.current) { (segWidth - WINNER_NAME_INSET_DP.dp).toPx() }
+        val nameStyle = LocalTextStyle.current.copy(fontSize = nameSize, fontWeight = FontWeight.ExtraBold)
+        // The same size for every team, small enough for the longest word: "Christopher" broke into "Christophe" and "r".
+        val fittedSize = remember(teamNames, room, nameStyle) {
+            val longest = teamNames.flatMap { it.split(Regex("\\s+")) }.maxOfOrNull { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width } ?: 0
+            nameSize * wordFit(longest.toFloat(), room)
+        }
         // Blend toward whichever team the puck is currently nearest.
         val lowIdx = posIndex.value.toInt().coerceIn(0, count - 1)
         val highIdx = (lowIdx + 1).coerceAtMost(count - 1)
@@ -2100,7 +2125,7 @@ fun WinnerTile(
                         isPending = pendingWinner == i + 1,
                         winnerTextColor = contrastingTextColor(colors.getOrElse(i) { BrassGold }),
                         pendingColor = colors.getOrElse(i) { BrassGold },
-                        nameSize = nameSize,
+                        nameSize = fittedSize,
                         modifier = Modifier.weight(1f),
                         onTap = { offset, segWidthPx ->
                             // Shift the segment-local tap into full-tile space.
@@ -3596,7 +3621,7 @@ fun HistoryDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(RowSpecs.FULL_HISTORY.height())
+                                .rowHeight(RowSpecs.FULL_HISTORY)
                                 .clip(RoundedCornerShape(6.dp))
                                 .clickable(onClickLabel = stringResource(R.string.fix_or_delete)) { editingAt = result.timestamp }
                                 .padding(vertical = 4.dp, horizontal = 2.dp),
@@ -3616,7 +3641,7 @@ fun HistoryDialog(
                                 fontSize = 13.sp,
                                 lineHeight = LineSp.BODY.sp,
                                 color = CueCream,
-                                maxLines = 1,
+                                maxLines = lines(1),
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
@@ -4221,7 +4246,7 @@ fun LeaderboardRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RowSpecs.leaderboard(maxOf(detailLines, details.size)).height())
+            .rowHeight(RowSpecs.leaderboard(maxOf(detailLines, details.size)))
             .clip(RoundedCornerShape(10.dp))
             .combinedClickable(onClick = onSelect, onLongClick = onCopy)
             .clearAndSetSemantics {
@@ -4257,7 +4282,7 @@ fun LeaderboardRow(
                     fontSize = 15.sp,
                     lineHeight = LineSp.NAME.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = lines(1),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
@@ -4306,7 +4331,7 @@ fun LeaderboardRow(
     }
 }
 
-/** One 12sp detail line of a fixed-height row: one line, cut off with "…" if it's long. */
+/** One 12sp detail line of a fixed-height row: one line, cut off with "…" if it's long (on a [Tight] screen it wraps). */
 @Composable
 fun RowLine(text: String, color: Color, bold: Boolean = false, fontSize: Float = 12f, lineHeight: Float = LineSp.DETAIL) {
     Text(
@@ -4315,7 +4340,7 @@ fun RowLine(text: String, color: Color, bold: Boolean = false, fontSize: Float =
         fontSize = fontSize.sp,
         lineHeight = lineHeight.sp,
         fontWeight = if (bold) FontWeight.SemiBold else null,
-        maxLines = 1,
+        maxLines = lines(1),
         overflow = TextOverflow.Ellipsis
     )
 }
@@ -4435,7 +4460,7 @@ private fun RecordRow(
         modifier = Modifier
             .fillMaxWidth()
             // Every opponent and partner row the same height (48dp or more), tappable or not.
-            .height(RowSpecs.PLAYER_RECORD.height())
+            .rowHeight(RowSpecs.PLAYER_RECORD)
             .then(
                 // A tappable row is a button, with TalkBack's action named.
                 if (onClick != null) {
@@ -4455,7 +4480,7 @@ private fun RecordRow(
                 fontSize = 15.sp,
                 lineHeight = LineSp.NAME.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -4465,7 +4490,7 @@ private fun RecordRow(
                 fontSize = 13.sp,
                 lineHeight = LineSp.NAME.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis
             )
             if (onClick != null) {

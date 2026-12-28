@@ -263,7 +263,7 @@ fun ArchiveDialog(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(RowSpecs.ARCHIVE.height()),
+                            .rowHeight(RowSpecs.ARCHIVE),
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = FeltGreenDark)
                     ) {
@@ -274,7 +274,7 @@ fun ArchiveDialog(
                                     color = CueCream,
                                     fontWeight = FontWeight.Bold,
                                     lineHeight = LineSp.NAME.sp,
-                                    maxLines = 1,
+                                    maxLines = lines(1),
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 RowLine(m.archiveSummary(zone), OnSurfaceMuted)

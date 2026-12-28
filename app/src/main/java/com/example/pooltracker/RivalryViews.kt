@@ -296,7 +296,7 @@ private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: Pair
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RowSpecs.RIVALRY_RECORD.height())
+            .rowHeight(RowSpecs.RIVALRY_RECORD)
             .padding(vertical = 5.dp)
             .clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.Center
@@ -308,7 +308,7 @@ private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: Pair
                 fontSize = 14.sp,
                 lineHeight = LineSp.NAME.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -318,7 +318,7 @@ private fun RivalryRecordRow(label: String, record: RivalryRecord, rivalry: Pair
                 fontSize = 13.sp,
                 lineHeight = LineSp.NAME.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis
             )
         }

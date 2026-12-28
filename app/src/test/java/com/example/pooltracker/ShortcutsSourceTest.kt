@@ -175,7 +175,7 @@ class ShortcutsSourceTest {
 
     /** Every row given a [RowSpec] height: file, line, spec, and the row's whole call with its content. */
     private fun fixedRows(): List<Triple<String, String, String>> = sources.flatMap { (file, src) ->
-        Regex("""\.height\(RowSpecs\.(\w+)""").findAll(src).map { m ->
+        Regex("""\.rowHeight\(RowSpecs\.(\w+)""").findAll(src).map { m ->
             // Back to the Row( / Column( / Card( the modifier belongs to, then its content block.
             val start = Regex("""(?m)^\s*(?:Row|Column|Card)\(\s*$""").findAll(src.substring(0, m.range.first)).last()
             val open = src.indexOf('(', start.range.first)
@@ -202,10 +202,20 @@ class ShortcutsSourceTest {
             assertTrue("$where has no minimum-height override", "heightIn(min" !in block)
             Regex("""(?<![\w.])Text\(""").findAll(block).forEach { m ->
                 val args = balanced(block, m.range.last)
-                if ("maxLines = 1" !in args) offenders += "$where ($spec): Text${args.take(60)}"
+                if ("maxLines = 1" !in args && "maxLines = lines(1)" !in args) offenders += "$where ($spec): Text${args.take(60)}"
             }
         }
         assertTrue("Text without maxLines = 1 in a fixed row:\n  " + offenders.joinToString("\n  "), offenders.isEmpty())
+    }
+
+    @Test fun wordsThatCouldBeCutWrapOnATightScreen() {
+        // a text that may end in "…" asks lines(1); only numbers and labels that always fit stay at one line
+        val cut = fixedRows().flatMap { (where, spec, block) ->
+            Regex("""(?<![\w.])Text\(""").findAll(block).map { balanced(block, it.range.last) }
+                .filter { "TextOverflow.Ellipsis" in it && "maxLines = lines(1)" !in it }.map { "$where ($spec): Text${it.take(60)}" }
+        }
+        assertTrue("Text still cut at bigger letters:\n  " + cut.joinToString("\n  "), cut.isEmpty())
+        assertTrue("a detail line wraps too", "maxLines = lines(1)" in sources.getValue("MainActivity.kt").substringAfter("fun RowLine(").substringBefore("\n}"))
     }
 
     @Test fun theLeaderboardSizesEveryRowForTheWholeList() {

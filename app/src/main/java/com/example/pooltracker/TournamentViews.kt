@@ -325,7 +325,7 @@ private fun TournamentListRow(state: TournamentState, zone: ZoneId, onOpen: () -
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RowSpecs.TOURNAMENT_LIST.height())
+            .rowHeight(RowSpecs.TOURNAMENT_LIST)
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onOpen)
             .padding(horizontal = 6.dp, vertical = 8.dp)
@@ -345,7 +345,7 @@ private fun TournamentListRow(state: TournamentState, zone: ZoneId, onOpen: () -
                 color = CueCream,
                 fontWeight = FontWeight.SemiBold,
                 lineHeight = LineSp.NAME.sp,
-                maxLines = 1,
+                maxLines = lines(1),
                 overflow = TextOverflow.Ellipsis
             )
             RowLine(line, CueCream, fontSize = 13f, lineHeight = LineSp.BODY)
@@ -475,7 +475,7 @@ fun NewTournamentDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .toggleable(value = checked, role = Role.Checkbox, onValueChange = { toggle(player) })
-                            .height(RowSpecs.TOURNAMENT_PICK.height()),
+                            .rowHeight(RowSpecs.TOURNAMENT_PICK),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(checked = checked, onCheckedChange = null)
@@ -485,7 +485,7 @@ fun NewTournamentDialog(
                             color = CueCream,
                             lineHeight = LineSp.NAME.sp,
                             modifier = Modifier.weight(1f),
-                            maxLines = 1,
+                            maxLines = lines(1),
                             overflow = TextOverflow.Ellipsis
                         )
                         if (track.games > 0) {

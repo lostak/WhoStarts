@@ -5,6 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -34,6 +37,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -133,6 +137,23 @@ fun RowSpec.height(): Dp {
     val density = LocalDensity.current
     return heightDp { lineSp -> with(density) { lineSp.sp.toDp().value } }.dp
 }
+
+/** Little room for words here ([Tight]). */
+@Composable
+fun isTight(): Boolean = LocalConfiguration.current.let { Tight.isTight(it.screenWidthDp.toFloat(), it.fontScale) }
+
+/** maxLines for a text of a list row that has [normal] lines on a roomy screen. */
+@Composable
+fun lines(normal: Int): Int = Tight.lines(normal, isTight())
+
+/** The one height of this kind of row; on a [Tight] screen as tall as its words, and still tall enough to tap. */
+@Composable
+fun Modifier.rowHeight(spec: RowSpec): Modifier =
+    if (isTight()) heightIn(min = spec.minDp.dp).height(IntrinsicSize.Min) else height(spec.height())
+
+/** A button in such a row: 48dp, or taller where its words wrap. */
+@Composable
+fun Modifier.rowButtonHeight(): Modifier = if (isTight()) heightIn(min = 48.dp) else height(48.dp)
 
 /**
  * Puts [text] on the clipboard. Android 13 and later show their own "Copied"

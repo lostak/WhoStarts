@@ -1,0 +1,67 @@
+"""WhoStarts on phones that are hard to fit on: a small one with bigger letters, the biggest letters, the biggest display size, and on its side.
+Every page is swept to its end: nothing beside the screen, nothing under the bars, no word cut into a column of letters. Its pictures are in the log.
+phone.py and the looking (whole) come from lostak/powder-report's android-check folder: see .github/workflows/phone-check.yml."""
+import re, sys, time
+from phone import Phone, sh
+
+g = Phone("com.lostak.whostarts", "com.example.pooltracker.MainActivity")
+KINDS = {"small": ("720x1280", 320, 1.3, 0), "biggest letters": ("1080x2400", 420, 2.0, 0), "biggest display": ("1080x2400", 540, 1.0, 0), "on its side": ("1080x2400", 420, 1.0, 1)}
+sh("settings put system accelerometer_rotation 0")
+
+
+def whole(name, sweeps=2):
+    for i in range(sweeps + 1):
+        g.look(); g.shot(f"{name} {i + 1}"); top, nav = g.bars(); w, h = map(int, re.search(r"cur=(\d+)x(\d+)", sh("dumpsys window displays")).groups())
+        mine = [n for n in g.nodes if n["package"] == g.p and n["text"] and n["y2"] > n["y1"] and n["x2"] > n["x1"]]
+        out = [n["text"][:30] for n in mine if n["x1"] < 0 or n["x2"] >= w and n["x1"] > 0]
+        g.ok(mine and not out, f"{name}: nothing runs off the side {out[:6]}")
+        # a dialog's buttons stand above the bar at the bottom; only the first screen's list and the scoreboard's colors go on under it
+        under = [n["text"][:30] for n in mine if n["y1"] < nav < n["y2"] - 3 or n["y1"] >= nav]
+        g.ok("first screen" in name or "scoreboard" in name or not under, f"{name}: nothing under the navigation bar {under[:6]}")
+        # a long word in a narrow, tall box stands letter by letter
+        stacked = [(n["text"][:30], n["x2"] - n["x1"], n["y2"] - n["y1"]) for n in mine if "TextView" in n["class"] and max(map(len, n["text"].split())) >= 4 and n["y2"] - n["y1"] > 3.2 * (n["x2"] - n["x1"])]
+        g.ok(not stacked, f"{name}: no word stands letter by letter {stacked[:4]}")
+        was = g.words()
+        sh(f"input swipe {w // 2} {int(h * .72)} {w // 2} {int(h * .32)} 400"); time.sleep(1.5); g.look()
+        if g.words() == was:
+            break
+
+
+g.settle(); g.install(sys.argv[1]); g.open()
+g.ok(g.wait("Add your first matchup", 60), "a new phone opens on 'Add your first matchup'")
+g.press("Add your first matchup", wait=3); g.look()
+box = [b for b in g.nodes if "EditText" in b["class"] and b["y2"] - b["y1"] > 40]
+if g.ok(box, "a box to type in"):
+    named = [n for n in g.nodes if n["text"] == "Player name"]
+    at = next((b for b in sorted(box, key=lambda b: b["y1"]) if any(b["x1"] <= n["x1"] and b["y1"] - 30 <= (n["y1"] + n["y2"]) // 2 <= b["y2"] for n in named)), box[0])
+    g.tap(at, 2); g.type("Christopher"); time.sleep(1)
+    for _ in range(2):
+        sh("input tap 1000 2180"); time.sleep(2)
+    g.type("Alexandria"); time.sleep(1); g.press("Add", wait=3)
+g.ok(g.wait("Christopher", 15), "the matchup is there")
+if g.wait("Hide tips", 3):
+    g.press("Hide tips", wait=2)
+for who in ("Christopher", "Christopher", "Alexandria"):
+    g.press(who, wait=1.5); g.press(who + " won", wait=3)
+
+WAYS = {"player leaderboard": ["Player leaderboard"], "a player": ["Player leaderboard", ".*Christopher.*"], "scoreboard": ["Scoreboard"], "matchup settings": ["Matchup settings"], "new matchup": ["Add matchup"],
+        "more options": ["More options"], "new tournament": ["More options", "Tournaments", "New tournament"], "game night": ["More options", "Game night"]}
+for kind, (size, dpi, letters, side) in KINDS.items():
+    print("=====", kind); g.close()
+    sh(f"wm size {size}"); sh(f"wm density {dpi}"); sh(f"settings put system font_scale {letters}"); sh(f"settings put system user_rotation {side}"); time.sleep(8); g.settle()
+    g.open(6); g.ok(g.wait(".*Christopher.*", 30), f"{kind}: the matchup is on screen"); whole(f"{kind}: first screen")
+    for page, way in WAYS.items():
+        g.close(); g.open(5); g.wait("More options", 20); there = True
+        for step in way:
+            for _ in range(5):                      # with big letters it may be further down
+                if g.wait(step, 3):
+                    break
+                sh("input swipe 360 900 360 500 300"); time.sleep(1)
+            there = there and bool(g.press(step, wait=2.5))
+        if g.ok(there, f"{kind}: {page} can be reached"):
+            whole(f"{kind}: {page}")
+        else:
+            g.shot(f"{kind}: {page} missing")
+for c in ("wm size reset", "wm density reset", "settings put system font_scale 1.0", "settings put system user_rotation 0"):
+    sh(c)
+g.finish()

@@ -189,4 +189,30 @@ class RowHeightsTest {
         }
         assertEquals(RowSpecs.TOURNAMENT_PICK.heightDp(1.5f), RowSpecs.NIGHT_PICK.heightDp(1.5f), eps)
     }
+
+    @Test fun rowsWrapWhereThereIsLittleRoomForWords() {
+        // (screen in dp, Android's font size): a Pixel as it comes is roomy, one step of bigger letters too
+        for ((w, font) in listOf(411 to 1f, 411 to 1.1f, 393 to 1f, 800 to 2f)) assertEquals("$w at $font", false, Tight.isTight(w.toFloat(), font))
+        for ((w, font) in listOf(411 to 1.15f, 411 to 2f, 320 to 1f, 360 to 1.3f)) assertEquals("$w at $font", true, Tight.isTight(w.toFloat(), font))
+        assertEquals(1, Tight.lines(1, false))
+        assertEquals(Int.MAX_VALUE, Tight.lines(1, true))
+    }
+
+    @Test fun aLongWordInATeamNameShrinksUntilItFits() {
+        assertEquals(1f, wordFit(100f, 200f), 0f)
+        assertEquals(1f, wordFit(0f, 0f), 0f)
+        assertTrue("fits, with a little air", 300f * wordFit(300f, 200f) <= 200f && 300f * wordFit(300f, 200f) > 190f)
+        assertEquals("never too small to read", WORD_FIT_LEAST, wordFit(1000f, 100f), 0f)
+    }
+
+    @Test fun aLongDialogEndsAboveTheNavigationBar() {
+        // the small phone of qa/tight.py (1280 px, bars of 48 and 48) and a Pixel with three buttons
+        for ((screen, top, bottom) in listOf(Triple(1280, 48, 48), Triple(2400, 132, 126))) {
+            val tall = tallestDialogPx(screen, top, bottom)
+            // its window starts under the top bar; it is centred in the rest of the screen
+            val end = top + (screen - top + tall) / 2
+            assertTrue("$screen: ends at $end", end <= screen - bottom)
+            assertTrue(tall > screen * 0.8)
+        }
+    }
 }

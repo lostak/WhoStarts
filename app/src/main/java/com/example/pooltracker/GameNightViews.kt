@@ -559,7 +559,7 @@ private fun NightStandingRow(s: NightStanding) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RowSpecs.NIGHT_STANDING.height())
+            .rowHeight(RowSpecs.NIGHT_STANDING)
             .clearAndSetSemantics { contentDescription = spoken }
             .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -588,7 +588,7 @@ private fun NightStandingRow(s: NightStanding) {
                     fontSize = 15.sp,
                     lineHeight = LineSp.NAME.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = lines(1),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
@@ -676,7 +676,7 @@ private fun NightTableCard(table: NightTable, onScoreboard: () -> Unit, onWon: (
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RowSpecs.NIGHT_TABLE.height())
+            .rowHeight(RowSpecs.NIGHT_TABLE)
             .clip(RoundedCornerShape(16.dp))
             .background(SurfaceVariant)
             .padding(12.dp)
@@ -689,7 +689,7 @@ private fun NightTableCard(table: NightTable, onScoreboard: () -> Unit, onWon: (
                     fontSize = 15.sp,
                     lineHeight = LineSp.NAME.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = lines(1),
                     overflow = TextOverflow.Ellipsis
                 )
                 RowLine(detail, OnSurfaceMuted)
@@ -712,13 +712,13 @@ private fun NightTableCard(table: NightTable, onScoreboard: () -> Unit, onWon: (
                     contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .rowButtonHeight()
                         .semantics { contentDescription = record }
                 ) {
                     Text(
                         stringResource(R.string.game_night_won, name),
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = lines(1),
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
                     )
@@ -888,7 +888,7 @@ fun StartGameNightDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .toggleable(value = checked, role = Role.Checkbox, onValueChange = { toggle(player) })
-                            .height(RowSpecs.NIGHT_PICK.height()),
+                            .rowHeight(RowSpecs.NIGHT_PICK),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(checked = checked, onCheckedChange = null)
@@ -898,7 +898,7 @@ fun StartGameNightDialog(
                             color = CueCream,
                             lineHeight = LineSp.NAME.sp,
                             modifier = Modifier.weight(1f),
-                            maxLines = 1,
+                            maxLines = lines(1),
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -942,12 +942,12 @@ fun StartGameNightDialog(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { onOpenPast(n) }
-                                .height(RowSpecs.NIGHT_PAST.height())
+                                .rowHeight(RowSpecs.NIGHT_PAST)
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(title, color = CueCream, fontWeight = FontWeight.SemiBold, lineHeight = LineSp.NAME.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(title, color = CueCream, fontWeight = FontWeight.SemiBold, lineHeight = LineSp.NAME.sp, maxLines = lines(1), overflow = TextOverflow.Ellipsis)
                                 RowLine(detail, OnSurfaceMuted)
                             }
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))

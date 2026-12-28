@@ -81,6 +81,21 @@ fun winnerTileHeightDp(teamCount: Int, fontScale: Float): Float {
     return max(base, twoLines)
 }
 
+/** What stands between a team name and the edge of its part of the tile: 4dp around the part and 4dp beside the name, and the line between two. */
+const val WINNER_NAME_INSET_DP = 18f
+
+/** How much smaller (at least [WORD_FIT_LEAST]) a name has to be for its longest word, [wordPx] wide, to fit in [roomPx]. */
+fun wordFit(wordPx: Float, roomPx: Float): Float =
+    if (wordPx <= roomPx || wordPx <= 0f) 1f else (roomPx / wordPx * 0.98f).coerceAtLeast(WORD_FIT_LEAST)
+
+const val WORD_FIT_LEAST = 0.5f
+
+/**
+ * The tallest a dialog can be, in pixels, on a screen [screenPx] high with bars of [topPx] and [bottomPx]: its window
+ * starts under the top bar and is centred in what is left, bottom bar included, so that bar counts on both sides.
+ */
+fun tallestDialogPx(screenPx: Int, topPx: Int, bottomPx: Int): Int = (screenPx - topPx - 2 * bottomPx).coerceAtLeast(screenPx / 2)
+
 /**
  * The size in dp of a round badge with a letter or number in it (a rank, a W or L,
  * a winner's initial), [baseDp] at normal text size and growing with the phone's
