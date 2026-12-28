@@ -21,5 +21,6 @@ class AgeSignalsTest {
         assertFalse(ageSignalsShared(AgeSignalsStatus.NOT_SHARED))
         assertFalse(ageSignalsShared(AgeSignalsStatus.VERIFICATION_REQUIRED))
         assertFalse(ageSignalsShared(AgeSignalsStatus.UNSPECIFIED))
+        assertFalse(ageSignalsShared(null))
     }
 }

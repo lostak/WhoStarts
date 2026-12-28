@@ -24,7 +24,7 @@ fun ageSharingRequired(features: Collection<Int>?): Boolean =
     features?.contains(ApplicableAgeFeature.MANDATORY_SHARING) == true
 
 /** Whether Play will hand over the age range after an access request that ended with [status]. */
-fun ageSignalsShared(status: Int): Boolean = status == AgeSignalsStatus.SHARED
+fun ageSignalsShared(status: Int?): Boolean = status == AgeSignalsStatus.SHARED
 
 object AgeSignalsCheck {
     /** Once per launch: turning the phone recreates the activity but isn't a new launch. */
