@@ -131,7 +131,7 @@ fun mergeBackup(
             val breaker = g.breakerTeam?.let { map.getOrNull(it - 1)?.plus(1) }
             val existing = byTime[g.timestamp]
             when {
-                existing == null -> newGames += GameResult(g.timestamp, winner, breaker)
+                existing == null -> newGames += g.copy(winnerTeam = winner, breakerTeam = breaker)
                 existing.winnerTeam == winner -> alreadyHere++
                 else -> conflicts++
             }

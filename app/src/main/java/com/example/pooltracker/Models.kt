@@ -6,12 +6,14 @@ import java.util.UUID
 /**
  * A single recorded game result: which team won (1-based index) and when, and
  * which team broke (1-based), or null when that isn't known: games saved before
- * the app kept it, or a first game played without a coin toss.
+ * the app kept it, or a first game played without a coin toss. [how] is how it
+ * was won, for the few games somebody noted it (see [HowWon]).
  */
 data class GameResult(
     val timestamp: Long,
     val winnerTeam: Int, // 1-based index into Matchup.teams
-    val breakerTeam: Int? = null
+    val breakerTeam: Int? = null,
+    val how: HowWon? = null
 )
 
 /**
@@ -174,22 +176,25 @@ fun Matchup.withoutResult(result: GameResult): Matchup {
 fun Matchup.withWinnerChanged(result: GameResult, team: Int): Matchup {
     val idx = history.lastIndexOf(result)
     if (idx == -1 || team !in 1..teamCount || result.winnerTeam == team) return this
-    val newHistory = history.toMutableList().apply { this[idx] = result.copy(winnerTeam = team) }
+    // A break and run by the wrong side was nobody's.
+    val how = result.how?.takeIf { it in HowWon.choices(team, result.breakerTeam) }
+    val newHistory = history.toMutableList().apply { this[idx] = result.copy(winnerTeam = team, how = how) }
     return copy(history = newHistory)
 }
 
 /**
  * A copy of this matchup with an earlier [result] corrected: [winner] (1-based)
- * won it and [breaker] broke (1-based, or null for "not known"), keeping its
- * original time. Comes back unchanged (the same instance) when the result isn't
+ * won it, [breaker] broke (1-based, or null for "not known") and it was won by
+ * [how] (dropped if that no longer fits who broke), keeping its original time. Comes back unchanged (the same instance) when the result isn't
  * in the history, a team doesn't exist, or nothing actually changed.
  */
-fun Matchup.withResultFixed(result: GameResult, winner: Int, breaker: Int?): Matchup {
+fun Matchup.withResultFixed(result: GameResult, winner: Int, breaker: Int?, how: HowWon? = result.how): Matchup {
     val idx = history.lastIndexOf(result)
     if (idx == -1 || winner !in 1..teamCount) return this
     if (breaker != null && breaker !in 1..teamCount) return this
-    if (result.winnerTeam == winner && result.breakerTeam == breaker) return this
-    val newHistory = history.toMutableList().apply { this[idx] = result.copy(winnerTeam = winner, breakerTeam = breaker) }
+    val fixed = result.copy(winnerTeam = winner, breakerTeam = breaker, how = how?.takeIf { it in HowWon.choices(winner, breaker) })
+    if (fixed == result) return this
+    val newHistory = history.toMutableList().apply { this[idx] = fixed }
     return copy(history = newHistory)
 }
 

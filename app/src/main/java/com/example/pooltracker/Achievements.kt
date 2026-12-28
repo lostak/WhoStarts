@@ -61,6 +61,8 @@ enum class Badge(
     UNSTOPPABLE("Unstoppable", "Win 10 games in a row", 10, BadgeTier.GOLD, BadgeGroup.RUNS, "in a row"),
     SPOILER("Spoiler", "End an opponent's run of $SPOILER_MIN_RUN+ wins", 1, BadgeTier.SILVER, BadgeGroup.RUNS),
     GIANT_KILLER("Giant killer", "Beat someone rated $GIANT_KILLER_GAP+ above you, one on one", 1, BadgeTier.SILVER, BadgeGroup.RUNS),
+    BREAK_RUN("Break and run", "Break and clear the table", 1, BadgeTier.GOLD, BadgeGroup.RUNS),
+    ON_BREAK("Golden break", "Win a game on the break", 1, BadgeTier.SILVER, BadgeGroup.RUNS),
     RACE_WIN("First past the post", "Win a race", 1, BadgeTier.BRONZE, BadgeGroup.RACES),
     CLEAN_SWEEP("Clean sweep", "Win a race to 3+ without dropping a game", 1, BadgeTier.SILVER, BadgeGroup.RACES),
     HILL_HILL("Hill-hill hero", "Win a race at hill-hill", 1, BadgeTier.SILVER, BadgeGroup.RACES),
@@ -174,7 +176,7 @@ fun badgeBook(
     val tallies = LinkedHashMap<String, Tally>()
     fun tally(key: String, name: String) = tallies.getOrPut(key) { Tally(name) }
 
-    class Game(val time: Long, val order: Int, val m: Int, val winner: Int)
+    class Game(val time: Long, val order: Int, val m: Int, val winner: Int, val how: HowWon?)
     val seatsOf = matchups.map { it.seats() }
     // Each team's players (keys), per matchup.
     val sidesOf = matchups.mapIndexed { i, m ->
@@ -183,7 +185,7 @@ fun badgeBook(
     val games = ArrayList<Game>()
     matchups.forEachIndexed { i, m ->
         for ((key, seat) in seatsOf[i]) tally(key, seat.name)
-        for (r in m.history) if (r.winnerTeam in 1..m.teamCount) games += Game(r.timestamp, games.size, i, r.winnerTeam)
+        for (r in m.history) if (r.winnerTeam in 1..m.teamCount) games += Game(r.timestamp, games.size, i, r.winnerTeam, r.how)
     }
     games.sortWith(compareBy<Game> { it.time }.thenBy { it.order })
 
@@ -231,6 +233,8 @@ fun badgeBook(
             for (b in listOf(Badge.FIRST_WIN, Badge.WINS_10, Badge.WINS_50, Badge.WINS_100)) t.reach(b, t.wins, g.time)
             for (b in listOf(Badge.HAT_TRICK, Badge.ON_FIRE, Badge.UNSTOPPABLE)) t.reach(b, t.run, g.time)
             if (owlHour) t.earn(Badge.NIGHT_OWL, g.time)
+            if (g.how == HowWon.BREAK_RUN) t.earn(Badge.BREAK_RUN, g.time)
+            if (g.how == HowWon.ON_BREAK) t.earn(Badge.ON_BREAK, g.time)
             if (brokenRun >= SPOILER_MIN_RUN && brokenTeam !in seat.teams) t.earn(Badge.SPOILER, g.time)
         }
 

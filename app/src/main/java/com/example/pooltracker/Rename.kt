@@ -152,5 +152,7 @@ data class RenameDone(
     /** The tournaments before the rename (null when the caller didn't touch them). */
     val tournamentsBefore: List<Tournament>? = null,
     /** The game nights before the rename (null when the caller didn't touch them). */
-    val nightsBefore: List<GameNight>? = null
+    val nightsBefore: List<GameNight>? = null,
+    /** The game of Killer before the rename, if there was one. */
+    val killerBefore: KillerGame? = null
 )

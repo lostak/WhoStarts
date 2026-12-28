@@ -20,6 +20,10 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     /** The game night on now, if any. */
     val nightOn: GameNight? get() = gameNights.onNow()
 
+    /** The game of Killer under way, or the last one finished; null when none was ever started. */
+    var killer by mutableStateOf<KillerGame?>(null)
+        private set
+
     /** Every distinct player name seen across all matchups, for autocomplete suggestions. */
     val knownPlayers: List<String>
         get() = matchups
@@ -63,12 +67,39 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         tournaments.addAll(Storage.loadTournaments(app))
         syncTournaments()
         gameNights.addAll(Storage.loadGameNights(app))
+        killer = Storage.loadKiller(app)
         hapticsOn = Storage.loadHaptics(app)
         shotClockSeconds = Storage.loadShotClock(app)
         shotClockBeeps = Storage.loadShotClockBeeps(app)
         themeMode = Storage.loadThemeMode(app)
         dismissedTips = Storage.loadDismissedTips(app)
         dismissedRecap = Storage.loadDismissedRecap(app)
+    }
+
+    /** Start (or go on with) a game of Killer. */
+    fun playKiller(game: KillerGame?) {
+        killer = game
+        Storage.saveKiller(getApplication(), game)
+    }
+
+    /** One shot in the game of Killer; the one that wins it saves the game. */
+    fun killerShot(shot: KillerShot, now: Long = System.currentTimeMillis()) {
+        val next = killer?.after(shot) ?: return
+        val won = next.saved(matchups.toList(), now)
+        if (won != null) {
+            val (_, updated) = won
+            val idx = matchups.indexOfFirst { it.id == updated.id }
+            if (idx == -1) matchups.add(updated) else matchups[idx] = updated
+            persist()
+        }
+        playKiller(won?.first ?: next)
+    }
+
+    /** Take the last shot back, and the game out of the history if that shot had won it. */
+    fun undoKillerShot() {
+        val (before, without) = killer?.undone(matchups.toList()) ?: return
+        if (without != null) replaceAll(without)
+        playKiller(before)
     }
 
     private fun saveGameNights() = Storage.saveGameNights(getApplication(), gameNights.toList())
@@ -96,8 +127,75 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         if (idx == -1) return
         val roster = nightRoster(players)
         if (roster.size < GAME_NIGHT_MIN_PLAYERS || roster == gameNights[idx].players) return
-        gameNights[idx] = gameNights[idx].copy(players = roster)
+        val before = gameNights[idx]
+        gameNights[idx] = before.copy(
+            players = roster,
+            // Newcomers join the back of the winner-stays line; anyone dropped leaves it.
+            stays = before.stays?.withRoster(before.players, roster, System.currentTimeMillis())
+        )
         saveGameNights()
+    }
+
+    private fun changeStays(change: (GameNight) -> WinnerStays?) {
+        val idx = gameNights.indexOfFirst { it.isOn }
+        if (idx == -1) return
+        gameNights[idx] = gameNights[idx].copy(stays = change(gameNights[idx]))
+        saveGameNights()
+    }
+
+    /** Play winner stays on from now, in [order], or (null) stop. */
+    fun setWinnerStays(stays: WinnerStays?) = changeStays { stays }
+
+    /** Someone on the winner-stays line lets the next one go first ([LineMoveKind.SKIP]), leaves or joins. */
+    fun moveInLine(player: String, kind: LineMoveKind, now: Long = System.currentTimeMillis()) =
+        changeStays { it.stays?.with(now, kind, player) }
+
+    /**
+     * [winner] won the game on the winner-stays table. It's saved in the two players' own
+     * one-on-one matchup, like any other game, with the break the line's rule gives.
+     * Two who have never played get a new matchup, put straight in the archive: with six
+     * people in the line there would soon be fifteen new cards on the home screen.
+     */
+    fun recordLineResult(winner: String, now: Long = System.currentTimeMillis()): LoggedGame? {
+        val stays = nightOn?.stays ?: return null
+        val line = stays.line(matchups.toList())
+        val (a, b) = line.pair ?: return null
+        val seat = listOf(a, b).indexOfFirst { playerKey(it) == playerKey(winner) }.takeIf { it != -1 } ?: return null
+        val known = pairingMatchup(matchups.toList(), a, b) ?: return null
+        val idx = matchups.indexOfFirst { it.id == known.id }
+        val m = if (idx == -1) known.copy(archived = true) else matchups[idx]
+        fun teamOf(name: String) = if (m.oneOnOneKeys()!!.first == playerKey(name)) 1 else 2
+        val breaker = line.breaker?.let { teamOf(listOf(a, b)[it]) }
+        // The line first: a game is only sure to count for it once its time is noted.
+        val (updated, result) = m.withResultRecorded(teamOf(listOf(a, b)[seat]), now, breaker) ?: return null
+        changeStays { it.stays?.copy(logged = stays.logged + now) }
+        if (idx == -1) matchups.add(updated) else matchups[idx] = updated
+        persist()
+        return LoggedGame(m.id, result, loggedMessage(m.id, result), addedMatchup = idx == -1)
+    }
+
+    /** The bar for a game logged on the night's screen: "Ann won · Cy is up" from the line, otherwise who breaks next. */
+    fun loggedMessage(matchupId: String, result: GameResult): String {
+        val m = matchups.firstOrNull { it.id == matchupId } ?: return ""
+        val stays = nightOn?.stays?.takeIf { result.timestamp in it.logged } ?: return m.resultMessageWithBreak()
+        return m.lineMessage(stays.line(matchups.toList()))
+    }
+
+    /** Undo a game just logged; a matchup made only for it goes too. */
+    fun undoLogged(game: LoggedGame) {
+        undoResult(game.matchupId, game.result)
+        if (!game.addedMatchup) return
+        if (matchups.removeAll { it.id == game.matchupId && it.history.isEmpty() }) persist()
+    }
+
+    /** Note how a game just saved was won (the same one again clears it). Returns the game as it's saved now. */
+    fun noteHowWon(matchupId: String, result: GameResult, how: HowWon): GameResult? {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        if (idx == -1) return null
+        val (updated, noted) = matchups[idx].withHowWon(result, how) ?: return null
+        matchups[idx] = updated
+        persist()
+        return noted
     }
 
     /** End the night that's on at [now]. Returns the ended night (for the recap and Undo), or null. */
@@ -222,7 +320,10 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         // Game nights' lists follow too.
         val nightsBefore = gameNights.toList()
         replaceGameNights(nightsBefore.withPlayerRenamed(from, to))
-        return RenameDone(plan, replaceAll(plan.matchups), tournamentsBefore, nightsBefore)
+        // And a game of Killer still going.
+        val killerBefore = killer
+        killerBefore?.let { playKiller(it.renamed(playerKey(from), cleanPlayerName(to))) }
+        return RenameDone(plan, replaceAll(plan.matchups), tournamentsBefore, nightsBefore, killerBefore)
     }
 
     /** Swap every game night for [list] (a restore, a rename, or their Undo). Returns what was there before. */
@@ -239,6 +340,7 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     fun undoRename(done: RenameDone) {
         done.tournamentsBefore?.let { replaceTournaments(it) }
         done.nightsBefore?.let { replaceGameNights(it) }
+        done.killerBefore?.let { playKiller(it) }
         replaceAll(done.before)
     }
 
@@ -479,12 +581,12 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     val standings: List<PlayerStanding>
         get() = playerStandings(matchups)
 
-    /** Correct an earlier [result]: who really won and who broke ([breaker] null for "not known"). */
-    fun fixResult(matchupId: String, result: GameResult, winner: Int, breaker: Int?) {
+    /** Correct an earlier [result]: who really won, who broke ([breaker] null for "not known") and [how] it was won. */
+    fun fixResult(matchupId: String, result: GameResult, winner: Int, breaker: Int?, how: HowWon?) {
         val idx = matchups.indexOfFirst { it.id == matchupId }
         if (idx == -1) return
         val current = matchups[idx]
-        val updated = current.withResultFixed(result, winner, breaker)
+        val updated = current.withResultFixed(result, winner, breaker, how)
         if (updated === current) return
         matchups[idx] = updated
         persist()

@@ -406,6 +406,17 @@ class QaScreens {
         night("33-game-night-end", pages = 1) { openNight(); tapScrolling(By.text("End night")) }
         night("34-game-night-start", pages = 4, nights = emptyList()) { menu("Game night") }
         night("35-game-night-recap", pages = 2, nights = ended)
+        // Winner stays on: setting it up, the table and its line, a chip's menu, and a win with how it was won.
+        val line = listOf(on[0].copy(stays = WinnerStays(startedAt = now - 150 * minute, order = roster + "Christopher-James", maxRun = 3)))
+        night("36-winner-stays-setup", pages = 3) { openNight(); tap(By.text("Set up")); tap(By.text("Luis")); tap(By.text("Jess")) }
+        night("37-winner-stays", pages = 2, nights = line) { openNight() }
+        night("38-winner-stays-menu", pages = 1, nights = line) { openNight(); tapScrolling(By.descContains("1st in line")) }
+        night("39-winner-stays-won", pages = 1, nights = line) { openNight(); tap(By.descStartsWith("Record a win for ")); tap(By.text("Lost on the 8")); Thread.sleep(600) }
+        // Killer: setting it up with the night's players, a game going, and one won.
+        val startKiller = { menu("Killer"); tapScrolling(By.text("1 life")); tap(By.text("Start")) }
+        night("50-killer-setup", pages = 3) { menu("Killer") }
+        night("51-killer", pages = 1) { startKiller(); listOf("Missed", "Potted").forEach { tap(By.text(it)); Thread.sleep(800) } }
+        night("52-killer-won", pages = 1) { startKiller(); repeat(roster.size - 1) { tap(By.text("Missed")); Thread.sleep(800) } }
         screen("22-recap", nightAfter(), pages = 2)
         screen("23-coin-flip", fresh(), tips = true, pages = 1) { tapScrolling(By.textContains("Flip a coin")); tap(By.text("Flip")); Thread.sleep(3_500) }
         screen("24-first-matchup-tip", fresh(), tips = true, pages = 2)

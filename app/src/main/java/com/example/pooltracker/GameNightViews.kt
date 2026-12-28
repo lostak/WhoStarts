@@ -2,6 +2,7 @@
 
 package com.example.pooltracker
 
+import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,7 +57,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -94,8 +94,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -103,7 +103,13 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /** A game just logged from the night's screen: where, the result (for Undo) and the "Ann won" message. */
-data class LoggedGame(val matchupId: String, val result: GameResult, val message: String)
+data class LoggedGame(
+    val matchupId: String,
+    val result: GameResult,
+    val message: String,
+    /** The matchup was made for this game (two who'd never played), so Undo takes it away again. */
+    val addedMatchup: Boolean = false
+)
 
 /** "19:30" or "7:30 PM", as the phone tells the time. */
 private fun clockTime(time: Long, zone: ZoneId): String =
@@ -126,7 +132,7 @@ private fun leaderLabel(recap: NightRecap): String =
  * who leads), and everyone's won–lost. Tap it to log games and see the standings.
  */
 @Composable
-fun GameNightCard(recap: NightRecap, standings: List<NightStanding>, onOpen: () -> Unit) {
+fun GameNightCard(recap: NightRecap, standings: List<NightStanding>, line: TableLine?, onOpen: () -> Unit) {
     val session = recap.session
     val (leader, stat) = recap.liveLeader()
     val label = leaderLabel(recap)
@@ -137,13 +143,15 @@ fun GameNightCard(recap: NightRecap, standings: List<NightStanding>, onOpen: () 
         session.gamesAndLength(),
         if (recap.mvps.isNotEmpty()) "$label: $leader, $stat" else leader
     ) + if (records.isEmpty()) "" else " $records"
+    // Winner stays on: who's playing, and who should be putting their chalk down.
+    val table = line?.summary()
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onOpen)
             .clearAndSetSemantics {
-                contentDescription = spoken
+                contentDescription = spoken + (table?.let { " $it." } ?: "")
                 role = Role.Button
                 onClick(label = openLabel) { onOpen(); true }
             },
@@ -168,6 +176,10 @@ fun GameNightCard(recap: NightRecap, standings: List<NightStanding>, onOpen: () 
             }
             Text(leader, color = CueCream, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             stat?.let { Text(it, color = BrassLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            table?.let {
+                Spacer(modifier = Modifier.height(8.dp))
+                NightFact(stringResource(R.string.winner_stays_on_table), it)
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -192,8 +204,8 @@ fun GameNightCard(recap: NightRecap, standings: List<NightStanding>, onOpen: () 
 }
 
 /**
- * The game night's own screen: the MVP so far, the night's standings, who's up
- * next, and every table with a "Ann won" button per team, so a game is logged
+ * The game night's own screen: the MVP so far, the winner-stays table and its
+ * line when they're playing that, the night's standings, who's up next, and every table with a "Ann won" button per team, so a game is logged
  * with one tap (with Undo). Share, Copy, changing who's playing and ending the
  * night are in its top bar.
  */
@@ -204,7 +216,11 @@ fun GameNightDialog(
     now: Long,
     zone: ZoneId,
     onGameWon: (matchupId: String, team: Int) -> LoggedGame?,
-    onUndoGame: (matchupId: String, result: GameResult) -> Unit,
+    onLineWon: (winner: String) -> LoggedGame?,
+    onHowWon: (LoggedGame, HowWon) -> LoggedGame?,
+    onUndoGame: (LoggedGame) -> Unit,
+    onWinnerStays: (WinnerStays?) -> Unit,
+    onMoveInLine: (player: String, kind: LineMoveKind) -> Unit,
     onAddPairing: (String, String) -> Unit,
     onScoreboard: (matchupId: String) -> Unit,
     onEditPlayers: () -> Unit,
@@ -217,6 +233,10 @@ fun GameNightDialog(
     val standings = remember(night, session) { night.standings(session) }
     val tables = remember(night, matchups, now) { night.tables(matchups, now) }
     val nextUp = remember(night, session) { night.nextUp(session) }
+    val line = remember(night, matchups) { night.stays?.line(matchups) }
+    var showStartLine by rememberSaveable { mutableStateOf(false) }
+    // A second tap within a moment is a bounce: by then the next game's names are on the buttons.
+    var lineSavedAt by remember { mutableStateOf<Long?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     var showPairing by rememberSaveable { mutableStateOf(false) }
@@ -225,7 +245,7 @@ fun GameNightDialog(
     val undoLabel = stringResource(R.string.action_undo)
     val shareTitle = stringResource(R.string.game_night_share_title)
     val copiedMessage = stringResource(R.string.game_night_copied)
-    val shareText = { night.liveShareText(recap, standings) }
+    val shareText = { night.liveShareText(recap, standings, line) }
 
     // The tables keep their places while the screen is open, so a button never moves from
     // under a finger mid-night; a table that's new (a pairing just added) goes on top.
@@ -236,21 +256,48 @@ fun GameNightDialog(
     val byId = tables.associateBy { it.matchup.id }
     val shown = shownIds.mapNotNull { byId[it] }
 
-    val logGame: (Matchup, Int) -> Unit = { m, team ->
-        val logged = onGameWon(m.id, team)
-        if (logged != null) {
-            scope.launch {
+    // "Ann won" with Undo and how it was won; saying how puts the bar up afresh with it noted.
+    val showLogged: (LoggedGame) -> Unit = { first ->
+        scope.launch {
+            var logged: LoggedGame? = first
+            while (logged != null) {
+                val game: LoggedGame = logged
+                var picked: HowWon? = null
                 snackbar.currentSnackbarData?.dismiss()
-                val action = snackbar.showSnackbar(logged.message, actionLabel = undoLabel, duration = SnackbarDuration.Short)
-                if (action == SnackbarResult.ActionPerformed) onUndoGame(logged.matchupId, logged.result)
+                val action = withTimeoutOrNull(RESULT_BAR_MS) {
+                    snackbar.showSnackbar(
+                        ResultSnackbarVisuals(
+                            game.message,
+                            undoLabel,
+                            rematchDescription = null,
+                            howChoices = HowWon.choices(game.result.winnerTeam, game.result.breakerTeam),
+                            how = game.result.how,
+                            onHow = { picked = it; snackbar.currentSnackbarData?.dismiss() }
+                        )
+                    )
+                }
+                if (action == SnackbarResult.ActionPerformed) {
+                    onUndoGame(game)
+                    lineSavedAt = null
+                }
+                logged = picked?.let { onHowWon(game, it) }
             }
         }
     }
+    val logGame: (Matchup, Int) -> Unit = { m, team -> onGameWon(m.id, team)?.let(showLogged) }
+    val logLine: (String) -> Unit = { winner ->
+        val at = SystemClock.elapsedRealtime()
+        if (scoreboardTakesTap(lineSavedAt, at)) {
+            lineSavedAt = at
+            onLineWon(winner)?.let(showLogged)
+        }
+    }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = screenDialogProperties()) {
         // Clear of the status bar, nav bar and any cutout; a readable width on a tablet.
         Box(
             modifier = Modifier
+                .screenDialog()
                 .closeOnEscape(onClose = onDismiss)
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -333,10 +380,19 @@ fun GameNightDialog(
                     ) {
                         LeaderBanner(recap)
 
+                        if (line != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            WinnerStaysCard(line, onWon = logLine, onMove = onMoveInLine, onStop = { onWinnerStays(null) })
+                        } else if (night.players.size >= WINNER_STAYS_MIN_PLAYERS) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            WinnerStaysOffer(onStart = { showStartLine = true })
+                        }
+
                         NightHeading(stringResource(R.string.game_night_standings))
                         standings.forEach { s -> NightStandingRow(s) }
 
-                        nextUp?.let { (a, b) ->
+                        // With a line, who plays next is settled.
+                        if (line == null) nextUp?.let { (a, b) ->
                             val pairShown = shown.any { it.matchup.isOneOnOne(a, b) }
                             Spacer(modifier = Modifier.height(8.dp))
                             UpNextCard(a, b, canSetUp = !pairShown, onSetUp = { onAddPairing(a, b) })
@@ -364,12 +420,25 @@ fun GameNightDialog(
                             Text(stringResource(R.string.game_night_end), fontWeight = FontWeight.Bold)
                         }
                         // Room above the snackbar.
-                        Spacer(modifier = Modifier.height(72.dp))
+                        Spacer(modifier = Modifier.height(176.dp))
                     }
                 }
-                SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)) { Snackbar(it) }
+                SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter)) { data ->
+                    (data.visuals as? ResultSnackbarVisuals)?.let { ResultSnackbar(data, it) } ?: Snackbar(data)
+                }
             }
         }
+    }
+
+    if (showStartLine && night.players.size >= WINNER_STAYS_MIN_PLAYERS) {
+        StartWinnerStaysDialog(
+            players = night.players,
+            onStart = {
+                showStartLine = false
+                onWinnerStays(it)
+            },
+            onDismiss = { showStartLine = false }
+        )
     }
 
     if (showPairing) {
@@ -466,6 +535,10 @@ private fun LeaderBanner(recap: NightRecap) {
         recap.session.raceLine()?.let { line ->
             Spacer(modifier = Modifier.height(4.dp))
             NightFact(stringResource(R.string.races), line)
+        }
+        recap.session.finishesLine()?.let { line ->
+            Spacer(modifier = Modifier.height(4.dp))
+            NightFact(stringResource(R.string.finishes), line)
         }
     }
 }
@@ -931,6 +1004,7 @@ fun PastGameNightDialog(recap: NightRecap, now: Long, zone: ZoneId, badges: Stri
                 }
                 recap.bestRunLine()?.let { Spacer(modifier = Modifier.height(8.dp)); NightFact(stringResource(R.string.best_run), it) }
                 session.raceLine()?.let { Spacer(modifier = Modifier.height(4.dp)); NightFact(stringResource(R.string.races), it) }
+                session.finishesLine()?.let { Spacer(modifier = Modifier.height(4.dp)); NightFact(stringResource(R.string.finishes), it) }
                 badges?.let { Spacer(modifier = Modifier.height(4.dp)); NightFact(stringResource(R.string.new_badges), it) }
                 Spacer(modifier = Modifier.height(10.dp))
                 rankedShareLines(session.standings).forEach { line ->

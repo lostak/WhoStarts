@@ -114,8 +114,8 @@ class ShortcutsSourceTest {
     @Test fun everySingleLineFieldSubmitsOnEnter() {
         val fields = calls(Regex("""(?<![\w.])(?:Outlined)?TextField\(""")).filter { "singleLine = true" in it.third }
         // Team name and player (add matchup, matchup settings), rename, tournament name and add player,
-        // and the game night's add player.
-        assertEquals(6, fields.size)
+        // and the add player of a game night and of Killer.
+        assertEquals(7, fields.size)
         val missing = fields.filterNot { "submitOnEnter(" in it.third }.map { "${it.first}:${it.second}" }
         assertTrue("Single-line fields without submitOnEnter:\n  " + missing.joinToString("\n  "), missing.isEmpty())
     }
@@ -123,7 +123,7 @@ class ShortcutsSourceTest {
     /** On a real phone (Dec 26 2026) New matchup's Add button lay under the keyboard, and names began with a small letter. */
     @Test fun everyDialogWithNamesToTypeStaysAboveThePhonesKeyboard() {
         val forms = calls(Regex("""(?<![\w.])AlertDialog\(""")).filter { "TextField(" in it.third || "TeamDraftEditor(" in it.third }
-        assertEquals("New matchup, Matchup settings, rename, new tournament, game night", 5, forms.size)
+        assertEquals("New matchup, Matchup settings, rename, new tournament, game night, Killer", 6, forms.size)
         val low = forms.filterNot { "Modifier.formDialog()" in it.third && "properties = formDialogProperties()" in it.third }.map { "${it.first}:${it.second}" }
         assertTrue("Forms whose buttons the keyboard covers:\n  " + low.joinToString("\n  "), low.isEmpty())
         val main = sources.getValue("MainActivity.kt")
@@ -131,6 +131,19 @@ class ShortcutsSourceTest {
         val fields = calls(Regex("""(?<![\w.])(?:Outlined)?TextField\(""")).filter { "singleLine = true" in it.third }
         val small = fields.filterNot { "KeyboardCapitalization.Words" in it.third || "keyboardOptions = nameKeyboard(" in it.third }.map { "${it.first}:${it.second}" }
         assertTrue("Name fields that start with a small letter:\n  " + small.joinToString("\n  "), small.isEmpty())
+    }
+
+    /** On a real phone (Dec 27 2026) the game night's result bar had its Undo below the bottom of the screen. */
+    @Test fun aDialogThatIsAScreenCoversExactlyTheScreen() {
+        val screens = sources.flatMap { (file, src) ->
+            Regex("""(?<![\w.])Dialog\(onDismissRequest""").findAll(src).map { m ->
+                val args = balanced(src, src.indexOf('(', m.range.first))
+                Triple("$file:${lineOf(src, m.range.first)}", args, balanced(src, src.indexOf('{', m.range.first + args.length)))
+            }.toList()
+        }.filter { "properties" in it.second }
+        assertEquals("game night and tournament", 2, screens.size)
+        val wrong = screens.filterNot { "properties = screenDialogProperties()" in it.second && ".screenDialog()" in it.third && "windowInsetsPadding(WindowInsets.safeDrawing)" in it.third }.map { it.first }
+        assertTrue("Screens Android can push past the bottom:\n  " + wrong.joinToString("\n  "), wrong.isEmpty())
     }
 
     @Test fun aNewTeamHasABoxForANameFromTheStart() {

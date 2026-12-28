@@ -174,4 +174,100 @@ if g.ok(won, "the widget has a button for Mike"):
     g.tap(won, 4); g.shot("widget-tapped"); g.open(5); g.wait("Mike", 20)
     g.ok(reaches((3, 1)), f"a win tapped on the widget is in the app {score()}")
 g.back(2); g.ok(g.on_top() != g.p, "Back on the first screen leaves the app")
+
+# ---- a game night with winner stays on: a third name typed in, the line set up, and three wins logged on it. After each one
+# the loser is at the back and the next one up is at the table, also after Undo and after the app was closed.
+def at_table(holder, challenger, waiting, what):
+    """Who the two big buttons and the line show."""
+    end = time.time() + 12
+    while True:
+        g.look(); seats = [n["text"] for n in g.nodes if n["text"].startswith("Record a win for ")][:2]
+        first = g.find(".*, 1st in line"); right = (len(seats) == 2 and any(re.match(rf"Record a win for {holder}\. (Stays on|\d+ in a row)", s) for s in seats)
+            and any(re.match(rf"Record a win for {challenger}\. Challenger", s) for s in seats) and (first["text"] if first else "") == (waiting and waiting + ", 1st in line"))
+        if right or time.time() > end:
+            return g.ok(right, f"{what}: {holder} stays on, {challenger} is up, {waiting or 'nobody'} waits {seats, first and first['text']}")
+        time.sleep(1.5)
+
+
+g.open(5); g.wait("Mike", 20)
+g.press("More options"); g.press("Game night", wait=2.5); g.wait("Start game night", 10)
+if g.ok(boxes("Add a player"), "the night's form has a box for a new name"):
+    g.tap(boxes("Add a player")[0], 3); g.type("Cy"); corner(); g.back(3); g.look()
+    g.ok(g.find("Cy"), "Cy is on the list"); g.shot("night-form")
+g.press("Start game night", wait=3)
+if not g.wait("Standings", 6):
+    g.press("Game night, .*", wait=3)
+g.ok(g.wait("Winner stays on", 10), "three players: the night offers winner stays on"); fits("game night")
+g.press("Set up", wait=3); g.ok(g.wait("First game: .*", 8), "setting up the line opens")
+for who in ("Mike", "Ana", "Cy"):                   # the names behind the dialog aren't in reach, so these are its chips
+    g.press(who, wait=1)
+g.look(); g.ok(g.find("First game: Mike vs Ana"), "the first two tapped play first"); g.shot("line-setup"); fits("line setup")
+g.press("Start", wait=2.5)
+g.ok(g.wait("Record a win for Mike.*", 8) and g.find("Record a win for Ana.*") and g.find("Cy, 1st in line"), "Mike and Ana at the table, Cy waits"); g.shot("line")
+g.press("Record a win for Mike.*", wait=1); bar = g.wait("Mike won.*", 6); print("bar:", bar and bar["text"]); g.shot("line-won")
+g.ok(bar and "Cy is up" in bar["text"], "the bar says who is up next")
+g.press("Lost on the 8", seconds=5, wait=1); g.ok(g.wait("Mike won.*Ana lost it on the 8.*", 6), "one tap says how it was won")
+at_table("Mike", "Cy", "Ana", "first game")
+g.press("Record a win for Cy.*", wait=1.5); at_table("Cy", "Ana", "Mike", "second game")
+g.press("Undo", seconds=6, wait=1); at_table("Mike", "Cy", "Ana", "Undo")
+g.press("Record a win for Cy.*", wait=1.5); at_table("Cy", "Ana", "Mike", "second game again")
+g.press("Record a win for Cy.*", wait=1.5); at_table("Cy", "Mike", "Ana", "third game")
+closed_by_android(); g.look()
+if not g.find("Record a win for .*"):               # the night's own screen need not be the one that comes back
+    g.press("Game night, .*", seconds=20, wait=3)
+at_table("Cy", "Mike", "Ana", "after Android closed the app"); fits("the line"); g.shot("line-after")
+if g.press("Ana, 1st in line", wait=2):
+    g.ok(g.wait("Ana leaves the line", 6), "a waiting name opens its menu"); g.back(2); g.look()
+    g.ok(not g.find("Ana leaves the line") and g.find("Ana, 1st in line"), "Back closes that menu, not the night")
+    g.press("Ana, 1st in line", wait=2); g.press("Ana leaves the line", wait=2); at_table("Cy", "Mike", "", "Ana went home")
+g.close(); g.open(6); g.wait("Mike", 20)
+g.ok(reaches((4, 1)), f"the line's games are in the matchup too {score()}"); g.shot("home-after-line")
+
+# ---- Killer: a life each fewer for a miss, the turn goes round, Undo, Android closing the app, the last one left wins and it's saved
+def shooting(who, lives, what):
+    end = time.time() + 10
+    while True:
+        g.look(); said = [n["text"] for n in g.nodes]; now = said[said.index("To shoot") + 1:] if "To shoot" in said else []
+        if (now[:2] == [who, lives]) or time.time() > end:
+            return g.ok(now[:2] == [who, lives], f"{what}: {who} to shoot with {lives} {now[:3]}")
+        time.sleep(1.5)
+
+
+g.press("More options"); g.press("Killer", wait=3); g.ok(g.wait("Lives each", 8), "setting up Killer opens")
+for who in ("Mike", "Ana", "Cy"):                   # the night's two are in already: Cy joins them, last to shoot
+    if not g.find(rf"\d  {who}"):
+        g.press(who, wait=1.5); g.look()
+g.ok(g.find("1  Mike") and g.find("3  .*"), f"three are playing {[w for w in g.words() if re.match(r'[0-9]  ', w)]}"); g.shot("killer-setup"); fits("Killer's form")
+order = [g.find(rf"{i}  .*")["text"][3:] for i in (1, 2, 3) if g.find(rf"{i}  .*")]
+g.press("Start", wait=3); a, b, c = (order + ["?"] * 3)[:3]
+shooting(a, "3 lives", "first shot"); fits("Killer"); g.shot("killer")
+g.press("Missed", wait=1.5); shooting(b, "3 lives", "after a miss"); g.ok(g.find(f"{a}, 2 lives"), f"{a} has lost one")
+g.press("Potted the black.*", wait=1.5); shooting(c, "3 lives", "after the black"); g.ok(g.find(f"{b}, 4 lives"), f"{b} has gained one")
+g.press("Undo the last shot", wait=1.5); shooting(b, "3 lives", "Undo")
+closed_by_android(); g.look()
+if not g.find("To shoot"):
+    g.wait("More options", 20); g.press("More options"); g.press("Killer", wait=3)
+shooting(b, "3 lives", "after Android closed the app")
+sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); g.look(); g.shot("killer-sideways")
+g.ok(g.find("Missed") and g.find("Potted") and g.find(b), "on its side the buttons and the name are there"); fits("Killer sideways")
+sh("settings put system user_rotation 0"); time.sleep(5)
+g.press("Potted", wait=1.5); g.press("Missed", wait=1.5); shooting(a, "2 lives", "round again")
+for who in (a, b, c, a, b, c):                      # everyone misses: the first is out first, and the second has one more than the third
+    g.press("Missed", wait=1.5)
+g.ok(g.wait("Winner", 8) and g.find(b), f"{b} is the last one left"); g.shot("killer-won"); fits("Killer won")
+g.press("Undo the last shot", wait=1.5); g.ok(g.wait("To shoot", 6), "Undo works on the winning shot too")
+g.press("Missed", wait=1.5); g.ok(g.wait("Winner", 8), "won again"); g.back(2)
+g.ok(g.on_top() == g.p and g.wait("More options", 8), "Back closes Killer, not the app")
+g.press("Player leaderboard", wait=3); g.look(); print("leaderboard:", g.words()); g.shot("leaderboard-after-killer"); fits("leaderboard"); g.back(2)
+
+# ---- the tall ones: longer than the screen, they still end above the navigation bar
+for way in (["History .*"], ["More options", "Year in review"], ["More options", "Achievements", ".*Mike.*"], ["More options", "Achievements"]):
+    for step in way:
+        g.press(step, wait=2.5)
+    g.look(); g.shot("tall-" + re.sub(r"\W+", "-", way[-1].lower()).strip("-")); fits(" > ".join(way))
+    for _ in way:
+        if not g.find("More options"):
+            g.back(2); g.look()
+g.press("Game night, .*", wait=3); g.press("Record a win for Mike.*", wait=1); g.ok(g.wait("Undo", 6), "the bar on the game night shows Undo"); fits("the night's result bar"); g.shot("night-bar")
+g.press("Undo", seconds=4, wait=1); at_table("Cy", "Mike", "", "taken back")
 g.finish()

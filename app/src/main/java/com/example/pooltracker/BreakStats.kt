@@ -47,10 +47,10 @@ data class BreakStats(
 
 /** The break stats for this matchup's games (filter the matchup first for one period). */
 fun Matchup.breakStats(): BreakStats {
-    val known = history.filter { it.breakerTeam != null && it.breakerTeam in 1..teamCount }
+    val known = history.filter { it.brokenBy != null && it.brokenBy in 1..teamCount }
     val teams = (1..teamCount).map { t ->
-        val mine = known.filter { it.breakerTeam == t }
-        val others = known.filter { it.breakerTeam != t }
+        val mine = known.filter { it.brokenBy == t }
+        val others = known.filter { it.brokenBy != t }
         TeamBreakRecord(
             team = t,
             breaks = mine.size,
@@ -61,7 +61,7 @@ fun Matchup.breakStats(): BreakStats {
     }
     return BreakStats(
         games = known.size,
-        breakerWins = known.count { it.winnerTeam == it.breakerTeam },
+        breakerWins = known.count { it.winnerTeam == it.brokenBy },
         totalGames = history.size,
         teamCount = teamCount,
         teams = teams

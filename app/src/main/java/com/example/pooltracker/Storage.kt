@@ -182,6 +182,19 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_KILLER = "killer_json"
+
+    /** The game of Killer under way (or the last one finished), or null (see Killer.kt). */
+    fun loadKiller(context: Context): KillerGame? =
+        decodeKiller(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_KILLER, null))
+
+    fun saveKiller(context: Context, game: KillerGame?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .apply { if (game == null) remove(KEY_KILLER) else putString(KEY_KILLER, game.encode()) }
+            .apply()
+    }
+
     private const val KEY_TOURNAMENTS = "tournaments_json"
 
     /** Every tournament, under way and finished (see Tournament.kt). */
@@ -352,6 +365,7 @@ object Storage {
                 hObj.put("timestamp", h.timestamp)
                 hObj.put("winnerTeam", h.winnerTeam)
                 if (h.breakerTeam != null) hObj.put("breakerTeam", h.breakerTeam)
+                if (h.how != null) hObj.put("how", h.how.storageKey)
                 historyArr.put(hObj)
             }
             obj.put("history", historyArr)
@@ -412,7 +426,9 @@ object Storage {
                     val breaker = if (hObj.has("breakerTeam") && !hObj.isNull("breakerTeam")) {
                         hObj.optInt("breakerTeam", 0).takeIf { it in 1..teams.size }
                     } else null
-                    history.add(GameResult(hObj.getLong("timestamp"), winner, breaker))
+                    // How it was won: only kept while it fits who broke.
+                    val how = HowWon.fromStorage(hObj.optString("how", ""))?.takeIf { it in HowWon.choices(winner, breaker) }
+                    history.add(GameResult(hObj.getLong("timestamp"), winner, breaker, how))
                 }
             }
 

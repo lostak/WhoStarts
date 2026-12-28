@@ -213,11 +213,12 @@ fun widgetState(matchups: List<Matchup>, now: Long, lastRecord: WidgetRecord? = 
 /**
  * A copy of this matchup with a win for [team] (1-based) saved at [now], and the
  * result itself (so it can be undone). The breaker is whoever the card said
- * would break. Null when [team] doesn't exist.
+ * would break, unless [breaker] says otherwise (winner stays on has its own
+ * break). Null when [team] doesn't exist.
  */
-fun Matchup.withResultRecorded(team: Int, now: Long): Pair<Matchup, GameResult>? {
+fun Matchup.withResultRecorded(team: Int, now: Long, breaker: Int? = nextBreaker()): Pair<Matchup, GameResult>? {
     if (team !in 1..teamCount) return null
-    val result = GameResult(now, team, nextBreaker())
+    val result = GameResult(now, team, breaker)
     // A brand-new list, so Compose sees a different matchup and redraws.
     return copy(history = (history + result).toMutableList()) to result
 }

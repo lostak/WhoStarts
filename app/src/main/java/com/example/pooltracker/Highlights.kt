@@ -3,7 +3,7 @@ package com.example.pooltracker
 import kotlin.math.roundToInt
 
 /** Which highlight a [Highlight] is, so the card can colour and order them. */
-enum class HighlightKind { RATING, BEST_RUN, MVP_NIGHTS, TOURNAMENTS, RACES, HEATING_UP, COOLING_OFF, FAVOURITE_OPPONENT, TOUGHEST_OPPONENT, BEST_PARTNER, ON_THE_BREAK }
+enum class HighlightKind { RATING, BEST_RUN, MVP_NIGHTS, TOURNAMENTS, RACES, HEATING_UP, COOLING_OFF, FAVOURITE_OPPONENT, TOUGHEST_OPPONENT, BEST_PARTNER, ON_THE_BREAK, FINISHES, LOST_ON_EIGHT }
 
 /**
  * One tile in the "Highlights" section of a player card: a short [title]
@@ -60,6 +60,8 @@ private val Partnership.rate: Double get() = if (games == 0) 0.0 else wins.toDou
  *   rate has moved by [TREND_MIN_SWING] points or more.
  * - **On the break**: their record when their team breaks, once they've broken
  *   [BREAK_HIGHLIGHT_MIN] times (see [breakHighlight]).
+ * - **Finishes / Lost on the 8**: how they've won, for games that say so, and
+ *   games given away on the 8 (see [finishesHighlight]).
  * - **Favourite / Toughest opponent**: the best winning and worst losing record
  *   against one person, over at least [HIGHLIGHT_MIN_GAMES] decided games.
  *   Only shown when two or more opponents qualify; with one, the head-to-head
@@ -88,6 +90,8 @@ fun PlayerProfile.highlights(): List<Highlight> {
     raceHighlight()?.let { out += it }
     trendHighlight()?.let { out += it }
     breakHighlight()?.let { out += it }
+    finishesHighlight()?.let { out += it }
+    lostOnEightHighlight()?.let { out += it }
 
     val rivalsWithGames = rivals.filter { it.decided >= HIGHLIGHT_MIN_GAMES }
     if (rivalsWithGames.size >= 2) {

@@ -119,6 +119,11 @@ val ScoreboardIcon: ImageVector by lazy {
         "M3,7v10h8V7H3zM13,7v10h8V7h-8zM6,9h2v6H6zM16,9h2v6h-2z")
 }
 
+/** A target: Killer's icon in the menu. */
+val KillerIcon: ImageVector by lazy {
+    icon("Killer", "M12,2a10,10 0 1,0 0.01,0zM12,4.5a7.5,7.5 0 1,1 -0.01,0zM12,7.5a4.5,4.5 0 1,0 0.01,0zM12,10a2,2 0 1,1 -0.01,0z")
+}
+
 private val PauseIcon: ImageVector by lazy { icon("Pause", "M6,19h4V5H6v14zM14,5v14h4V5h-4z") }
 private val PlayIcon: ImageVector by lazy { icon("Play", "M8,5v14l11,-7z") }
 private val StopwatchIcon: ImageVector by lazy {
@@ -140,7 +145,7 @@ private fun icon(name: String, path: String): ImageVector = ImageVector.Builder(
  * room: they already fill the space there is, so a larger font size can't grow them.
  */
 @Composable
-private fun Dp.asText(): TextUnit = with(LocalDensity.current) { this@asText.toSp() }
+internal fun Dp.asText(): TextUnit = with(LocalDensity.current) { this@asText.toSp() }
 
 /**
  * The scoreboard: the whole screen in the teams' colours with the score as big as it

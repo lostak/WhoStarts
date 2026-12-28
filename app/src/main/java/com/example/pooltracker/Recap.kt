@@ -367,6 +367,7 @@ fun NightRecap.shareText(now: Long, zone: ZoneId, badges: String? = null): Strin
             mvp,
             bestRunLine()?.let { "Best run: $it" },
             session.raceLine(),
+            session.finishesLine(),
             badges?.let { "New badges: $it" },
             ""
         ) + rankedShareLines(session.standings)

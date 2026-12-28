@@ -148,6 +148,10 @@ fun RecapCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     RecapFact(label = stringResource(R.string.races), value = line)
                 }
+                session.finishesLine()?.let { line ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    RecapFact(label = stringResource(R.string.finishes), value = line)
+                }
                 // Badges earned that night: "Ann: MVP and Hat trick · Bo: Spoiler".
                 badges?.let { line ->
                     Spacer(modifier = Modifier.height(4.dp))

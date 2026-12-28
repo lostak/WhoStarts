@@ -395,7 +395,7 @@ class AchievementsTest {
         // 7 of 10 in a row and 7 of 10 wins (70%) lead the rest; list order breaks the tie.
         assertEquals(listOf(Badge.WINS_10, Badge.UNSTOPPABLE), ann.locked.take(2).map { it.badge })
         assertEquals(listOf(Badge.WINS_10, Badge.UNSTOPPABLE), ann.nextUp(2).map { it.badge })
-        assertEquals("3 of 20", ann.countLabel())
+        assertEquals("3 of 22", ann.countLabel())
         assertEquals(Badge.values().size, ann.statuses.size)
     }
 
@@ -433,7 +433,7 @@ class AchievementsTest {
         )
         assertEquals(at(20, 2, day = 13), b.latestUnlocks(1).single().at)
         assertEquals("Latest: MVP · 12 Dec 2026", b.of("Ann").latestLine(utc, Locale.UK))
-        assertEquals("Ann: 3 of 20 achievements. Latest: MVP, 12 Dec 2026", b.of("Ann").spokenSummary(utc, Locale.UK))
+        assertEquals("Ann: 3 of 22 achievements. Latest: MVP, 12 Dec 2026", b.of("Ann").spokenSummary(utc, Locale.UK))
         assertEquals("Cy earned MVP on 13 Dec 2026: be the MVP of a night", b.latestUnlocks(1).single().spoken(utc, Locale.UK))
         assertEquals("No achievements yet", b.of("Di").latestLine(utc, Locale.UK))
     }
@@ -444,9 +444,9 @@ class AchievementsTest {
         assertEquals(
             """
             WhoStarts · Achievements
-            1. Ann · 3 of 20
-            1. Cy · 3 of 20
-            3. Bo · 1 of 20
+            1. Ann · 3 of 22
+            1. Cy · 3 of 22
+            3. Bo · 1 of 22
 
             Latest unlocks
             Cy · MVP · 13 Dec 2026
@@ -462,7 +462,7 @@ class AchievementsTest {
         val text = b.of("Ann").shareText(utc, Locale.UK)
         assertEquals(
             """
-            Ann · 3 of 20 achievements
+            Ann · 3 of 22 achievements
             MVP · Be the MVP of a night · 12 Dec 2026
             Hat trick · Win 3 games in a row · 12 Dec 2026
             Off the mark · Win a game · 12 Dec 2026
@@ -514,7 +514,7 @@ class AchievementsTest {
 
     @Test fun everyBadgeIsWellFormed() {
         val badges = Badge.values()
-        assertEquals(20, badges.size)
+        assertEquals(22, badges.size)
         assertEquals(badges.size, badges.map { it.title }.toSet().size)
         for (b in badges) {
             assertTrue(b.title.isNotBlank() && b.requirement.isNotBlank())
