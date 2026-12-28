@@ -58,6 +58,7 @@ Why "No" is accurate:
 - `android:allowBackup="true"` lets Android's own backup copy the app data to the user's Google account if they have device backup turned on. That goes to the user's account, not to you, and the privacy policy says so.
 - **Back up to a file** and **Restore from a backup** use Android's file picker (no storage permission): the user picks where the file goes, and the app never sends it anywhere. **Share** on the leaderboard hands text to the share sheet for the user to send. Play doesn't count user-initiated saves and shares like these as collection or sharing by the developer, and the privacy policy describes both.
 - **In-app updates** (`com.google.android.play:app-update`) ask the Play Store app on the phone, over Android IPC, whether a newer version is out and let Play download it. No user data goes with it, and the library adds no `INTERNET` permission to the app, so the answer stays "No".
+- **Age signals** (`com.google.android.play:age-signals`) ask the Play Store app for the user's age range at launch, only where Play says sharing is mandatory (California and Brazil from January 2027). The age range stays on the phone: the app reads it, stores nothing and sends nothing, so it isn't "collected" either. The privacy policy says so.
 
 ## Advertising ID
 
