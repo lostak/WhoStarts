@@ -24,6 +24,10 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
     var killer by mutableStateOf<KillerGame?>(null)
         private set
 
+    /** Games being counted in points, one a matchup (see Points.kt). */
+    var pointsGames by mutableStateOf<List<PointsGame>>(emptyList())
+        private set
+
     /** Every distinct player name seen across all matchups, for autocomplete suggestions. */
     val knownPlayers: List<String>
         get() = matchups
@@ -68,6 +72,7 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         syncTournaments()
         gameNights.addAll(Storage.loadGameNights(app))
         killer = Storage.loadKiller(app)
+        pointsGames = Storage.loadPoints(app)
         hapticsOn = Storage.loadHaptics(app)
         shotClockSeconds = Storage.loadShotClock(app)
         shotClockBeeps = Storage.loadShotClockBeeps(app)
@@ -100,6 +105,41 @@ class PoolViewModel(app: Application) : AndroidViewModel(app) {
         val (before, without) = killer?.undone(matchups.toList()) ?: return
         if (without != null) replaceAll(without)
         playKiller(before)
+    }
+
+    /** Start (or go on with) a game for points. */
+    fun playPoints(game: PointsGame) = keepPoints(pointsGames.with(game))
+
+    /** Put the matchup's game for points away, so a new one can be set up. */
+    fun endPoints(matchupId: String) = keepPoints(pointsGames.filterNot { it.matchupId == matchupId })
+
+    private fun keepPoints(games: List<PointsGame>) {
+        pointsGames = games
+        Storage.savePoints(getApplication(), games)
+    }
+
+    /** One tap in a game for points; the ball that wins it saves the game. Says whether it did. */
+    fun pointsTap(matchupId: String, tap: PointsTap, now: Long = System.currentTimeMillis()): Boolean {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        val next = matchups.getOrNull(idx)?.let { pointsGames.forMatchup(it) }?.after(tap) ?: return false
+        val won = next.saved(matchups[idx], now)
+        if (won != null) {
+            matchups[idx] = won.second
+            persist()
+        }
+        playPoints(won?.first ?: next)
+        return won != null
+    }
+
+    /** Take the last tap back, and the game out of the history if that ball had won it. */
+    fun undoPointsTap(matchupId: String) {
+        val idx = matchups.indexOfFirst { it.id == matchupId }
+        val (before, without) = matchups.getOrNull(idx)?.let { m -> pointsGames.forMatchup(m)?.undone(m) } ?: return
+        if (without != null) {
+            matchups[idx] = without
+            persist()
+        }
+        playPoints(before)
     }
 
     private fun saveGameNights() = Storage.saveGameNights(getApplication(), gameNights.toList())

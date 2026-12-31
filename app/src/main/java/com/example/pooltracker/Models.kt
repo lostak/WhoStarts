@@ -13,7 +13,9 @@ data class GameResult(
     val timestamp: Long,
     val winnerTeam: Int, // 1-based index into Matchup.teams
     val breakerTeam: Int? = null,
-    val how: HowWon? = null
+    val how: HowWon? = null,
+    /** What each team scored (index 0 = team 1) when the game was played for points (see Points.kt). */
+    val points: List<Int>? = null
 )
 
 /**
@@ -178,7 +180,7 @@ fun Matchup.withWinnerChanged(result: GameResult, team: Int): Matchup {
     if (idx == -1 || team !in 1..teamCount || result.winnerTeam == team) return this
     // A break and run by the wrong side was nobody's.
     val how = result.how?.takeIf { it in HowWon.choices(team, result.breakerTeam) }
-    val newHistory = history.toMutableList().apply { this[idx] = result.copy(winnerTeam = team, how = how) }
+    val newHistory = history.toMutableList().apply { this[idx] = result.copy(winnerTeam = team, how = how, points = null) }
     return copy(history = newHistory)
 }
 
@@ -192,7 +194,9 @@ fun Matchup.withResultFixed(result: GameResult, winner: Int, breaker: Int?, how:
     val idx = history.lastIndexOf(result)
     if (idx == -1 || winner !in 1..teamCount) return this
     if (breaker != null && breaker !in 1..teamCount) return this
-    val fixed = result.copy(winnerTeam = winner, breakerTeam = breaker, how = how?.takeIf { it in HowWon.choices(winner, breaker) })
+    val fixed = result.copy(winnerTeam = winner, breakerTeam = breaker, how = how?.takeIf { it in HowWon.choices(winner, breaker) },
+        // Points belong to who won with them.
+        points = result.points.takeIf { winner == result.winnerTeam })
     if (fixed == result) return this
     val newHistory = history.toMutableList().apply { this[idx] = fixed }
     return copy(history = newHistory)
@@ -237,7 +241,9 @@ fun Matchup.withTeams(newTeams: List<Team>): Matchup {
     val newHistory = history.mapNotNull { r ->
         remap(r.winnerTeam)?.let { winner ->
             val breaker = remap(r.breakerTeam)
-            if (winner == r.winnerTeam && breaker == r.breakerTeam) r else r.copy(winnerTeam = winner, breakerTeam = breaker)
+            val points = remappedPoints(r.points, newTeams.size) { remap(it) }
+            if (winner == r.winnerTeam && breaker == r.breakerTeam && points == r.points) r
+            else r.copy(winnerTeam = winner, breakerTeam = breaker, points = points)
         }
     }
     val newSolids = if (newTeams.size == 2) remap(solidsTeam) else null

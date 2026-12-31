@@ -221,6 +221,9 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     var historyPeriod by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
     // The matchup on the full-screen scoreboard, if it's open.
     var scoreboardId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The matchup whose points are being counted (or set up), if any.
+    var pointsTargets by rememberSaveable { mutableStateOf<List<Int>?>(null) }
+    var pointsId by rememberSaveable { mutableStateOf<String?>(null) }
     // Killer: its screen, and setting up a game.
     var showKiller by rememberSaveable { mutableStateOf(false) }
     var showStartKiller by rememberSaveable { mutableStateOf(false) }
@@ -549,6 +552,35 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 onDismiss = { raceSetup = false }
             )
         }
+        return
+    }
+
+    // Counting points does too; with no game on yet, its set-up opens over the matchups (below).
+    val onPoints = pointsId?.let { id -> allMatchups.firstOrNull { it.id == id } }
+    val pointsGame = onPoints?.let { viewModel.pointsGames.forMatchup(it) }
+    if (onPoints != null && pointsGame != null) {
+        PointsScreen(
+            matchup = onPoints,
+            game = pointsGame,
+            onTap = { tap ->
+                val won = viewModel.pointsTap(onPoints.id, tap)
+                if (viewModel.hapticsOn) {
+                    if (won) scope.launch { view.playResultHaptic(ResultFeel.BIG) }
+                    else view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
+            },
+            onUndo = { viewModel.undoPointsTap(onPoints.id) },
+            onAgain = { viewModel.playPoints(pointsGame.again()) },
+            onNewGame = {
+                pointsTargets = pointsGame.targets
+                viewModel.endPoints(onPoints.id)
+            },
+            onClose = {
+                // A finished game is in the history: next time starts a new one.
+                if (pointsGame.savedAt != null) viewModel.endPoints(onPoints.id)
+                pointsId = null
+            }
+        )
         return
     }
 
@@ -924,6 +956,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                             onRematch = { startRematch(matchup.id) },
                             onArchive = { archiveMatchup(matchup) },
                             onScoreboard = { scoreboardId = matchup.id },
+                            onPoints = { pointsId = matchup.id },
                             onStartRace = { target, targets -> startRace(matchup.id, target, targets) },
                             // Only worked out when the race dialog opens, for a fair race by rating.
                             ratings = { playerRatings(viewModel.matchups.toList()) },
@@ -1155,6 +1188,14 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                 openTournamentId = t.id
             },
             onDismiss = { showNewTournament = false }
+        )
+    }
+    if (onPoints != null) {
+        StartPointsDialog(
+            matchup = onPoints,
+            last = pointsTargets,
+            onStart = { targets -> newPointsGame(onPoints, targets)?.let { viewModel.playPoints(it) } },
+            onDismiss = { pointsId = null }
         )
     }
     if (showStartKiller) {
@@ -1546,6 +1587,7 @@ fun MatchupRow(
     onRematch: () -> Unit = {},
     onArchive: () -> Unit = {},
     onScoreboard: () -> Unit = {},
+    onPoints: () -> Unit = {},
     onStartRace: (Int, List<Int>) -> Unit = { _, _ -> },
     onStopRace: () -> Unit = {},
     ratings: () -> Map<String, RatingTrack> = { emptyMap() },
@@ -1830,6 +1872,7 @@ fun MatchupRow(
                     onDismiss = { quickMenuOpen = false },
                     onRematch = onRematch,
                     onScoreboard = onScoreboard,
+                    onPoints = onPoints,
                     onStartRace = { showStartRace = true },
                     onStopRace = onStopRace,
                     onFlipCoin = { showTiebreaker = true },
@@ -3637,6 +3680,7 @@ fun HistoryDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 stringResource(R.string.history_line_won, formatter.format(Date(result.timestamp)), matchup.teamName(result.winnerTeam)) +
+                                    (result.pointsLine()?.let { " · $it" } ?: "") +
                                     (matchup.howLine(result)?.let { " · $it" } ?: "") +
                                     (result.breakerTeam?.let { stringResource(R.string.history_line_broke, matchup.teamName(it)) } ?: ""),
                                 fontSize = 13.sp,

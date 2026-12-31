@@ -135,6 +135,7 @@ fun encodeResultBar(bar: ResultBar): String =
         .put("winner", bar.result.winnerTeam)
         .apply { bar.result.breakerTeam?.let { put("breaker", it) } }
         .apply { bar.result.how?.let { put("how", it.storageKey) } }
+        .apply { bar.result.points?.let { put("points", JSONArray(it)) } }
         .put("shown", bar.shownAt)
         .put("life", bar.lifetimeMs)
         .toString()
@@ -150,7 +151,8 @@ fun decodeResultBar(text: String?): ResultBar? {
                 timestamp = o.getLong("at"),
                 winnerTeam = o.getInt("winner"),
                 breakerTeam = if (o.has("breaker")) o.getInt("breaker") else null,
-                how = HowWon.fromStorage(o.optString("how", ""))
+                how = HowWon.fromStorage(o.optString("how", "")),
+                points = o.optJSONArray("points")?.let { a -> (0 until a.length()).map { a.getInt(it) } }
             ),
             shownAt = o.getLong("shown"),
             lifetimeMs = o.optLong("life", RESULT_BAR_MS)

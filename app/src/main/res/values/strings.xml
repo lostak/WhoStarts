@@ -651,6 +651,26 @@
     <string name="winner_stays_challenger_breaks">Challenger breaks</string>
     <string name="winner_stays_on_table">On the table</string>
     <!-- Killer: one shot each in turn, a miss costs a life, last one left wins -->
+    <string name="race_share">Share the race as a picture</string>
+    <string name="race_share_menu">Share the race</string>
+    <string name="points_count">Count points</string>
+    <string name="points_rules">For straight pool and one-pocket: every ball is a point, a foul takes one away. First to their number wins the game.</string>
+    <string name="points_one_pocket">%1$d · one-pocket</string>
+    <string name="points_plays_to">%1$s plays to</string>
+    <string name="points_range">Pick a number from 1 to %1$d.</string>
+    <string name="points_start">Start</string>
+    <string name="points_first_to">First to %1$s</string>
+    <string name="points_close">Close, the points are kept</string>
+    <string name="points_undo_description">Undo the last tap</string>
+    <string name="points_add">Add a point</string>
+    <string name="points_foul">Foul −1</string>
+    <string name="points_foul_description">Foul by %1$s, one point off</string>
+    <string name="points_needs">needs %1$d</string>
+    <string name="points_needs_run">needs %1$d · run %2$d</string>
+    <string name="points_best_run">best run %1$d</string>
+    <string name="points_end_turn">End turn</string>
+    <string name="points_again">Play again</string>
+    <string name="points_new_game">New numbers</string>
     <string name="killer">Killer</string>
     <string name="killer_on_now">%1$s to shoot · %2$d left in</string>
     <string name="killer_title_left">Killer · %1$d left in</string>

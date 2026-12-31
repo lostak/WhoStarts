@@ -45,7 +45,8 @@ for who in ("Christopher", "Christopher", "Alexandria"):
     g.press(who, wait=1.5); g.press(who + " won", wait=3)
 
 WAYS = {"player leaderboard": ["Player leaderboard"], "a player": ["Player leaderboard", ".*Christopher.*"], "scoreboard": ["Scoreboard"], "matchup settings": ["Matchup settings"], "new matchup": ["Add matchup"],
-        "more options": ["More options"], "new tournament": ["More options", "Tournaments", "New tournament"], "game night": ["More options", "Game night"]}
+        "more options": ["More options"], "new tournament": ["More options", "Tournaments", "New tournament"], "game night": ["More options", "Game night"],
+        "counting points": ["hold Last winner: .*", "Count points", "8 · one-pocket", "Start"], "points form": ["hold Last winner: .*", "Count points"]}
 for kind, (size, dpi, letters, side) in KINDS.items():
     print("=====", kind); g.close()
     sh(f"wm size {size}"); sh(f"wm density {dpi}"); sh(f"settings put system font_scale {letters}"); sh(f"settings put system user_rotation {side}"); time.sleep(8); g.settle()
@@ -53,11 +54,16 @@ for kind, (size, dpi, letters, side) in KINDS.items():
     for page, way in WAYS.items():
         g.close(); g.open(5); g.wait("More options", 20); there = True
         for step in way:
+            hold, step = step.startswith("hold "), step.removeprefix("hold ")
             for _ in range(5):                      # with big letters it may be further down
                 if g.wait(step, 3):
                     break
                 sh("input swipe 360 900 360 500 300"); time.sleep(1)
-            there = there and bool(g.press(step, wait=2.5))
+            n = g.find(step) if hold else None
+            if n:                                   # a long press opens the card's menu
+                x, y = (n["x1"] + n["x2"]) // 2, (n["y1"] + n["y2"]) // 2; sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(2.5)
+            else:
+                there = there and bool(g.press(step, wait=2.5))
         if g.ok(there, f"{kind}: {page} can be reached"):
             whole(f"{kind}: {page}")
         else:

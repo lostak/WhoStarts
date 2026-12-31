@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -80,6 +81,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -117,6 +119,11 @@ private val SHOT_CLOCK_SIZE = 124.dp
 val ScoreboardIcon: ImageVector by lazy {
     icon("Scoreboard", "M3,5h18c1.1,0 2,0.9 2,2v10c0,1.1 -0.9,2 -2,2H3c-1.1,0 -2,-0.9 -2,-2V7c0,-1.1 0.9,-2 2,-2z" +
         "M3,7v10h8V7H3zM13,7v10h8V7h-8zM6,9h2v6H6zM16,9h2v6h-2z")
+}
+
+/** A plus and a one: counting points. */
+val PointsIcon: ImageVector by lazy {
+    icon("Points", "M10,7H8v4H4v2h4v4h2v-4h4v-2h-4V7zM20,18h-2V7.38L15,8.4V6.7L19.7,5H20V18z")
 }
 
 /** A target: Killer's icon in the menu. */
@@ -587,6 +594,10 @@ private fun RaceWonPanel(
         Spacer(modifier = Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onDone) { Text(stringResource(R.string.action_done), color = Cream, maxLines = 1) }
+            val context = LocalContext.current
+            IconButton(onClick = { context.shareRacePicture(matchup, race) }) {
+                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.race_share), tint = BrassGoldLight)
+            }
             Button(
                 onClick = onRaceAgain,
                 colors = ButtonDefaults.buttonColors(containerColor = BrassGold, contentColor = Ink)
