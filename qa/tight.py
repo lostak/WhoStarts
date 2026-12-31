@@ -5,8 +5,21 @@ import re, sys, time
 from phone import Phone, sh
 
 g = Phone("com.lostak.whostarts", "com.example.pooltracker.MainActivity")
-KINDS = {"small": ("720x1280", 320, 1.3, 0), "biggest letters": ("1080x2400", 420, 2.0, 0), "biggest display": ("1080x2400", 540, 1.0, 0), "on its side": ("1080x2400", 420, 1.0, 1)}
+KINDS = {"on its side": ("1080x2400", 420, 1.0, 1), "small": ("720x1280", 320, 1.3, 0), "biggest letters": ("1080x2400", 420, 2.0, 0), "biggest display": ("1080x2400", 540, 1.0, 0)}
 sh("settings put system accelerometer_rotation 0")
+
+
+def cur():
+    return tuple(map(int, re.search(r"cur=(\d+)x(\d+)", sh("dumpsys window displays")).groups()))
+
+
+def turn(side):
+    """The phone on its side (1) or upright (0), with the app on screen: the home screen stays upright, and a new screen size forgets the turn."""
+    for way in (f"settings put system accelerometer_rotation 0; settings put system user_rotation {side}", f"wm user-rotation lock {side}"):
+        if (cur()[0] > cur()[1]) == bool(side):
+            return True
+        sh(way); time.sleep(4)
+    return (cur()[0] > cur()[1]) == bool(side)
 
 
 def whole(name, sweeps=2):
@@ -50,9 +63,9 @@ WAYS = {"player leaderboard": ["Player leaderboard"], "a player": ["Player leade
 for kind, (size, dpi, letters, side) in KINDS.items():
     print("=====", kind); g.close()
     sh(f"wm size {size}"); sh(f"wm density {dpi}"); sh(f"settings put system font_scale {letters}"); sh(f"settings put system user_rotation {side}"); time.sleep(8); g.settle()
-    g.open(6); g.ok(g.wait(".*Christopher.*", 30), f"{kind}: the matchup is on screen"); whole(f"{kind}: first screen")
+    g.open(6); g.ok(turn(side), f"{kind}: the screen is {'on its side' if side else 'upright'} {cur()}"); g.ok(g.wait(".*Christopher.*", 30), f"{kind}: the matchup is on screen"); whole(f"{kind}: first screen")
     for page, way in WAYS.items():
-        g.close(); g.open(5); g.wait("More options", 20); there = True
+        g.close(); g.open(5); there = turn(side); g.wait("More options", 20)
         for step in way:
             hold, step = step.startswith("hold "), step.removeprefix("hold ")
             for _ in range(5):                      # with big letters it may be further down
@@ -72,6 +85,6 @@ for kind, (size, dpi, letters, side) in KINDS.items():
                 g.ok(g.wait("Christopher won 8–0", 8), f"{kind}: eight balls win it"); g.shot(f"{kind}: points won"); g.back(2)
         else:
             g.shot(f"{kind}: {page} missing")
-for c in ("wm size reset", "wm density reset", "settings put system font_scale 1.0", "settings put system user_rotation 0"):
+for c in ("wm size reset", "wm density reset", "settings put system font_scale 1.0", "settings put system user_rotation 0", "wm user-rotation lock 0"):
     sh(c)
 g.finish()
