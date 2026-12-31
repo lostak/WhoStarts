@@ -46,7 +46,7 @@ for who in ("Christopher", "Christopher", "Alexandria"):
 
 WAYS = {"player leaderboard": ["Player leaderboard"], "a player": ["Player leaderboard", ".*Christopher.*"], "scoreboard": ["Scoreboard"], "matchup settings": ["Matchup settings"], "new matchup": ["Add matchup"],
         "more options": ["More options"], "new tournament": ["More options", "Tournaments", "New tournament"], "game night": ["More options", "Game night"],
-        "counting points": ["hold Last winner: .*", "Count points", "8 · one-pocket", "Start"], "points form": ["hold Last winner: .*", "Count points"]}
+        "points form": ["hold Last winner: .*", "Count points"], "counting points": ["hold Last winner: .*", "Count points", "8 · one-pocket", "Start"]}
 for kind, (size, dpi, letters, side) in KINDS.items():
     print("=====", kind); g.close()
     sh(f"wm size {size}"); sh(f"wm density {dpi}"); sh(f"settings put system font_scale {letters}"); sh(f"settings put system user_rotation {side}"); time.sleep(8); g.settle()
