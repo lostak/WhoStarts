@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -123,6 +126,12 @@ fun RaceRow(
                 }
                 stringResource(R.string.race_again_handicap_description, each)
             } else stringResource(R.string.race_again_description, state.target)
+            // With no room for it here it's in the long-press menu.
+            if (!isTight()) {
+                IconButton(onClick = { context.shareRacePicture(matchup, state) }) {
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.race_share), tint = Brass, modifier = Modifier.size(20.dp))
+                }
+            }
             TextButton(
                 onClick = onRaceAgain,
                 modifier = Modifier.semantics { contentDescription = raceAgainDescription }
@@ -565,7 +574,10 @@ fun RacesSection(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(6.dp))
+    }
+    Spacer(modifier = Modifier.height(6.dp))
+    val context = LocalContext.current
+    Column(modifier = Modifier.fillMaxWidth()) {
         states.asReversed().take(5).forEach { state ->
             val date = Instant.ofEpochMilli(state.endedAt ?: state.race.startedAt).atZone(zone).toLocalDate().format(dateFormat)
             val line = when {
@@ -573,7 +585,24 @@ fun RacesSection(
                 state === states.last() -> stringResource(R.string.race_under_way, state.lengthLabel(), state.scoreLabel())
                 else -> stringResource(R.string.race_not_finished, state.lengthLabel(), state.scoreLabel())
             }
-            Text("$line · $date", color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 1.dp))
+            if (state.isOver) {
+                // A finished race can be shared as a picture, however long ago it was.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClickLabel = stringResource(R.string.race_share)) { context.shareRacePicture(matchup, state, zone) }
+                        .padding(vertical = 4.dp)
+                ) {
+                    Text("$line · $date", color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(Icons.Default.Share, contentDescription = null, tint = OnSurfaceMuted.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                }
+            } else {
+                Text("$line · $date", color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+            }
         }
     }
 }

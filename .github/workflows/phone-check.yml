@@ -11,8 +11,8 @@ jobs:
   phone:
     strategy:
       fail-fast: false
-      # tight: small phone, biggest letters, biggest display size, on its side
-      matrix: { walk: [phone_check, tight] }
+      # points: counting points and sharing a race; tight: small phone, biggest letters, biggest display size, on its side
+      matrix: { walk: [phone_check, tight, points] }
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:

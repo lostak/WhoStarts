@@ -5,15 +5,29 @@ import re, sys, time
 from phone import Phone, sh
 
 g = Phone("com.lostak.whostarts", "com.example.pooltracker.MainActivity")
-KINDS = {"small": ("720x1280", 320, 1.3, 0), "biggest letters": ("1080x2400", 420, 2.0, 0), "biggest display": ("1080x2400", 540, 1.0, 0), "on its side": ("1080x2400", 420, 1.0, 1)}
+KINDS = {"on its side": ("1080x2400", 420, 1.0, 1), "small": ("720x1280", 320, 1.3, 0), "biggest letters": ("1080x2400", 420, 2.0, 0), "biggest display": ("1080x2400", 540, 1.0, 0)}
 sh("settings put system accelerometer_rotation 0")
+
+
+def cur():
+    return tuple(map(int, re.search(r"cur=(\d+)x(\d+)", sh("dumpsys window displays")).groups()))
+
+
+def turn(side):
+    """The phone on its side (1) or upright (0), with the app on screen: the home screen stays upright, and a new screen size forgets the turn."""
+    for way in (f"settings put system accelerometer_rotation 0; settings put system user_rotation {side}", f"wm user-rotation lock {side}"):
+        if (cur()[0] > cur()[1]) == bool(side):
+            return True
+        sh(way); time.sleep(4)
+    return (cur()[0] > cur()[1]) == bool(side)
 
 
 def whole(name, sweeps=2):
     for i in range(sweeps + 1):
         g.look(); g.shot(f"{name} {i + 1}"); top, nav = g.bars(); w, h = map(int, re.search(r"cur=(\d+)x(\d+)", sh("dumpsys window displays")).groups())
         mine = [n for n in g.nodes if n["package"] == g.p and n["text"] and n["y2"] > n["y1"] and n["x2"] > n["x1"]]
-        out = [n["text"][:30] for n in mine if n["x1"] < 0 or n["x2"] >= w and n["x1"] > 0]
+        # the scoreboard's colors are meant to reach the edge; side by side, with the phone on its side, the right one starts past 0
+        out = [n["text"][:30] for n in mine if n["x1"] < 0 or n["x2"] >= w and n["x1"] > 0 and "scoreboard" not in name]
         g.ok(mine and not out, f"{name}: nothing runs off the side {out[:6]}")
         # a dialog's buttons stand above the bar at the bottom; only the first screen's list and the scoreboard's colors go on under it
         under = [n["text"][:30] for n in mine if n["y1"] < nav < n["y2"] - 3 or n["y1"] >= nav]
@@ -45,23 +59,33 @@ for who in ("Christopher", "Christopher", "Alexandria"):
     g.press(who, wait=1.5); g.press(who + " won", wait=3)
 
 WAYS = {"player leaderboard": ["Player leaderboard"], "a player": ["Player leaderboard", ".*Christopher.*"], "scoreboard": ["Scoreboard"], "matchup settings": ["Matchup settings"], "new matchup": ["Add matchup"],
-        "more options": ["More options"], "new tournament": ["More options", "Tournaments", "New tournament"], "game night": ["More options", "Game night"]}
+        "more options": ["More options"], "new tournament": ["More options", "Tournaments", "New tournament"], "game night": ["More options", "Game night"],
+        "points form": ["hold Last winner: .*", "Count points"], "counting points": ["hold Last winner: .*", "Count points", "8 · one-pocket", "Start"]}
 for kind, (size, dpi, letters, side) in KINDS.items():
     print("=====", kind); g.close()
     sh(f"wm size {size}"); sh(f"wm density {dpi}"); sh(f"settings put system font_scale {letters}"); sh(f"settings put system user_rotation {side}"); time.sleep(8); g.settle()
-    g.open(6); g.ok(g.wait(".*Christopher.*", 30), f"{kind}: the matchup is on screen"); whole(f"{kind}: first screen")
+    g.open(6); g.ok(turn(side), f"{kind}: the screen is {'on its side' if side else 'upright'} {cur()}"); g.ok(g.wait(".*Christopher.*", 30), f"{kind}: the matchup is on screen"); whole(f"{kind}: first screen")
     for page, way in WAYS.items():
-        g.close(); g.open(5); g.wait("More options", 20); there = True
+        g.close(); g.open(5); there = turn(side); g.wait("More options", 20)
         for step in way:
+            hold, step = step.startswith("hold "), step.removeprefix("hold ")
             for _ in range(5):                      # with big letters it may be further down
                 if g.wait(step, 3):
                     break
                 sh("input swipe 360 900 360 500 300"); time.sleep(1)
-            there = there and bool(g.press(step, wait=2.5))
+            n = g.find(step) if hold else None
+            if n:                                   # a long press opens the card's menu
+                x, y = (n["x1"] + n["x2"]) // 2, (n["y1"] + n["y2"]) // 2; sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(2.5)
+            else:
+                there = there and bool(g.press(step, wait=2.5))
         if g.ok(there, f"{kind}: {page} can be reached"):
             whole(f"{kind}: {page}")
+            if page == "counting points":           # played to its end and closed, or the next size opens this game instead of the form
+                for _ in range(8):
+                    g.press("Christopher, .*", wait=1)
+                g.ok(g.wait("Christopher won 8–0", 8), f"{kind}: eight balls win it"); g.shot(f"{kind}: points won"); g.back(2)
         else:
             g.shot(f"{kind}: {page} missing")
-for c in ("wm size reset", "wm density reset", "settings put system font_scale 1.0", "settings put system user_rotation 0"):
+for c in ("wm size reset", "wm density reset", "settings put system font_scale 1.0", "settings put system user_rotation 0", "wm user-rotation lock 0"):
     sh(c)
 g.finish()

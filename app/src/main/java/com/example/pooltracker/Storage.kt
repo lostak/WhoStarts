@@ -195,6 +195,19 @@ object Storage {
             .apply()
     }
 
+    private const val KEY_POINTS = "points_json"
+
+    /** The games being counted in points, one a matchup (see Points.kt). */
+    fun loadPoints(context: Context): List<PointsGame> =
+        decodePoints(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_POINTS, null))
+
+    fun savePoints(context: Context, games: List<PointsGame>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_POINTS, encodePoints(games))
+            .apply()
+    }
+
     private const val KEY_TOURNAMENTS = "tournaments_json"
 
     /** Every tournament, under way and finished (see Tournament.kt). */
@@ -366,6 +379,7 @@ object Storage {
                 hObj.put("winnerTeam", h.winnerTeam)
                 if (h.breakerTeam != null) hObj.put("breakerTeam", h.breakerTeam)
                 if (h.how != null) hObj.put("how", h.how.storageKey)
+                if (h.points != null) hObj.put("points", JSONArray(h.points))
                 historyArr.put(hObj)
             }
             obj.put("history", historyArr)
@@ -428,7 +442,11 @@ object Storage {
                     } else null
                     // How it was won: only kept while it fits who broke.
                     val how = HowWon.fromStorage(hObj.optString("how", ""))?.takeIf { it in HowWon.choices(winner, breaker) }
-                    history.add(GameResult(hObj.getLong("timestamp"), winner, breaker, how))
+                    // The points of a game played for points: one number a team, or none at all.
+                    val points = hObj.optJSONArray("points")
+                        ?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? Int } }
+                        ?.takeIf { it.size == teams.size }
+                    history.add(GameResult(hObj.getLong("timestamp"), winner, breaker, how, points))
                 }
             }
 

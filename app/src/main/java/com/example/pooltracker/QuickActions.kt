@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -162,6 +164,7 @@ fun MatchupQuickMenu(
     onDismiss: () -> Unit,
     onRematch: () -> Unit,
     onScoreboard: () -> Unit,
+    onPoints: () -> Unit,
     onStartRace: () -> Unit,
     onStopRace: () -> Unit,
     onFlipCoin: () -> Unit,
@@ -189,6 +192,22 @@ fun MatchupQuickMenu(
             leadingIcon = { Icon(ScoreboardIcon, contentDescription = null, tint = Brass) },
             onClick = { onDismiss(); onScoreboard() }
         )
+        // Straight pool and one-pocket are played for points, by two sides.
+        if (matchup.isHeadToHead) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.points_count)) },
+                leadingIcon = { Icon(PointsIcon, contentDescription = null, tint = Brass) },
+                onClick = { onDismiss(); onPoints() }
+            )
+        }
+        val context = LocalContext.current
+        matchup.justFinishedRace(now)?.let { finished ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.race_share_menu)) },
+                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = Brass) },
+                onClick = { onDismiss(); context.shareRacePicture(matchup, finished) }
+            )
+        }
         // Race to N: start one, or stop the one being played.
         val race = matchup.currentRace()
         if (race == null) {
