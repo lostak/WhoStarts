@@ -66,6 +66,10 @@ for kind, (size, dpi, letters, side) in KINDS.items():
                 there = there and bool(g.press(step, wait=2.5))
         if g.ok(there, f"{kind}: {page} can be reached"):
             whole(f"{kind}: {page}")
+            if page == "counting points":           # played to its end and closed, or the next size opens this game instead of the form
+                for _ in range(8):
+                    g.press("Christopher, .*", wait=1)
+                g.ok(g.wait("Christopher won 8–0", 8), f"{kind}: eight balls win it"); g.shot(f"{kind}: points won"); g.back(2)
         else:
             g.shot(f"{kind}: {page} missing")
 for c in ("wm size reset", "wm density reset", "settings put system font_scale 1.0", "settings put system user_rotation 0"):
