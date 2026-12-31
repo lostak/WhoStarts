@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -65,14 +67,17 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 /** Dark in both themes, like the scoreboard: it's read from the other end of the table. */
 private val PointsInk = Color(0xFF0B1511)
@@ -273,9 +278,17 @@ private fun PointsButton(text: String, color: Color, ink: Color, modifier: Modif
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun StartPointsDialog(matchup: Matchup, last: List<Int>?, onStart: (List<Int>) -> Unit, onDismiss: () -> Unit) {
-    var first by rememberSaveable { mutableStateOf("${last?.get(0) ?: POINTS_TARGET_DEFAULT}") }
-    var second by rememberSaveable { mutableStateOf("${last?.get(1) ?: POINTS_TARGET_DEFAULT}") }
-    val targets = listOf(first, second).map { it.toIntOrNull() ?: 0 }
+    fun number(n: Int) = TextFieldValue("$n", TextRange("$n".length))
+    var first by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(number(last?.get(0) ?: POINTS_TARGET_DEFAULT)) }
+    var second by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(number(last?.get(1) ?: POINTS_TARGET_DEFAULT)) }
+    val targets = listOf(first, second).map { it.text.toIntOrNull() ?: 0 }
+    // A box that's tapped has its number selected, so typing replaces it.
+    var focused by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(focused) {
+        if (focused == null) return@LaunchedEffect
+        delay(80) // after the tap has put the cursor where it landed
+        if (focused == 0) first = first.copy(selection = TextRange(0, first.text.length)) else second = second.copy(selection = TextRange(0, second.text.length))
+    }
     val ready = targets.all { it in POINTS_TARGET_RANGE }
     val start = { if (ready) onStart(targets) }
 
@@ -295,7 +308,7 @@ fun StartPointsDialog(matchup: Matchup, last: List<Int>?, onStart: (List<Int>) -
                     POINTS_PICKS.forEach { n ->
                         FilterChip(
                             selected = targets.all { it == n },
-                            onClick = { first = "$n"; second = "$n" },
+                            onClick = { first = number(n); second = number(n) },
                             label = { Text(if (n == 8) stringResource(R.string.points_one_pocket, n) else "$n", fontWeight = FontWeight.Bold) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brass, selectedLabelColor = OnBrass, labelColor = CueCream)
                         )
@@ -305,15 +318,20 @@ fun StartPointsDialog(matchup: Matchup, last: List<Int>?, onStart: (List<Int>) -
                     OutlinedTextField(
                         value = value,
                         onValueChange = { typed ->
-                            val digits = typed.filter { it.isDigit() }.take(3)
-                            if (i == 0) first = digits else second = digits
+                            val digits = typed.text.filter { it in '0'..'9' }.take(3)
+                            val kept = if (digits == typed.text) typed else TextFieldValue(digits, TextRange(digits.length))
+                            if (i == 0) first = kept else second = kept
                         },
                         label = { Text(stringResource(R.string.points_plays_to, matchup.teamName(i + 1)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         isError = targets[i] !in POINTS_TARGET_RANGE,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { start() }),
-                        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().submitOnEnter(canSubmit = ready) { start() }
+                        modifier = Modifier
+                            .widthIn(max = 320.dp)
+                            .fillMaxWidth()
+                            .onFocusChanged { if (it.isFocused) focused = i else if (focused == i) focused = null }
+                            .submitOnEnter(canSubmit = ready) { start() }
                     )
                 }
                 if (!ready) Text(stringResource(R.string.points_range, POINTS_TARGET_RANGE.last), color = OnSurfaceMuted, fontSize = 13.sp)

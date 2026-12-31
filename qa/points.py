@@ -83,8 +83,8 @@ def count_points():
 before = score(); g.ok(before, f"the matchup's score before the points {before}"); count_points()
 if g.ok(g.wait(".*plays to", 8) and g.find("8 · one-pocket"), "setting up a game for points opens"):
     g.shot("points-setup"); fits("the points form"); g.press("50", wait=1)
-    for box, number in zip(sorted((b for b in g.nodes if "EditText" in b["class"]), key=lambda b: b["y1"]), "54"):
-        g.tap(box, 1.5); sh("input keyevent 123 67 67 67"); g.type(number)
+    for i, number in enumerate("54"):               # a tapped box has its number selected: typing replaces it (looked at again each time, the keyboard moves the form)
+        g.look(); g.tap(sorted((b for b in g.nodes if "EditText" in b["class"]), key=lambda b: b["y1"])[i], 1.5); g.type(number)
     g.shot("points-typing"); g.press("Start", wait=3); points("Mike", "0 points of 5", "Mike plays to 5"); points("Ana", "0 points of 4", "Ana to 4"); fits("points")
     for _ in range(3):
         g.press("Mike, .*", wait=0.7)
