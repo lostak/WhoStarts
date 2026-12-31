@@ -26,7 +26,8 @@ def whole(name, sweeps=2):
     for i in range(sweeps + 1):
         g.look(); g.shot(f"{name} {i + 1}"); top, nav = g.bars(); w, h = map(int, re.search(r"cur=(\d+)x(\d+)", sh("dumpsys window displays")).groups())
         mine = [n for n in g.nodes if n["package"] == g.p and n["text"] and n["y2"] > n["y1"] and n["x2"] > n["x1"]]
-        out = [n["text"][:30] for n in mine if n["x1"] < 0 or n["x2"] >= w and n["x1"] > 0]
+        # the scoreboard's colors are meant to reach the edge; side by side, with the phone on its side, the right one starts past 0
+        out = [n["text"][:30] for n in mine if n["x1"] < 0 or n["x2"] >= w and n["x1"] > 0 and "scoreboard" not in name]
         g.ok(mine and not out, f"{name}: nothing runs off the side {out[:6]}")
         # a dialog's buttons stand above the bar at the bottom; only the first screen's list and the scoreboard's colors go on under it
         under = [n["text"][:30] for n in mine if n["y1"] < nav < n["y2"] - 3 or n["y1"] >= nav]
