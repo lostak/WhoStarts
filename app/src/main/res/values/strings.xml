@@ -43,6 +43,7 @@
     <!-- Messages in the bar at the bottom -->
     <string name="race_stopped_message">Race stopped · its games stay in History</string>
     <string name="widget_added">Widget added to your home screen</string>
+    <string name="widget_asked">Asking your home screen to add it…</string>
     <string name="widget_add_manually">Long-press your home screen, tap Widgets and find WhoStarts</string>
     <string name="backup_save_failed">Couldn\'t save the backup there. Try another folder.</string>
     <string name="backup_open_failed">Couldn\'t open that file.</string>

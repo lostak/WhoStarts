@@ -1,6 +1,7 @@
 package com.example.pooltracker
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -214,5 +215,11 @@ class RowHeightsTest {
             assertTrue("$screen: ends at $end", end <= screen - bottom)
             assertTrue(tall > screen * 0.8)
         }
+    }
+
+    @Test fun aPhoneOnItsSideGetsAWideDialogAndNoOtherScreenDoes() {
+        assertEquals(640, sideDialogWidthDp(914, 411))     // a Pixel
+        assertEquals(592, sideDialogWidthDp(640, 360))     // a small phone, clear of both edges
+        for ((w, h) in listOf(411 to 914, 360 to 640, 1280 to 800, 800 to 1280, 411 to 400)) assertNull("$w x $h", sideDialogWidthDp(w, h))
     }
 }

@@ -1,6 +1,7 @@
 package com.example.pooltracker
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -278,5 +279,26 @@ class WidgetTest {
         assertTrue(setup.isFresh(11 * minute))
         assertTrue(!setup.shouldOpenPicker(11 * minute, oneLive))
         assertTrue(!setup.shouldOpenPicker(11 * minute, emptyList()))
+    }
+
+    @Test
+    fun aLauncherThatSaysNothingLeadsToTheWayByHand() {
+        val ask = WidgetAsk()
+        val first = ask.asked()
+        assertTrue(ask.unanswered(first))
+        ask.answered()                       // its sheet came up
+        assertFalse(ask.unanswered(first))
+    }
+
+    @Test
+    fun onlyTheLatestWidgetAskIsFollowedUp() {
+        val ask = WidgetAsk()
+        val first = ask.asked()
+        val second = ask.asked()
+        assertFalse(ask.unanswered(first))
+        assertTrue(ask.unanswered(second))
+        ask.answered()
+        assertFalse(ask.unanswered(second))
+        assertTrue(ask.unanswered(ask.asked()))
     }
 }

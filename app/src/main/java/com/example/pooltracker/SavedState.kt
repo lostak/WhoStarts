@@ -97,6 +97,13 @@ const val WORD_FIT_LEAST = 0.5f
 fun tallestDialogPx(screenPx: Int, topPx: Int, bottomPx: Int): Int = (screenPx - topPx - 2 * bottomPx).coerceAtLeast(screenPx / 2)
 
 /**
+ * How wide (dp) a dialog full of rows is on a phone on its side, or null on any other screen: as
+ * wide as its chips and rows want, since height is what is missing there.
+ */
+fun sideDialogWidthDp(screenWidthDp: Int, screenHeightDp: Int): Int? =
+    if (screenHeightDp >= 480 || screenWidthDp < 480) null else (screenWidthDp - 48).coerceAtMost(640)
+
+/**
  * The size in dp of a round badge with a letter or number in it (a rank, a W or L,
  * a winner's initial), [baseDp] at normal text size and growing with the phone's
  * font size (up to 1.7 times), so the letters inside aren't cut off at 200%.
