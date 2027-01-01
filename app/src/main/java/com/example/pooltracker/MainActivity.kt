@@ -1468,15 +1468,22 @@ fun DialogTitleColumn(content: @Composable ColumnScope.() -> Unit) {
  * rivalry, the year in review, the matchup and tournament forms) use the phone's
  * width, less a 16dp margin, rather than Android's narrow default (about two
  * thirds of it), so rows, chips and long names fit, above all at a large font
- * size. A tablet, or a phone on its side, keeps the usual centred dialog.
+ * size. A tablet keeps the usual centred dialog. A phone on its side has width to
+ * spare and little height, and Android's default there (about 320dp) stacked the
+ * chips until no player was on screen: it gets [sideDialogWidthDp].
  */
 @Composable
 fun wideDialogProperties(): DialogProperties =
-    DialogProperties(usePlatformDefaultWidth = LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP)
+    DialogProperties(usePlatformDefaultWidth = LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP && dialogWidthOnSide() == null)
+
+/** [sideDialogWidthDp] for the screen as it is now. */
+@Composable
+fun dialogWidthOnSide(): Int? = LocalConfiguration.current.let { sideDialogWidthDp(it.screenWidthDp, it.screenHeightDp) }
 
 @Composable
 fun Modifier.wideDialog(): Modifier =
-    if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
+    dialogWidthOnSide()?.let { this.width(it.dp).aboveNavigationBar() }
+    ?: if (LocalConfiguration.current.screenWidthDp >= WIDE_DIALOG_MAX_SCREEN_DP) this
     else this.fillMaxWidth().padding(horizontal = 16.dp).aboveNavigationBar()
 
 /**
@@ -4025,13 +4032,23 @@ fun LeaderboardDialog(
                     .heightIn(max = 540.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                if (period != null && onPeriodChange != null) {
-                    PeriodChips(selected = period, onSelect = onPeriodChange)
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-                if (ratings != null && anyGames) {
-                    LeaderboardSortChips(byRating = byRating, onSelect = { byRating = it })
-                    Spacer(modifier = Modifier.height(6.dp))
+                val periods = period != null && onPeriodChange != null
+                val sorts = ratings != null && anyGames
+                if (periods && sorts && dialogWidthOnSide() != null) {
+                    // On its side: both rows of chips beside each other, the height is for the players.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1.15f)) { PeriodChips(selected = period, onSelect = onPeriodChange) }
+                        Box(Modifier.weight(1f)) { LeaderboardSortChips(byRating = byRating, onSelect = { byRating = it }) }
+                    }
+                } else {
+                    if (periods) {
+                        PeriodChips(selected = period, onSelect = onPeriodChange)
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                    if (sorts) {
+                        LeaderboardSortChips(byRating = byRating, onSelect = { byRating = it })
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
                 }
                 if (!anyGames) {
                     Text(emptyMessage, color = OnSurfaceMuted)
