@@ -162,6 +162,13 @@ lowest_first("Rename", ["Player leaderboard", ".*Mike.*", "Rename Mike"], "Renam
 g.close(); g.open(6); g.ok(g.wait("Mike", 20) and reaches((2, 1)), f"nothing was changed by looking {score()}")
 
 # ---- the widget on the home screen: it counts a game, and the app knows
+# The app says it asked; the home screen's own sheet, once shown and refused, is an answer: no "do it by hand" afterwards.
+g.press("More options"); g.press("Add home-screen widget", wait=0); g.look(); print("asked:", g.words())
+if g.on_top() == g.p and not g.find("(?i)add to home screen"):
+    g.ok(g.wait("Asking your home screen.*", 6) or g.on_top() != g.p, "asking for the widget is said at once")
+time.sleep(5); g.look(); print("sheet:", g.words()); g.back(1)
+for _ in range(5):
+    time.sleep(2); g.look(); g.ok(not g.find("Long-press your home screen.*"), "a refused widget isn't followed by the way by hand")
 g.press("More options"); g.press("Add home-screen widget", wait=4); g.look(); print("widget:", g.words()); g.shot("widget-ask")
 g.press(r"(?i)add( to home screen| automatically|)", seconds=8, wait=5); sh("input keyevent 3"); time.sleep(4); g.look()
 print("home:", g.words())

@@ -447,10 +447,12 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     // for widgets dragged from their own list). The launcher's callback can land
     // just before or just after the app comes back, so check on resume and while
     // in front.
+    val widgetAsk = remember { WidgetAsk() }
     val setUpAddedWidget: () -> Unit = {
         val pending = Storage.takePendingWidgetSetup(context)
         val at = System.currentTimeMillis()
         if (pending != null && pending.isFresh(at) && WhoStartsWidget.exists(context, pending.widgetId)) {
+            widgetAsk.answered()
             widgetPlaced = true
             if (pending.shouldOpenPicker(at, viewModel.matchups)) {
                 WhoStartsWidget.openSettings(context, pending.widgetId)
@@ -473,6 +475,7 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
                     }
                 }
                 Lifecycle.Event.ON_PAUSE -> {
+                    widgetAsk.answered()
                     stopWatching?.invoke()
                     stopWatching = null
                 }
@@ -488,6 +491,16 @@ fun PoolTrackerApp(viewModel: PoolViewModel = viewModel()) {
     val addWidget: () -> Unit = {
         if (!WhoStartsWidget.requestPin(context)) {
             showMessage(context.getString(R.string.widget_add_manually))
+        } else {
+            val ask = widgetAsk.asked()
+            showMessage(context.getString(R.string.widget_asked))
+            scope.launch {
+                delay(WidgetAsk.PATIENCE_MS)
+                if (widgetAsk.unanswered(ask)) {
+                    widgetAsk.answered()
+                    showMessage(context.getString(R.string.widget_add_manually))
+                }
+            }
         }
     }
     val tip = nextTip(viewModel.matchups, widgetPlaced, viewModel.dismissedTips)

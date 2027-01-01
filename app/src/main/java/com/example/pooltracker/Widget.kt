@@ -286,3 +286,33 @@ data class PendingWidgetSetup(val widgetId: Int, val at: Long) {
         }
     }
 }
+
+/**
+ * Asking the launcher for the widget. Its own "Add to home screen?" sheet can
+ * take seconds on a busy phone, and some launchers never show one, so the app
+ * says at once that it asked and, if nothing has happened [PATIENCE_MS] later,
+ * how to add the widget by hand. The sheet covers the app, so a pause counts
+ * as the launcher's answer.
+ */
+class WidgetAsk {
+    private var asks = 0
+    private var open = false
+
+    /** The launcher has just been asked; returns this ask's number for [unanswered]. */
+    fun asked(): Int {
+        open = true
+        return ++asks
+    }
+
+    /** The launcher's sheet came up, or the widget is there. */
+    fun answered() {
+        open = false
+    }
+
+    /** Whether ask number [ask] is the latest one and nothing has come of it. */
+    fun unanswered(ask: Int): Boolean = open && ask == asks
+
+    companion object {
+        const val PATIENCE_MS = 8_000L
+    }
+}
