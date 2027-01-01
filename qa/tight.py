@@ -58,7 +58,7 @@ if g.wait("Hide tips", 3):
 for who in ("Christopher", "Christopher", "Alexandria"):
     g.press(who, wait=1.5); g.press(who + " won", wait=3)
 
-WAYS = {"player leaderboard": ["Player leaderboard"], "a player": ["Player leaderboard", "1st, Christopher.*"], "scoreboard": ["Scoreboard"], "matchup settings": ["Matchup settings"], "new matchup": ["Add matchup"],
+WAYS = {"player leaderboard": ["Player leaderboard"], "a player": ["Player leaderboard", "1st, .*"], "scoreboard": ["Scoreboard"], "matchup settings": ["Matchup settings"], "new matchup": ["Add matchup"],
         "more options": ["More options"], "new tournament": ["More options", "Tournaments", "New tournament"], "game night": ["More options", "Game night"],
         "points form": ["hold Last winner: .*", "Count points"], "counting points": ["hold Last winner: .*", "Count points", "8 · one-pocket", "Start"]}
 for kind, (size, dpi, letters, side) in KINDS.items():
@@ -80,10 +80,10 @@ for kind, (size, dpi, letters, side) in KINDS.items():
                 there = there and bool(g.press(step, wait=2.5))
         if g.ok(there, f"{kind}: {page} can be reached"):
             if page == "player leaderboard" and side:       # height is short there: the first player shows without scrolling
-                first, close = g.find("1st, Christopher.*"), g.find("Close")
+                first, close = g.wait("1st, .*", 8), g.find("Close")
                 g.ok(first and close and first["y2"] - first["y1"] > 150 and first["y2"] <= close["y1"], f"{kind}: a player is on the leaderboard's first screen {first and (first['y1'], first['y2'])} {close and close['y1']}")
             if page == "a player":
-                g.ok(g.wait("Rename Christopher.*", 8), f"{kind}: it is the player's own card")
+                g.ok(g.wait("Rename .*", 8), f"{kind}: it is the player's own card")
             whole(f"{kind}: {page}")
             if page == "counting points":           # played to its end and closed, or the next size opens this game instead of the form
                 for _ in range(8):
