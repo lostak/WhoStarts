@@ -4032,20 +4032,18 @@ fun LeaderboardDialog(
                     .heightIn(max = 540.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                val periods = period != null && onPeriodChange != null
-                val sorts = ratings != null && anyGames
-                if (periods && sorts && dialogWidthOnSide() != null) {
+                if (period != null && onPeriodChange != null && ratings != null && anyGames && dialogWidthOnSide() != null) {
                     // On its side: both rows of chips beside each other, the height is for the players.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1.15f)) { PeriodChips(selected = period, onSelect = onPeriodChange) }
                         Box(Modifier.weight(1f)) { LeaderboardSortChips(byRating = byRating, onSelect = { byRating = it }) }
                     }
                 } else {
-                    if (periods) {
+                    if (period != null && onPeriodChange != null) {
                         PeriodChips(selected = period, onSelect = onPeriodChange)
                         Spacer(modifier = Modifier.height(10.dp))
                     }
-                    if (sorts) {
+                    if (ratings != null && anyGames) {
                         LeaderboardSortChips(byRating = byRating, onSelect = { byRating = it })
                         Spacer(modifier = Modifier.height(6.dp))
                     }
