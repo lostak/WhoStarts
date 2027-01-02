@@ -1,6 +1,5 @@
 package com.example.pooltracker
 
-import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -732,20 +731,19 @@ private fun ShotClockCues(clock: ShotClock, beeps: Boolean, hapticsOn: Boolean) 
     val view = LocalView.current
     val beepNow by rememberUpdatedState(beeps)
     val buzzNow by rememberUpdatedState(hapticsOn)
-    // Some phones have no tone generator to give (it's shared); the clock then only buzzes.
-    val tones = remember { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull() }
-    DisposableEffect(tones) { onDispose { tones?.release() } }
+    val beeper = remember { Beeper() }   // on a thread of its own: a sound service that hangs never stops the clock
+    DisposableEffect(beeper) { onDispose { beeper.close() } }
     LaunchedEffect(clock) {
         var seen = SystemClock.elapsedRealtime()
         while (clock.isRunning && !clock.isTimeUp(seen)) {
             delay(50)
             val now = SystemClock.elapsedRealtime()
             clock.cueBetween(seen, now)?.let { cue ->
-                if (beepNow) runCatching {
+                if (beepNow) {
                     when (cue) {
-                        ShotCue.WARNING -> tones?.startTone(ToneGenerator.TONE_PROP_BEEP2, 250)
-                        ShotCue.TICK -> tones?.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
-                        ShotCue.TIME -> tones?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 700)
+                        ShotCue.WARNING -> beeper.play(ToneGenerator.TONE_PROP_BEEP2, 250)
+                        ShotCue.TICK -> beeper.play(ToneGenerator.TONE_PROP_BEEP, 90)
+                        ShotCue.TIME -> beeper.play(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 700)
                     }
                 }
                 if (buzzNow) view.performHapticFeedback(
